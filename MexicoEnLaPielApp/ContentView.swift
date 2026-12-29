@@ -1,118 +1,12 @@
 import SwiftUI
-
-private enum CultureTab: Hashable {
-    case home
-    case recipes
-    case places
-    case drinks
-    case community
-}
-
-private enum ContributionKind: String, CaseIterable, Codable, Identifiable {
-    case recipe
-    case place
-    case drink
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .recipe: "Recetas"
-        case .place: "Lugares"
-        case .drink: "Bebidas"
-        }
-    }
-
-    var singularTitle: String {
-        switch self {
-        case .recipe: "receta"
-        case .place: "lugar"
-        case .drink: "bebida"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .recipe: "fork.knife"
-        case .place: "map.fill"
-        case .drink: "cup.and.saucer.fill"
-        }
-    }
-
-    var description: String {
-        switch self {
-        case .recipe: "Platillos, ingredientes e historias que pasan de una generación a otra."
-        case .place: "Pueblos, paisajes y espacios culturales que vale la pena conocer."
-        case .drink: "Bebidas tradicionales, aguas frescas y sabores de cada región."
-        }
-    }
-}
-
-private struct CulturalEntry: Identifiable {
-    let id: String
-    let kind: ContributionKind
-    let title: String
-    let region: String
-    let description: String
-
-    static let examples: [CulturalEntry] = [
-        .init(id: "mole-poblano", kind: .recipe, title: "Mole poblano", region: "Puebla", description: "Salsa de chiles, especias y semillas que acompaña platillos de celebración."),
-        .init(id: "cochinita-pibil", kind: .recipe, title: "Cochinita pibil", region: "Yucatán", description: "Cerdo adobado con achiote y cocinado lentamente, con variantes familiares."),
-        .init(id: "enchiladas-potosinas", kind: .recipe, title: "Enchiladas potosinas", region: "San Luis Potosí", description: "Tortillas de masa enchilada, rellenas de queso y servidas con salsa."),
-        .init(id: "oaxaca", kind: .place, title: "Oaxaca de Juárez", region: "Oaxaca", description: "Mercados, barrios, artesanía y cocina regional en los Valles Centrales."),
-        .init(id: "sierra-gorda", kind: .place, title: "Sierra Gorda", region: "Querétaro", description: "Montañas, caminos serranos y misiones históricas rodeadas de naturaleza."),
-        .init(id: "bacalar", kind: .place, title: "Bacalar", region: "Quintana Roo", description: "Un pueblo junto a una laguna de agua dulce y paisajes del Caribe mexicano."),
-        .init(id: "agua-jamaica", kind: .drink, title: "Agua de jamaica", region: "En todo México", description: "Infusión de flor de jamaica, agua y azúcar al gusto."),
-        .init(id: "chocolate-agua", kind: .drink, title: "Chocolate de agua", region: "Oaxaca", description: "Chocolate preparado con agua y batido hasta formar espuma."),
-        .init(id: "pozol", kind: .drink, title: "Pozol", region: "Tabasco y Chiapas", description: "Bebida de maíz y cacao con distintas preparaciones locales.")
-    ]
-}
-
-private struct CommunityContribution: Identifiable, Codable {
-    let id: UUID
-    let kind: ContributionKind
-    let title: String
-    let region: String
-    let description: String
-    let createdAt: Date
-
-    init(kind: ContributionKind, title: String, region: String, description: String) {
-        id = UUID()
-        self.kind = kind
-        self.title = title
-        self.region = region
-        self.description = description
-        createdAt = .now
-    }
-
-    private static let storageKey = "mexico-en-la-piel.contributions.v1"
-
-    static func load() -> [CommunityContribution] {
-        guard
-            let data = UserDefaults.standard.data(forKey: storageKey),
-            let saved = try? JSONDecoder().decode([CommunityContribution].self, from: data)
-        else {
-            return []
-        }
-        return saved
-    }
-
-    static func save(_ contributions: [CommunityContribution]) {
-        guard let data = try? JSONEncoder().encode(contributions) else { return }
-        UserDefaults.standard.set(data, forKey: storageKey)
-    }
-}
-
-private enum AppColors {
-    static let chile = Color(red: 0.62, green: 0.17, blue: 0.12)
-    static let crema = Color(red: 0.98, green: 0.96, blue: 0.91)
-    static let verde = Color(red: 0.16, green: 0.38, blue: 0.28)
-}
+import SwiftData
 
 struct ContentView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \\CommunityContribution.createdAt, order: .reverse)
+    private var contributions: [CommunityContribution]
     @State private var selectedTab: CultureTab = .home
     @State private var showingContributionForm = false
-    @State private var contributions = CommunityContribution.load()
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -145,8 +39,7 @@ struct ContentView: View {
         .tint(AppColors.chile)
         .sheet(isPresented: $showingContributionForm) {
             ContributionForm { contribution in
-                contributions.insert(contribution, at: 0)
-                CommunityContribution.save(contributions)
+                modelContext.insert(contribution)
             }
         }
     }
@@ -330,7 +223,7 @@ private struct CommunityScreen: View {
                                 Text(contribution.region)
                                     .font(.subheadline.weight(.medium))
                             }
-                            Text(contribution.description)
+                            Text(contribution.details)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
@@ -356,13 +249,13 @@ private struct ContributionForm: View {
     @State private var kind: ContributionKind = .recipe
     @State private var title = ""
     @State private var region = ""
-    @State private var description = ""
+    @State private var details = ""
 
     let onSave: (CommunityContribution) -> Void
 
     private var canSave: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
@@ -379,7 +272,7 @@ private struct ContributionForm: View {
                         .textInputAutocapitalization(.words)
                     TextField("Estado o región", text: $region)
                         .textInputAutocapitalization(.words)
-                    TextField("Historia, recomendación o preparación", text: $description, axis: .vertical)
+                    TextField("Historia, recomendación o preparación", text: $details, axis: .vertical)
                         .lineLimit(4...8)
                 }
 
@@ -401,7 +294,7 @@ private struct ContributionForm: View {
                             kind: kind,
                             title: title.trimmingCharacters(in: .whitespacesAndNewlines),
                             region: region.trimmingCharacters(in: .whitespacesAndNewlines),
-                            description: description.trimmingCharacters(in: .whitespacesAndNewlines)
+                            details: details.trimmingCharacters(in: .whitespacesAndNewlines)
                         )
                         onSave(contribution)
                         dismiss()
@@ -415,4 +308,5 @@ private struct ContributionForm: View {
 
 #Preview {
     ContentView()
+        .modelContainer(for: CommunityContribution.self, inMemory: true)
 }
