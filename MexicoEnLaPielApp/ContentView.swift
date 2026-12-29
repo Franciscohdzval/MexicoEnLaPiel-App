@@ -9,7 +9,7 @@ private enum MainTab: Hashable {
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \\CommunityContribution.createdAt, order: .reverse)
+    @Query(sort: \CommunityContribution.createdAt, order: .reverse)
     private var contributions: [CommunityContribution]
 
     @State private var selectedTab: MainTab = .feed
