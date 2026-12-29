@@ -1,6 +1,6 @@
 # MexicoEnLaPiel-App
 
-App iPhone en SwiftUI pour descubrir y compartir la cultura mexicana.
+Aplicación para iPhone construida con SwiftUI para descubrir y compartir la cultura mexicana.
 
 ## Arquitectura actual
 
@@ -13,6 +13,6 @@ Las contribuciones se guardan localmente con SwiftData. Todavía no se sincroniz
 
 ## Abrir el proyecto
 
-1. Abrir `MexicoEnLaPielApp.xcodeproj` en Xcode.
-2. Elegir un simulador iPhone con iOS 17 o posterior.
-3. Ejecutar con **Run**.
+1. Abre `MexicoEnLaPielApp.xcodeproj` en Xcode.
+2. Elige un simulador iPhone con iOS 17 o posterior.
+3. Ejecuta con **Run**.
