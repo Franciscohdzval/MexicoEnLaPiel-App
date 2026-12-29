@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-enum ContributionKind: String, CaseIterable, Identifiable {
+enum ContributionKind: String, CaseIterable, Identifiable, Hashable {
     case recipe
     case place
     case drink
