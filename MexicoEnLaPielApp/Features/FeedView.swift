@@ -164,21 +164,34 @@ private struct FeedPostCard: View {
             .padding(14)
 
             ZStack(alignment: .bottomLeading) {
-                LinearGradient(colors: coverColors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                Circle()
-                    .fill(.white.opacity(0.12))
-                    .frame(width: 180, height: 180)
-                    .offset(x: 210, y: -70)
-                Image(systemName: post.kind.symbol)
-                    .font(.system(size: 64, weight: .light))
-                    .foregroundStyle(.white.opacity(0.92))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if let imageName = post.imageName {
+                    Image(imageName)
+                        .resizable()
+                        .scaledToFill()
+                        .accessibilityLabel("\(post.kind.singularTitle): \(post.title)")
+                } else {
+                    LinearGradient(colors: coverColors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Circle()
+                        .fill(.white.opacity(0.12))
+                        .frame(width: 180, height: 180)
+                        .offset(x: 210, y: -70)
+                    Image(systemName: post.kind.symbol)
+                        .font(.system(size: 64, weight: .light))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.52)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
                 Text(post.title)
                     .font(.system(size: 24, weight: .bold, design: .serif))
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
                     .padding(16)
             }
+            .frame(maxWidth: .infinity)
             .frame(height: 190)
             .clipped()
 
