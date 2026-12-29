@@ -3,7 +3,7 @@ import SwiftData
 
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
-    @Query(sort: \\CommunityContribution.createdAt, order: .reverse)
+    @Query(sort: \CommunityContribution.createdAt, order: .reverse)
     private var contributions: [CommunityContribution]
     @State private var selectedTab: CultureTab = .home
     @State private var showingContributionForm = false
