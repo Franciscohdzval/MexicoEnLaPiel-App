@@ -1,15 +1,22 @@
 # MexicoEnLaPiel-App
 
-Aplicación para iPhone construida con SwiftUI para descubrir y compartir la cultura mexicana.
+Aplicación para iPhone construida con SwiftUI y MapKit para descubrir y compartir la cultura mexicana.
 
-## Arquitectura actual
+## Primera experiencia
+
+- **Inicio**: feed visual con publicaciones de recetas, lugares y bebidas.
+- **Mapa**: marcadores filtrables por categoría y selección de una publicación.
+- **Aportar**: formulario con autor, estado, municipio e historia; los lugares pueden marcarse en el mapa.
+- **Comunidad**: lista de aportes guardados en el dispositivo.
+
+Las publicaciones y los botones de me gusta/guardar todavía son locales. No hay cuentas ni sincronización entre usuarios. La participación compartida y la moderación requieren el backend previsto para una fase posterior.
+
+## Arquitectura
 
 - `MexicoEnLaPielApp.swift`: punto de entrada y contenedor SwiftData.
-- `ContentView.swift`: navegación por Inicio, Recetas, Lugares, Bebidas y Comunidad.
-- `Models/CulturalContent.swift`: categorías, contenido de ejemplo, colores y modelo local de contribución.
-- `Assets.xcassets`: catálogo de recursos visuales.
-
-Las contribuciones se guardan localmente con SwiftData. Todavía no se sincronizan entre dispositivos ni usuarios. No hay cuentas, moderación ni pagos.
+- `ContentView.swift`: navegación y estado local.
+- `Models/CulturalContent.swift`: categorías, publicaciones de ejemplo y modelo SwiftData.
+- `Features/`: feed, mapa, formulario de aportes y comunidad.
 
 ## Abrir el proyecto
 
