@@ -10,6 +10,10 @@
 		A10000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* ContentView.swift */; };
 		A10000000000000000000003 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* Assets.xcassets */; };
 		A10000000000000000000004 /* CulturalContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* CulturalContent.swift */; };
+		A10000000000000000000005 /* FeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* FeedView.swift */; };
+		A10000000000000000000006 /* CultureMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* CultureMapView.swift */; };
+		A10000000000000000000007 /* ContributionForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* ContributionForm.swift */; };
+		A10000000000000000000008 /* CommunityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* CommunityView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -18,6 +22,10 @@
 		B10000000000000000000003 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B10000000000000000000004 /* MexicoEnLaPielApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MexicoEnLaPielApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10000000000000000000005 /* CulturalContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CulturalContent.swift; sourceTree = "<group>"; };
+		B10000000000000000000006 /* FeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedView.swift; sourceTree = "<group>"; };
+		B10000000000000000000007 /* CultureMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CultureMapView.swift; sourceTree = "<group>"; };
+		B10000000000000000000008 /* ContributionForm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContributionForm.swift; sourceTree = "<group>"; };
+		B10000000000000000000009 /* CommunityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -40,6 +48,7 @@
 				B10000000000000000000002 /* ContentView.swift */,
 				B10000000000000000000003 /* Assets.xcassets */,
 				D10000000000000000000004 /* Models */,
+				D10000000000000000000005 /* Features */,
 			);
 			path = MexicoEnLaPielApp;
 			sourceTree = "<group>";
@@ -48,6 +57,17 @@
 			isa = PBXGroup;
 			children = (B10000000000000000000005 /* CulturalContent.swift */);
 			path = Models;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000005 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000006 /* FeedView.swift */,
+				B10000000000000000000007 /* CultureMapView.swift */,
+				B10000000000000000000008 /* ContributionForm.swift */,
+				B10000000000000000000009 /* CommunityView.swift */,
+			);
+			path = Features;
 			sourceTree = "<group>";
 		};
 		D10000000000000000000003 /* Products */ = {
@@ -104,7 +124,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		H10000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* MexicoEnLaPielApp.swift in Sources */, A10000000000000000000002 /* ContentView.swift in Sources */, A10000000000000000000004 /* CulturalContent.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+		H10000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* MexicoEnLaPielApp.swift in Sources */, A10000000000000000000002 /* ContentView.swift in Sources */, A10000000000000000000004 /* CulturalContent.swift in Sources */, A10000000000000000000005 /* FeedView.swift in Sources */, A10000000000000000000006 /* CultureMapView.swift in Sources */, A10000000000000000000007 /* ContributionForm.swift in Sources */, A10000000000000000000008 /* CommunityView.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
