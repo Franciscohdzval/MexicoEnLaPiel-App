@@ -29,7 +29,6 @@
 			isa = PBXGroup;
 			children = (
 				D10000000000000000000002 /* MexicoEnLaPielApp */,
-				D10000000000000000000004 /* Models */,
 				D10000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -40,6 +39,7 @@
 				B10000000000000000000001 /* MexicoEnLaPielApp.swift */,
 				B10000000000000000000002 /* ContentView.swift */,
 				B10000000000000000000003 /* Assets.xcassets */,
+				D10000000000000000000004 /* Models */,
 			);
 			path = MexicoEnLaPielApp;
 			sourceTree = "<group>";
