@@ -1,6 +1,14 @@
 import SwiftUI
 import SwiftData
 
+private enum CultureTab: Hashable {
+    case home
+    case recipes
+    case places
+    case drinks
+    case community
+}
+
 struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \CommunityContribution.createdAt, order: .reverse)
