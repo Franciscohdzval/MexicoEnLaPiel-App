@@ -20,7 +20,18 @@ def main():
     os.environ["MEXICO_DB_NAME"] = args.database
     os.environ["MEXICO_DB_USER"] = args.account
     if not os.environ.get("DATABASE_URL"):
-        os.environ["MEXICO_DB_PASSWORD"] = getpass.getpass("Contraseña PostgreSQL de Alwaysdata: ")
+        from urllib.parse import quote
+        from pathlib import Path
+        ca = Path("/etc/ssl/certs/ca-certificates.crt")
+        if not ca.is_file():
+            raise SystemExit("No se encontró el almacén de certificados del sistema.")
+        password = getpass.getpass("Contraseña PostgreSQL de Alwaysdata: ")
+        host = os.environ["MEXICO_DB_HOST"]
+        os.environ["DATABASE_URL"] = (
+            "postgresql://" + quote(args.account, safe="") + ":" + quote(password, safe="")
+            + "@" + host + ":5432/" + quote(args.database, safe="")
+            + "?sslmode=verify-full&sslrootcert=" + str(ca)
+        )
     import alwaysdata_wsgi  # Configure the verified TLS connection and initialize the schema.
     from .server import connect
     with closing(connect()) as db, db:
