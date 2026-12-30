@@ -446,7 +446,10 @@ final class RemoteCommunity: ObservableObject {
 }
 
 struct RemoteAccountView: View {
+    private enum Field: Hashable { case name, handle, email, password, endpoint }
+
     @ObservedObject private var service = RemoteCommunity.shared
+    @FocusState private var focusedField: Field?
     @State private var endpoint = ""
     @State private var email = ""
     @State private var password = ""
@@ -455,91 +458,46 @@ struct RemoteAccountView: View {
     @State private var registering = false
     @State private var busy = false
     @State private var message = ""
+    @State private var validationMessage = ""
     @State private var connectionStatus = "Comprobando conexión…"
     @State private var connectionAvailable = false
     @State private var checkingConnection = false
     @State private var confirmingDelete = false
+    @State private var showingPassword = false
     var onAuthenticated: (() -> Void)? = nil
 
     var body: some View {
-        Form {
-            Section {
-                HStack(spacing: 10) {
-                    if checkingConnection { ProgressView() }
-                    else { Image(systemName: connectionAvailable ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .foregroundStyle(connectionAvailable ? .green : .orange) }
-                    Text(connectionStatus).font(.footnote)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                if let user = service.user {
+                    accountDetails(user)
+                } else {
+                    accessForm
                 }
-                if !connectionAvailable {
-                    Button("Reintentar conexión") { Task { await checkConnection() } }
-                        .disabled(checkingConnection || busy)
-                    #if DEBUG && targetEnvironment(simulator)
-                    Text("En el Mac, inicia el servicio con bash scripts/start-community-dev.sh. Mantén abierta la terminal.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    #else
-                    Text("Se necesita un servidor HTTPS configurado para usar las cuentas.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    #endif
+
+                connectionPanel
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Información").font(.headline)
+                    CommunityLegalLinks()
                 }
-            } header: { Text("Conexión comunitaria") }
-            if let user = service.user {
-                Section("Cuenta comunitaria") {
-                    Text(user.name)
-                    Text(user.email).foregroundStyle(.secondary)
-                    NavigationLink("Cambiar contraseña") { CommunityPasswordView(mode: .change) }
-                    Button("Cerrar sesión", role: .destructive) { performSignOut(delete: false) }
-                    Button("Eliminar cuenta y publicaciones", role: .destructive) { confirmingDelete = true }
-                }
-            } else {
-                Section("Cuenta comunitaria") {
-                    Picker("Acceso", selection: $registering) {
-                        Text("Entrar").tag(false)
-                        Text("Crear cuenta").tag(true)
-                    }.pickerStyle(.segmented)
-                    if registering {
-                        TextField("Nombre", text: $name)
-                        TextField("Seudónimo", text: $handle).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    }
-                    TextField("Correo electrónico", text: $email)
-                        .keyboardType(.emailAddress).textContentType(.emailAddress)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField("Contraseña", text: $password)
-                        .textContentType(registering ? .newPassword : .password)
-                    Button { authenticate() } label: {
-                        HStack {
-                            if busy { ProgressView().padding(.trailing, 4) }
-                            Text(busy ? "Conectando…" : (registering ? "Crear cuenta" : "Entrar"))
-                        }
-                    }
-                    .disabled(busy || email.isEmpty || password.count < 8 || (registering && (name.isEmpty || handle.isEmpty)))
-                    if !registering {
-                        NavigationLink("Recuperar contraseña") { CommunityPasswordView(mode: .reset) }
-                    }
-                    Text("Usa al menos 8 caracteres. Al entrar, tus experiencias y guardados locales se combinan con tu cuenta.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
+                .font(.subheadline)
             }
-            Section("Información") { CommunityLegalLinks() }
-            #if DEBUG
-            Section("Conexión comunitaria") {
-                TextField("https://tu-servidor", text: $endpoint)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-                Button("Guardar y conectar") {
-                    Task {
-                        do {
-                            try service.setURL(endpoint)
-                            await checkConnection()
-                            if connectionAvailable { await service.start() }
-                        }
-                        catch { message = error.localizedDescription }
-                    }
-                }
-                Text(service.isConnected ? "Servicio conectado" : "Servicio sin conexión")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            #endif
+            .foregroundStyle(AppColors.tinta)
+            .frame(maxWidth: 520, alignment: .leading)
+            .padding(20)
+            .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .background { PremiumPageBackground() }
         .navigationTitle("Cuenta comunitaria")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Listo") { focusedField = nil }
+            }
+        }
         .onAppear { endpoint = service.baseURL?.absoluteString ?? "" }
         .task { await checkConnection() }
         .alert("Cuenta comunitaria", isPresented: Binding(get: { !message.isEmpty }, set: { if !$0 { message = "" } })) {
@@ -549,6 +507,181 @@ struct RemoteAccountView: View {
             Button("Eliminar cuenta", role: .destructive) { performSignOut(delete: true) }
             Button("Cancelar", role: .cancel) {}
         }
+    }
+
+    private var accessForm: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(registering ? "Crea tu cuenta" : "Inicia sesión")
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+            Text("Comparte tus historias y guarda tus descubrimientos.")
+                .font(.subheadline).foregroundStyle(.secondary)
+
+            Picker("Acceso", selection: $registering) {
+                Text("Entrar").tag(false)
+                Text("Crear cuenta").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: registering) { _, _ in
+                focusedField = nil
+                validationMessage = ""
+                showingPassword = false
+            }
+
+            if registering {
+                field("Nombre", id: .name) {
+                    TextField("Tu nombre", text: $name)
+                        .textContentType(.name)
+                        .textInputAutocapitalization(.words)
+                        .focused($focusedField, equals: .name)
+                        .submitLabel(.next)
+                        .onSubmit { focusedField = .handle }
+                }
+                field("Seudónimo", id: .handle) {
+                    TextField("Por ejemplo, maria.mx", text: $handle)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .focused($focusedField, equals: .handle)
+                        .submitLabel(.next)
+                        .onSubmit { focusedField = .email }
+                }
+            }
+
+            field("Correo electrónico", id: .email) {
+                TextField("tu@correo.com", text: $email)
+                    .keyboardType(.emailAddress).textContentType(.emailAddress)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .focused($focusedField, equals: .email)
+                    .submitLabel(.next)
+                    .onSubmit { focusedField = .password }
+            }
+
+            field("Contraseña", id: .password) {
+                HStack {
+                    Group {
+                        if showingPassword {
+                            TextField("Contraseña", text: $password)
+                        } else {
+                            SecureField("Contraseña", text: $password)
+                        }
+                    }
+                    .textContentType(registering ? .newPassword : .password)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .focused($focusedField, equals: .password)
+                    .submitLabel(.go)
+                    .onSubmit { authenticate() }
+
+                    Button {
+                        showingPassword.toggle()
+                        focusedField = .password
+                    } label: {
+                        Image(systemName: showingPassword ? "eye.slash" : "eye")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 36, height: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(showingPassword ? "Ocultar contraseña" : "Mostrar contraseña")
+                }
+            }
+
+            Text("Usa al menos 8 caracteres.")
+                .font(.footnote).foregroundStyle(.secondary)
+
+            if !validationMessage.isEmpty {
+                Label(validationMessage, systemImage: "exclamationmark.circle")
+                    .font(.footnote.weight(.medium)).foregroundStyle(.red)
+                    .accessibilityLabel(validationMessage)
+            }
+
+            Button { authenticate() } label: {
+                HStack(spacing: 10) {
+                    if busy { ProgressView().tint(.white) }
+                    Text(busy ? "Conectando…" : (registering ? "Crear cuenta" : "Entrar"))
+                        .font(.headline)
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 52)
+                .background(AppColors.verdeFondo, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(busy)
+
+            if !registering {
+                NavigationLink("Recuperar contraseña") { CommunityPasswordView(mode: .reset) }
+                    .font(.subheadline.weight(.semibold))
+            }
+        }
+    }
+
+    private func field<Content: View>(_ title: String, id: Field, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title).font(.subheadline.weight(.semibold))
+            content()
+                .textFieldStyle(.plain)
+                .foregroundStyle(AppColors.tinta)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 50)
+                .background(AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(focusedField == id ? AppColors.verde : AppColors.linea, lineWidth: focusedField == id ? 2 : 1)
+                        .allowsHitTesting(false)
+                }
+        }
+    }
+
+    private func accountDetails(_ user: RemoteUser) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(user.name).font(.title.bold())
+            Text(user.email).foregroundStyle(.secondary)
+            NavigationLink("Cambiar contraseña") { CommunityPasswordView(mode: .change) }
+            Button("Cerrar sesión", role: .destructive) { performSignOut(delete: false) }
+            Button("Eliminar cuenta y publicaciones", role: .destructive) { confirmingDelete = true }
+        }
+    }
+
+    private var connectionPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                if checkingConnection { ProgressView() }
+                else {
+                    Image(systemName: connectionAvailable ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(connectionAvailable ? .green : .orange)
+                }
+                Text(connectionStatus).font(.footnote)
+            }
+            if !connectionAvailable {
+                Button("Reintentar conexión") { Task { await checkConnection() } }
+                    .disabled(checkingConnection || busy)
+                #if DEBUG && targetEnvironment(simulator)
+                Text("En el Mac, inicia el servicio con bash scripts/start-community-dev.sh.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                #endif
+            }
+            #if DEBUG
+            DisclosureGroup("Configurar servidor") {
+                field("Dirección del servidor", id: .endpoint) {
+                    TextField("https://tu-servidor", text: $endpoint)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                        .focused($focusedField, equals: .endpoint)
+                }
+                Button("Guardar y conectar") {
+                    Task {
+                        do {
+                            try service.setURL(endpoint)
+                            focusedField = nil
+                            await checkConnection()
+                            if connectionAvailable { await service.start() }
+                        } catch { message = error.localizedDescription }
+                    }
+                }
+            }
+            #endif
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     @MainActor
@@ -565,24 +698,51 @@ struct RemoteAccountView: View {
         }
     }
 
+    private func validate() -> Bool {
+        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanHandle = handle.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        if registering && cleanName.isEmpty {
+            validationMessage = "Introduce tu nombre."
+            focusedField = .name
+        } else if registering && cleanHandle.range(of: #"^[A-Za-z0-9._]{3,30}$"#, options: .regularExpression) == nil {
+            validationMessage = "El seudónimo debe tener entre 3 y 30 letras, números, puntos o guiones bajos."
+            focusedField = .handle
+        } else if cleanEmail.range(of: #"^[^@\s]+@[^@\s]+\.[^@\s]+$"#, options: .regularExpression) == nil {
+            validationMessage = "Introduce un correo electrónico válido."
+            focusedField = .email
+        } else if password.count < 8 {
+            validationMessage = "La contraseña debe tener al menos 8 caracteres."
+            focusedField = .password
+        } else {
+            validationMessage = ""
+            focusedField = nil
+            return true
+        }
+        return false
+    }
+
     private func authenticate() {
+        guard !busy, validate() else { return }
         busy = true
         Task {
             defer { busy = false }
+            await checkConnection()
+            guard connectionAvailable else { message = connectionStatus; return }
             do {
-                await checkConnection()
-                guard connectionAvailable else { message = connectionStatus; return }
-                let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
-                let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                let cleanHandle = handle.trimmingCharacters(in: .whitespacesAndNewlines)
-                try await service.authenticate(email: cleanEmail, password: password,
-                                               name: registering ? cleanName : nil, handle: registering ? cleanHandle : nil)
+                try await service.authenticate(
+                    email: email.trimmingCharacters(in: .whitespacesAndNewlines),
+                    password: password,
+                    name: registering ? name.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
+                    handle: registering ? handle.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+                )
                 password = ""
                 if let onAuthenticated { onAuthenticated() }
                 else { message = registering ? "Cuenta creada correctamente." : "Sesión iniciada." }
             } catch { message = error.localizedDescription }
         }
     }
+
     private func performSignOut(delete: Bool) {
         Task {
             do { try await service.signOut(delete: delete) }
