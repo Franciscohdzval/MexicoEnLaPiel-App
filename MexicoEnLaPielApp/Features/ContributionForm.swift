@@ -119,6 +119,23 @@ struct ContributionForm: View {
         return region + "|" + municipality
     }
 
+    private func municipalityName(for item: MKMapItem) -> String? {
+        let placemark = item.placemark
+        let candidates = [placemark.locality, placemark.subAdministrativeArea, item.name]
+        return candidates.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty && MexicanStates.state(in: $0) == nil }
+    }
+
+    private func selectMunicipality(_ item: MKMapItem) {
+        guard let name = municipalityName(for: item) else { return }
+        originFocus = nil
+        municipality = name
+        region = MexicanStates.state(in: item.placemark.administrativeArea ?? "") ?? region
+        latitude = nil
+        longitude = nil
+        municipalitySuggestions = []
+    }
+
     private var originLocationSearch: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(kind == .place ? "UBICACIÓN" : "DE DÓNDE VIENE")
@@ -177,15 +194,8 @@ struct ContributionForm: View {
                 if searchingMunicipalities { ProgressView().tint(AppColors.verde) }
                 ForEach(municipalitySuggestions.indices, id: \.self) { index in
                     let item = municipalitySuggestions[index]
-                    Button {
-                        municipality = item.placemark.locality ?? item.name ?? municipality
-                        region = item.placemark.administrativeArea ?? region
-                        latitude = nil
-                        longitude = nil
-                        originFocus = nil
-                        municipalitySuggestions = []
-                    } label: {
-                        Label([item.placemark.locality ?? item.name, item.placemark.administrativeArea]
+                    Button { selectMunicipality(item) } label: {
+                        Label([municipalityName(for: item), item.placemark.administrativeArea]
                             .compactMap { $0 }.joined(separator: ", "), systemImage: "mappin.and.ellipse")
                             .font(.subheadline)
                             .foregroundStyle(AppColors.tinta)
@@ -194,7 +204,20 @@ struct ContributionForm: View {
                     }
                     .buttonStyle(.plain)
                 }
-                Text("También puedes escribir una comunidad si no aparece en las sugerencias.")
+                let typedName = municipality.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !typedName.isEmpty {
+                    Button {
+                        originFocus = nil
+                        latitude = nil
+                        longitude = nil
+                    } label: {
+                        Label("Usar «\(typedName)»", systemImage: "checkmark.circle")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(AppColors.verde)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text("Si no aparece, puedes usar el nombre que escribiste.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -209,21 +232,33 @@ struct ContributionForm: View {
                 try Task.checkCancellation()
                 searchingMunicipalities = true
                 defer { if !Task.isCancelled { searchingMunicipalities = false } }
-                let request = MKLocalSearch.Request()
-                request.naturalLanguageQuery = [query, region, "México"].filter { !$0.isEmpty }.joined(separator: ", ")
-                request.resultTypes = .address
-                request.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 23.63, longitude: -102.55),
-                                                   span: MKCoordinateSpan(latitudeDelta: 30, longitudeDelta: 35))
-                let response = try await MKLocalSearch(request: request).start()
-                try Task.checkCancellation()
+                let selectedState = MexicanStates.state(in: region)
                 var seen = Set<String>()
-                municipalitySuggestions = response.mapItems.filter { item in
-                    guard item.placemark.countryCode == "MX",
-                          let locality = item.placemark.locality, !locality.isEmpty else { return false }
-                    if let state = MexicanStates.state(in: region),
-                       MexicanStates.state(in: item.placemark.administrativeArea ?? "") != state { return false }
-                    return seen.insert(locality + "|" + (item.placemark.administrativeArea ?? "")).inserted
-                }.prefix(5).map { $0 }
+                var results: [MKMapItem] = []
+                // A broader second query helps when MapKit omits locality for municipalities.
+                let queries = selectedState.map { ["\(query), \($0), México", "\(query), México"] }
+                    ?? ["\(query), México"]
+                for search in queries {
+                    try Task.checkCancellation()
+                    let request = MKLocalSearch.Request()
+                    request.naturalLanguageQuery = search
+                    request.resultTypes = .address
+                    request.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 23.63, longitude: -102.55),
+                                                       span: MKCoordinateSpan(latitudeDelta: 30, longitudeDelta: 35))
+                    guard let response = try? await MKLocalSearch(request: request).start() else { continue }
+                    try Task.checkCancellation()
+                    for item in response.mapItems {
+                        guard item.placemark.countryCode == "MX",
+                              let name = municipalityName(for: item) else { continue }
+                        let foundState = MexicanStates.state(in: item.placemark.administrativeArea ?? "")
+                        if let selectedState, let foundState, selectedState != foundState { continue }
+                        let key = MexicanStates.normalized(name + "|" + (foundState ?? ""))
+                        if seen.insert(key).inserted { results.append(item) }
+                        if results.count == 5 { break }
+                    }
+                    if results.count == 5 { break }
+                }
+                municipalitySuggestions = results
             } catch {
                 if !Task.isCancelled { municipalitySuggestions = [] }
             }
