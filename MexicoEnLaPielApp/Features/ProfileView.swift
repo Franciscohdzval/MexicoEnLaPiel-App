@@ -184,8 +184,7 @@ struct ProfileView: View {
             .background { PremiumPageBackground() }
             .navigationTitle("Usuario")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(AppColors.crema, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.automatic, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancelar", action: onCancel)
@@ -267,6 +266,7 @@ struct ProfileTabView: View {
     let posts: [FeedPost]
     let savedPostIDs: Set<String>
     let onEditProfile: () -> Void
+    let onAdd: () -> Void
 
     @AppStorage("userProfile.name") private var name = ""
     @AppStorage("userProfile.handle") private var handle = ""
@@ -405,8 +405,15 @@ struct ProfileTabView: View {
             .background { PremiumPageBackground() }
             .navigationTitle("Perfil")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.regularMaterial, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.automatic, for: .navigationBar)
+            .toolbar {
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(action: onAdd) { Image(systemName: "plus") }
+                            .accessibilityLabel("Compartir una historia")
+                    }
+                }
+            }
         }
         .tint(AppColors.verde)
     }

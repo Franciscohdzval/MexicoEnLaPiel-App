@@ -11,7 +11,7 @@ private enum PopularPalette {
     static func color(for kind: ContributionKind) -> Color {
         switch kind {
         case .recipe: return Color(red: 0.96, green: 0.48, blue: 0.37)
-        case .place: return Color(red: 0.20, green: 0.78, blue: 0.56)
+        case .place: return AppColors.jade
         case .drink: return Color(red: 0.91, green: 0.65, blue: 0.25)
         }
     }
@@ -20,6 +20,7 @@ private enum PopularPalette {
 struct PopularView: View {
     let posts: [FeedPost]
     let likeCounts: [String: Int]
+    let onAdd: () -> Void
 
     @State private var selectedKind: ContributionKind?
     @State private var selectedPost: RankedPost?
@@ -78,8 +79,15 @@ struct PopularView: View {
             .background { PremiumPageBackground() }
             .navigationTitle("Popular")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(AppColors.crema, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.automatic, for: .navigationBar)
+            .toolbar {
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(action: onAdd) { Image(systemName: "plus") }
+                            .accessibilityLabel("Compartir una historia")
+                    }
+                }
+            }
             .sheet(item: $selectedPost) { item in
                 postDetail(item)
             }
@@ -352,8 +360,7 @@ struct PopularView: View {
                     let share = Double(count) / Double(totalLikes)
                     VStack(spacing: 8) {
                         HStack(spacing: 10) {
-                            Image(systemName: kind.symbol)
-                                .font(.system(size: 13, weight: .semibold))
+                            CulturalCategoryIcon(kind: kind, size: 18)
                                 .foregroundStyle(PopularPalette.color(for: kind))
                                 .frame(width: 30, height: 30)
                                 .background(PopularPalette.color(for: kind).opacity(0.12), in: RoundedRectangle(cornerRadius: 9))

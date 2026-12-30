@@ -39,7 +39,7 @@ enum ContributionKind: String, CaseIterable, Identifiable, Hashable {
     var accentColor: Color {
         switch self {
         case .recipe: return AppColors.chile
-        case .place: return AppColors.verde
+        case .place: return AppColors.jade
         case .drink: return Color(red: 0.68, green: 0.42, blue: 0.16)
         }
     }
@@ -378,16 +378,18 @@ struct FeedPost: Identifiable {
 }
 
 enum AppColors {
-    static let chile = adaptive(light: (0.66, 0.34, 0.25), dark: (0.86, 0.53, 0.40))
-    static let crema = adaptive(light: (0.965, 0.966, 0.952), dark: (0.045, 0.047, 0.049))
-    static let superficie = adaptive(light: (1.0, 1.0, 1.0), dark: (0.105, 0.108, 0.112))
-    static let superficieElevada = adaptive(light: (0.98, 0.98, 0.97), dark: (0.145, 0.148, 0.153))
-    static let verde = adaptive(light: (0.10, 0.19, 0.15), dark: (0.30, 0.91, 0.57))
-    static let verdeFondo = adaptive(light: (0.10, 0.19, 0.15), dark: (0.10, 0.29, 0.19))
-    static let tinta = adaptive(light: (0.095, 0.12, 0.105), dark: (0.95, 0.94, 0.91))
-    static let linea = adaptive(light: (0.87, 0.88, 0.85), dark: (0.22, 0.23, 0.24))
-    static let oro = adaptive(light: (0.68, 0.56, 0.36), dark: (0.83, 0.70, 0.45))
-    static let halo = adaptive(light: (0.55, 0.70, 0.59), dark: (0.11, 0.34, 0.22))
+    static let chile = adaptive(light: (0.65, 0.32, 0.23), dark: (0.82, 0.43, 0.32))
+    static let crema = adaptive(light: (0.961, 0.953, 0.937), dark: (0.063, 0.067, 0.078))
+    static let superficie = adaptive(light: (1.0, 0.996, 0.984), dark: (0.110, 0.114, 0.133))
+    static let superficieElevada = adaptive(light: (0.98, 0.972, 0.953), dark: (0.145, 0.149, 0.173))
+    // Shared accent colors retain the existing names used throughout the views.
+    static let verde = adaptive(light: (0.46, 0.16, 0.26), dark: (0.86, 0.52, 0.63))
+    static let verdeFondo = adaptive(light: (0.43, 0.14, 0.24), dark: (0.43, 0.17, 0.27))
+    static let jade = adaptive(light: (0.20, 0.46, 0.37), dark: (0.36, 0.65, 0.54))
+    static let tinta = adaptive(light: (0.10, 0.11, 0.13), dark: (0.96, 0.95, 0.93))
+    static let linea = adaptive(light: (0.85, 0.84, 0.82), dark: (0.22, 0.23, 0.26))
+    static let oro = adaptive(light: (0.49, 0.37, 0.33), dark: (0.75, 0.64, 0.60))
+    static let halo = adaptive(light: (0.79, 0.61, 0.65), dark: (0.34, 0.13, 0.21))
 
     private static func adaptive(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
         Color(uiColor: UIColor { traits in
@@ -407,7 +409,139 @@ struct PremiumPageBackground: View {
                 startRadius: 8,
                 endRadius: 430
             )
+            RadialGradient(
+                colors: [AppColors.oro.opacity(0.055), .clear],
+                center: .bottomLeading,
+                startRadius: 4,
+                endRadius: 340
+            )
         }
         .ignoresSafeArea()
+    }
+}
+
+
+// Original line icons for the cultural categories.
+struct CulturalCategoryIcon: View {
+    let kind: ContributionKind
+    var size: CGFloat = 20
+
+    private var drawing: Path {
+        Path { path in
+            switch kind {
+            case .recipe:
+                // A folded tortilla with a curved shell and visible filling.
+                path.move(to: CGPoint(x: 2.5, y: 17))
+                path.addQuadCurve(to: CGPoint(x: 21.5, y: 17), control: CGPoint(x: 12, y: 2))
+                path.addQuadCurve(to: CGPoint(x: 2.5, y: 17), control: CGPoint(x: 12, y: 22))
+                path.move(to: CGPoint(x: 4, y: 14))
+                path.addLine(to: CGPoint(x: 5.5, y: 10.5))
+                path.addLine(to: CGPoint(x: 8, y: 11))
+                path.addLine(to: CGPoint(x: 10, y: 7.5))
+                path.addLine(to: CGPoint(x: 12.5, y: 9))
+                path.addLine(to: CGPoint(x: 15, y: 7.5))
+                path.addLine(to: CGPoint(x: 18.5, y: 11))
+                path.addLine(to: CGPoint(x: 20, y: 13))
+                path.move(to: CGPoint(x: 7, y: 16.3))
+                path.addQuadCurve(to: CGPoint(x: 17.5, y: 15), control: CGPoint(x: 12, y: 11.5))
+            case .place:
+                // Stepped architecture and the central stairway.
+                path.move(to: CGPoint(x: 2, y: 21))
+                path.addLine(to: CGPoint(x: 22, y: 21))
+                path.move(to: CGPoint(x: 3, y: 20))
+                path.addLine(to: CGPoint(x: 3, y: 17))
+                path.addLine(to: CGPoint(x: 6, y: 17))
+                path.addLine(to: CGPoint(x: 6, y: 13.5))
+                path.addLine(to: CGPoint(x: 9, y: 13.5))
+                path.addLine(to: CGPoint(x: 9, y: 10))
+                path.addLine(to: CGPoint(x: 15, y: 10))
+                path.addLine(to: CGPoint(x: 15, y: 13.5))
+                path.addLine(to: CGPoint(x: 18, y: 13.5))
+                path.addLine(to: CGPoint(x: 18, y: 17))
+                path.addLine(to: CGPoint(x: 21, y: 17))
+                path.addLine(to: CGPoint(x: 21, y: 20))
+                path.addRect(CGRect(x: 9.5, y: 5, width: 5, height: 5))
+                path.move(to: CGPoint(x: 10, y: 20))
+                path.addLine(to: CGPoint(x: 11, y: 11))
+                path.move(to: CGPoint(x: 14, y: 20))
+                path.addLine(to: CGPoint(x: 13, y: 11))
+                for y in [14.0, 17.0] {
+                    path.move(to: CGPoint(x: 10.7, y: y))
+                    path.addLine(to: CGPoint(x: 13.3, y: y))
+                }
+            case .drink:
+                // A steaming cup of chocolate with a handle and saucer.
+                path.addEllipse(in: CGRect(x: 4, y: 10, width: 14, height: 3.5))
+                path.move(to: CGPoint(x: 4, y: 11.8))
+                path.addQuadCurve(to: CGPoint(x: 8, y: 19), control: CGPoint(x: 4.5, y: 17.5))
+                path.addQuadCurve(to: CGPoint(x: 14, y: 19), control: CGPoint(x: 11, y: 20))
+                path.addQuadCurve(to: CGPoint(x: 18, y: 11.8), control: CGPoint(x: 17.5, y: 17.5))
+                path.move(to: CGPoint(x: 18, y: 12.5))
+                path.addCurve(to: CGPoint(x: 16.5, y: 17),
+                              control1: CGPoint(x: 23, y: 11), control2: CGPoint(x: 22, y: 17))
+                path.move(to: CGPoint(x: 3, y: 21))
+                path.addQuadCurve(to: CGPoint(x: 19, y: 21), control: CGPoint(x: 11, y: 23))
+                for x in [8.0, 12.0, 16.0] {
+                    path.move(to: CGPoint(x: x, y: 8.5))
+                    path.addCurve(to: CGPoint(x: x, y: 3),
+                                  control1: CGPoint(x: x - 2, y: 6.5), control2: CGPoint(x: x + 2, y: 5))
+                }
+            }
+        }
+    }
+
+    var body: some View {
+        Canvas { context, bounds in
+            let scale = min(bounds.width, bounds.height) / 24
+            let transform = CGAffineTransform(scaleX: scale, y: scale)
+            context.stroke(drawing.applying(transform), with: .foreground,
+                           style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round, lineJoin: .round))
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+
+// Native interactive glass on supported systems, with a solid fallback on iOS 17–25.
+extension View {
+    @ViewBuilder
+    func culturalControlGlass(selected: Bool) -> some View {
+        if #available(iOS 26.0, *) {
+            if selected {
+                glassEffect(.regular.tint(AppColors.verdeFondo).interactive(), in: .capsule)
+            } else {
+                glassEffect(.regular.interactive(), in: .capsule)
+            }
+        } else {
+            background(selected ? AppColors.verdeFondo : AppColors.superficie, in: Capsule())
+                .overlay(Capsule().stroke(selected ? .clear : AppColors.linea.opacity(0.7), lineWidth: 1))
+        }
+    }
+
+    @ViewBuilder
+    func culturalGlassButtonStyle(prominent: Bool = false) -> some View {
+        if #available(iOS 26.0, *) {
+            if prominent {
+                buttonStyle(.glassProminent).tint(AppColors.verdeFondo)
+            } else {
+                buttonStyle(.glass)
+            }
+        } else {
+            if prominent {
+                buttonStyle(.borderedProminent).tint(AppColors.verdeFondo)
+            } else {
+                buttonStyle(.bordered)
+            }
+        }
+    }
+
+    @ViewBuilder
+    func culturalNavigationGlass<S: Shape>(in shape: S) -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular, in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+        }
     }
 }
