@@ -27,6 +27,7 @@ struct ContributionForm: View {
     @State private var region = ""
     @State private var municipality = ""
     @State private var details = ""
+    @State private var preparation = ""
     @State private var latitude: Double?
     @State private var longitude: Double?
     @State private var locationScope: ContributionLocationScope = .single
@@ -65,6 +66,7 @@ struct ContributionForm: View {
         }
         return !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         !details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        (kind == .place || !preparation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) &&
         photoData != nil && !isConvertingPhoto && selectedTags.count >= 3 &&
         hasValidScope && !isCheckingModeration
     }
@@ -83,8 +85,8 @@ struct ContributionForm: View {
 
     private var detailsPlaceholder: String {
         switch kind {
-        case .recipe: return "Ingredientes, preparación y la historia de este platillo…"
-        case .drink: return "Ingredientes, preparación y la historia de esta bebida…"
+        case .recipe: return "¿Quién lo preparaba en tu familia? ¿Qué recuerdos o emociones te despierta?…"
+        case .drink: return "¿Cuándo la compartías en familia? ¿Qué recuerdos o emociones te trae?…"
         case .place: return "¿Qué encontrará el visitante y qué hace especial este lugar?…"
         }
     }
@@ -428,7 +430,7 @@ struct ContributionForm: View {
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
-                        sectionHeading("La historia", eyebrow: "03")
+                        sectionHeading(kind == .place ? "La historia" : "Historia y recuerdos", eyebrow: "03")
                         TextEditor(text: $details)
                             .scrollContentBackground(.hidden)
                             .frame(minHeight: 140)
@@ -444,6 +446,28 @@ struct ContributionForm: View {
                                         .allowsHitTesting(false)
                                 }
                             }
+                    }
+
+                    if kind != .place {
+                        VStack(alignment: .leading, spacing: 12) {
+                            sectionHeading("Preparación", eyebrow: "04")
+                            Text("Comparte brevemente los ingredientes y los pasos principales.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            TextEditor(text: $preparation)
+                                .scrollContentBackground(.hidden)
+                                .frame(minHeight: 140)
+                                .padding(12)
+                                .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
+                                .overlay(alignment: .topLeading) {
+                                    if preparation.isEmpty {
+                                        Text("Ingredientes, cantidades y pasos breves…")
+                                            .font(.body).foregroundStyle(.tertiary)
+                                            .padding(.horizontal, 17).padding(.vertical, 20)
+                                            .allowsHitTesting(false)
+                                    }
+                                }
+                        }
                     }
 
                     Label("Revisamos el texto y la foto antes de publicar. Tus aportes se guardan en este dispositivo.", systemImage: "lock.shield")
@@ -506,7 +530,7 @@ struct ContributionForm: View {
     @MainActor
     private func publishContribution() async {
         guard canSave, let photoData else { return }
-        if let issue = ContributionModeration.textIssue(in: [title, defaultAuthorName, region, municipality, details]) {
+        if let issue = ContributionModeration.textIssue(in: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation]) {
             moderationMessage = issue
             showingModerationAlert = true
             return
@@ -528,6 +552,7 @@ struct ContributionForm: View {
             title: title.trimmingCharacters(in: .whitespacesAndNewlines),
             region: locationScope == .nationwide && kind != .place ? "Todo México" : region.trimmingCharacters(in: .whitespacesAndNewlines),
             details: details.trimmingCharacters(in: .whitespacesAndNewlines),
+            preparation: kind == .place ? nil : preparation.trimmingCharacters(in: .whitespacesAndNewlines),
             municipality: locationScope == .nationwide && kind != .place ? nil : municipality.trimmingCharacters(in: .whitespacesAndNewlines),
             authorName: defaultAuthorName.trimmingCharacters(in: .whitespacesAndNewlines),
             latitude: locationScope == .nationwide && kind != .place ? nil : latitude,

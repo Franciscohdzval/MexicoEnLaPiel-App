@@ -1053,7 +1053,7 @@ private struct ProfilePublicationDetail: View {
                         Label(post.location, systemImage: "mappin.and.ellipse")
                             .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.65))
                     }
-                    Text(post.details).font(.body).foregroundStyle(AppColors.tinta).lineSpacing(3)
+                    CulturalStorySections(kind: post.kind, history: post.details, preparation: post.preparation)
                     Text("Por \(post.author)").font(.footnote).foregroundStyle(AppColors.tinta.opacity(0.6))
                     HStack {
                         Button { recording = true } label: {
@@ -1061,7 +1061,7 @@ private struct ProfilePublicationDetail: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(AppColors.verdeFondo)
-                        ShareLink(item: "\(post.title) · \(post.location)\n\(post.details)") {
+                        ShareLink(item: "\(post.title) · \(post.location)\n\(post.details)\n\(post.preparation ?? "")") {
                             Label("Compartir", systemImage: "square.and.arrow.up")
                         }
                         .buttonStyle(.bordered)

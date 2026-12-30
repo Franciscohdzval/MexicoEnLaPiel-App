@@ -134,6 +134,7 @@ struct CulturalEntry: Identifiable {
     let municipality: String
     let author: String
     let details: String
+    var preparation: String? = nil
     let latitude: Double?
     let longitude: Double?
     let imageName: String?
@@ -292,6 +293,7 @@ final class CommunityContribution {
     var title: String
     var region: String
     var details: String
+    var preparation: String?
     var createdAt: Date
     var municipality: String?
     var authorName: String?
@@ -324,6 +326,7 @@ final class CommunityContribution {
         title: String,
         region: String,
         details: String,
+        preparation: String? = nil,
         municipality: String? = nil,
         authorName: String? = nil,
         latitude: Double? = nil,
@@ -338,6 +341,7 @@ final class CommunityContribution {
         self.title = title
         self.region = region
         self.details = details
+        self.preparation = kind == .place ? nil : preparation
         self.municipality = municipality
         self.authorName = authorName
         self.latitude = latitude
@@ -351,6 +355,39 @@ final class CommunityContribution {
     }
 }
 
+struct CulturalStorySections: View {
+    let kind: ContributionKind
+    let history: String
+    let preparation: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if kind == .place {
+                Text(history)
+                    .font(.body).lineSpacing(3)
+                    .foregroundStyle(AppColors.tinta)
+            } else {
+                section("Historia y recuerdos", symbol: "heart.text.clipboard", text: history)
+                if let preparation, !preparation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    section("Preparación", symbol: "list.bullet", text: preparation)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func section(_ title: String, symbol: String, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: symbol)
+                .font(.headline.weight(.semibold))
+                .foregroundStyle(AppColors.verde)
+            Text(text)
+                .font(.body).lineSpacing(3)
+                .foregroundStyle(AppColors.tinta)
+        }
+    }
+}
+
 struct FeedPost: Identifiable {
     let id: String
     let kind: ContributionKind
@@ -359,6 +396,7 @@ struct FeedPost: Identifiable {
     let municipality: String
     let author: String
     let details: String
+    let preparation: String?
     let latitude: Double?
     let longitude: Double?
     let photoData: Data?
@@ -377,6 +415,7 @@ struct FeedPost: Identifiable {
         municipality = entry.municipality
         author = entry.author
         details = entry.details
+        preparation = entry.preparation
         latitude = entry.latitude
         longitude = entry.longitude
         photoData = nil
@@ -403,6 +442,7 @@ struct FeedPost: Identifiable {
         municipality = contribution.municipality ?? ""
         author = contribution.authorName?.isEmpty == false ? contribution.authorName! : "Colaborador"
         details = contribution.details
+        preparation = contribution.preparation
         latitude = contribution.latitude
         longitude = contribution.longitude
         photoData = contribution.photoData

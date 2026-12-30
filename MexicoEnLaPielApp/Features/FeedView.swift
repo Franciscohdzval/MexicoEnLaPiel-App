@@ -1285,7 +1285,7 @@ private struct FeedDiscoveryDetail: View {
                         Label(post.location, systemImage: "mappin.and.ellipse")
                             .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.65))
                     }
-                    Text(post.details).font(.body).foregroundStyle(AppColors.tinta.opacity(0.83))
+                    CulturalStorySections(kind: post.kind, history: post.details, preparation: post.preparation)
                     Text("Por \(post.author)").font(.caption).foregroundStyle(.secondary)
                     HStack(spacing: 12) {
                         Button {

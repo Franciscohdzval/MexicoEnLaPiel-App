@@ -135,7 +135,7 @@ private struct ContributionCard: View {
             Text(contribution.title).font(.system(size: 23, weight: .semibold, design: .serif)).tracking(-0.4).foregroundStyle(AppColors.tinta)
             Label([contribution.municipality, contribution.region].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "), systemImage: "mappin.and.ellipse")
                 .font(.caption.weight(.medium)).foregroundStyle(AppColors.tinta.opacity(0.52))
-            Text(contribution.details).font(.subheadline).lineSpacing(3).foregroundStyle(AppColors.tinta.opacity(0.70))
+            CulturalStorySections(kind: contribution.kind, history: contribution.details, preparation: contribution.preparation)
             Text("Por \(contribution.authorName?.isEmpty == false ? contribution.authorName! : "Colaborador")")
                 .font(.caption.weight(.semibold)).foregroundStyle(AppColors.verde)
 
