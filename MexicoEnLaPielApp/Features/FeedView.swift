@@ -748,19 +748,33 @@ struct FeedView: View {
 
     private var communityInvitation: some View {
         Button(action: onAdd) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text("LA CULTURA SIGUE CONTIGO").font(.system(size: 9, weight: .bold)).tracking(1.4).foregroundStyle(AppColors.oro)
+                    Text("LA CULTURA SIGUE CONTIGO")
+                        .font(.system(size: 9, weight: .bold)).tracking(1.2)
+                        .foregroundStyle(AppColors.oro)
                     Text("Lo que sabes\ntambién es México.")
-                        .font(.system(size: 22, weight: .semibold, design: .serif)).tracking(-0.4).foregroundStyle(.white)
+                        .font(.system(size: 22, weight: .semibold, design: .serif))
+                        .tracking(-0.4).foregroundStyle(.white)
                         .multilineTextAlignment(.leading)
-                    Label("Comparte tu historia", systemImage: "arrow.right").font(.caption.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Label("Comparte tu historia", systemImage: "arrow.right")
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.82)).padding(.top, 3)
                 }
-                Spacer(minLength: 0)
-                MexicaSerpentEmblem()
-                    .frame(width: 82, height: 82)
-                        .background(Color(red: 0.43, green: 0.76, blue: 0.66).opacity(0.06), in: Circle())
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ZStack {
+                    Circle()
+                        .fill(LinearGradient(colors: [
+                            Color(red: 0.13, green: 0.23, blue: 0.21),
+                            Color(red: 0.07, green: 0.12, blue: 0.12)
+                        ], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    Circle().strokeBorder(MexicaSerpentEmblem.jade.opacity(0.45), lineWidth: 1)
+                    MexicaSerpentEmblem()
+                        .padding(7)
+                }
+                .frame(width: 104, height: 104)
+                .accessibilityHidden(true)
             }
             .padding(17)
             .background {
@@ -770,6 +784,7 @@ struct FeedView: View {
                                             Color(red: 0.17, green: 0.14, blue: 0.17)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                     MexicaGlyphPattern()
+                        .opacity(0.55)
                         .frame(width: 175)
                         .mask(LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing))
                 }
@@ -1122,7 +1137,7 @@ private struct HomeHeritageBackdrop: View {
 // A monochrome jade glyph with carved feather and serpent details.
 // A single-ink, carved feathered-serpent emblem.
 private struct MexicaSerpentEmblem: View {
-    static let jade = Color(red: 0.35, green: 0.72, blue: 0.59)
+    static let jade = Color(red: 0.53, green: 0.87, blue: 0.72)
 
     var body: some View {
         Canvas { context, size in
@@ -1166,8 +1181,8 @@ private struct MexicaSerpentEmblem: View {
                 let angle = CGFloat(i) * .pi / 4 - .pi / 2
                 let outer = feather(angle, inner: 25, outer: 47, spread: 0.43)
                 wash(outer, 0.08)
-                line(outer, 2.2)
-                line(feather(angle, inner: 29, outer: 43, spread: 0.29), 1.4)
+                line(outer, 2.8)
+                line(feather(angle, inner: 29, outer: 43, spread: 0.29), 1.8)
                 line(Path { path in
                     path.move(to: radial(angle, 29)); path.addLine(to: radial(angle, 42))
                 }, 1.6)
@@ -1188,8 +1203,8 @@ private struct MexicaSerpentEmblem: View {
                                 p(57, 29), p(64, 31), p(70, 34), p(72, 40),
                                 p(70, 57), p(66, 64), p(64, 73), p(59, 77),
                                 p(41, 77), p(36, 73), p(34, 64), p(30, 57)])
-            wash(face, 0.13)
-            line(face, 2.6)
+            art.fill(face, with: .color(Color(red: 0.09, green: 0.18, blue: 0.16)))
+            line(face, 3)
             line(Path { path in
                 path.move(to: p(30, 37))
                 path.addQuadCurve(to: p(50, 30), control: p(40, 30))
@@ -1211,8 +1226,8 @@ private struct MexicaSerpentEmblem: View {
                 line(polygon([q(4, 42), q(7, 39), q(15, 38), q(20, 42),
                               q(19, 51), q(15, 54), q(7, 53), q(4, 49)]), 1.9)
                 let eyeX = 50 + side * 12
-                line(oval(eyeX - 4.1, 41, 8.2, 8.2), 1.8)
-                line(oval(eyeX - 1.8, 43.3, 3.6, 3.6), 1.4)
+                line(oval(eyeX - 4.1, 41, 8.2, 8.2), 2.2)
+                wash(oval(eyeX - 1.8, 43.3, 3.6, 3.6), 1)
                 line(Path { path in
                     path.move(to: q(18, 40)); path.addLine(to: q(15, 36))
                     path.addLine(to: q(8, 36)); path.addLine(to: q(5, 39))
