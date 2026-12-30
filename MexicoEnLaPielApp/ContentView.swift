@@ -14,6 +14,8 @@ private struct EngagementSnapshot: Codable {
 }
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isLocallyLocked = LocalPasswordStore.isConfigured
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \CommunityContribution.createdAt, order: .reverse)
     private var contributions: [CommunityContribution]
@@ -47,6 +49,32 @@ struct ContentView: View {
     private var journalEntries: [CulturalMemory] { CulturalJournalStore.entries(from: journalData) }
 
     var body: some View {
+        Group {
+            if isLocallyLocked {
+                LocalUnlockView { isLocallyLocked = false }
+            } else {
+                unlockedContent
+            }
+        }
+        .onOpenURL { url in
+            do {
+                let profile = try SharedCultureProfile.read(from: url)
+                sharedProfilesData = SharedCultureProfile.saving(profile, in: sharedProfilesData)
+                openedSharedProfile = profile
+            } catch {
+                profileImportFailed = true
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background && LocalPasswordStore.isConfigured {
+                isLocallyLocked = true
+            }
+        }
+        .tint(AppColors.verde)
+        .preferredColorScheme(isDarkAppearance ? .dark : .light)
+    }
+
+    private var unlockedContent: some View {
         navigation
         .tint(AppColors.verde)
         .preferredColorScheme(isDarkAppearance ? .dark : .light)
@@ -57,15 +85,6 @@ struct ContentView: View {
         }
         .onChange(of: savedPostIDs) { _, updatedIDs in
             savedPostsData = (try? JSONEncoder().encode(updatedIDs)) ?? Data()
-        }
-        .onOpenURL { url in
-            do {
-                let profile = try SharedCultureProfile.read(from: url)
-                sharedProfilesData = SharedCultureProfile.saving(profile, in: sharedProfilesData)
-                openedSharedProfile = profile
-            } catch {
-                profileImportFailed = true
-            }
         }
         .sheet(item: $openedSharedProfile) { profile in
             NavigationStack {

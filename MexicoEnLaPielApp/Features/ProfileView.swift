@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PhotosUI
 
 struct ProfileView: View {
     let posts: [FeedPost]
@@ -8,18 +9,40 @@ struct ProfileView: View {
     @AppStorage("userProfile.id") private var savedOwnerID = ""
     @AppStorage("userProfile.handle") private var savedHandle = ""
     @AppStorage("userProfile.bio") private var savedBio = ""
+    @AppStorage("userProfile.city") private var savedCity = ""
+    @AppStorage("userProfile.website") private var savedWebsite = ""
+    @AppStorage("userProfile.email") private var savedEmail = ""
+    @AppStorage("userProfile.avatar") private var savedAvatar = Data()
     @AppStorage("appearance.darkMode") private var isDarkAppearance = true
     @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
 
     @State private var name = ""
     @State private var handle = ""
     @State private var bio = ""
+    @State private var city = ""
+    @State private var website = ""
+    @State private var email = ""
+    @State private var avatar = Data()
+    @State private var photoItem: PhotosPickerItem?
+    @State private var photoLoading = false
+    @State private var loadedDraft = false
 
     let onSave: () -> Void
     let onCancel: () -> Void
 
     private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        (normalizedHandle.isEmpty || normalizedHandle.range(of: #"^[a-zA-Z0-9._]{3,30}$"#, options: .regularExpression) != nil) &&
+        (website.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || Self.validWebsite(website) != nil) &&
+        (email.isEmpty || (email.contains("@") && email.contains("."))) && !photoLoading
+    }
+
+    private static func validWebsite(_ value: String) -> String? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidate = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        guard let url = URL(string: candidate), url.scheme?.lowercased() == "https",
+              let host = url.host, host.contains(".") else { return nil }
+        return url.absoluteString
     }
 
     private var ownedPosts: [FeedPost] {
@@ -52,12 +75,17 @@ struct ProfileView: View {
                     .padding(.top, 14)
 
                     HStack(spacing: 15) {
-                        ZStack {
-                            Circle().fill(AppColors.verdeFondo).frame(width: 68, height: 68)
-                            Text(name.trimmingCharacters(in: .whitespacesAndNewlines).first.map { String($0).uppercased() } ?? "✦")
-                                .font(.system(size: 25, weight: .medium, design: .serif))
-                                .foregroundStyle(.white)
+                        PhotosPicker(selection: $photoItem, matching: .images) {
+                            ProfileAvatar(name: name, data: avatar)
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: "camera.fill")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(6).background(AppColors.verde, in: Circle())
+                                }
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Cambiar foto de perfil")
                         VStack(alignment: .leading, spacing: 4) {
                             Text(name.isEmpty ? "Tu nombre" : name)
                                 .font(.headline)
@@ -71,6 +99,35 @@ struct ProfileView: View {
                     .padding(18)
                     .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(AppColors.linea.opacity(0.6), lineWidth: 1))
+                    if !avatar.isEmpty {
+                        Button("Quitar foto") {
+                            photoItem = nil
+                            avatar = Data()
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppColors.verde)
+                    }
+
+                    NavigationLink {
+                        LocalPasswordSettings()
+                    } label: {
+                        HStack(spacing: 13) {
+                            Image(systemName: "lock.shield")
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(AppColors.verde)
+                                .frame(width: 42, height: 42)
+                                .background(AppColors.verde.opacity(0.11), in: RoundedRectangle(cornerRadius: 14))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Cuenta y contraseña").font(.subheadline.weight(.semibold))
+                                Text("Protección en este dispositivo").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                        }
+                        .foregroundStyle(AppColors.tinta)
+                        .padding(14).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20))
+                    }
+                    .buttonStyle(.plain)
 
                     NavigationLink {
                         CulturalDiaryView(posts: posts)
@@ -164,6 +221,28 @@ struct ProfileView: View {
                             .padding(16)
                             .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
 
+                        if !normalizedHandle.isEmpty && normalizedHandle.range(of: #"^[a-zA-Z0-9._]{3,30}$"#, options: .regularExpression) == nil {
+                            Text("Usa de 3 a 30 letras, números, puntos o guiones bajos.")
+                                .font(.caption).foregroundStyle(.red)
+                        }
+                        fieldLabel("Ciudad", note: "Visible al compartir")
+                        TextField("Por ejemplo, Oaxaca", text: $city)
+                            .textContentType(.addressCity)
+                            .padding(16).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17))
+                        fieldLabel("Sitio web", note: "Opcional")
+                        TextField("https://", text: $website)
+                            .textContentType(.URL).keyboardType(.URL)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .padding(16).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17))
+                        if !website.isEmpty && Self.validWebsite(website) == nil {
+                            Text("Introduce una dirección web HTTPS válida.").font(.caption).foregroundStyle(.red)
+                        }
+                        fieldLabel("Correo privado", note: "Solo en este dispositivo")
+                        TextField("tu@ejemplo.com", text: $email)
+                            .textContentType(.emailAddress).keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .padding(16).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17))
+
                         fieldLabel("Sobre ti", note: "Opcional")
                         TextField("¿Qué tradición te gustaría compartir?", text: $bio, axis: .vertical)
                             .lineLimit(3...5)
@@ -196,9 +275,24 @@ struct ProfileView: View {
                 }
             }
             .onAppear {
+                guard !loadedDraft else { return }
+                loadedDraft = true
                 name = savedName
                 handle = savedHandle
                 bio = savedBio
+                city = savedCity
+                website = savedWebsite
+                email = savedEmail
+                avatar = savedAvatar
+            }
+            .task(id: photoItem) {
+                guard let photoItem else { return }
+                photoLoading = true
+                defer { photoLoading = false }
+                if let data = try? await photoItem.loadTransferable(type: Data.self),
+                   let resized = ProfileAvatar.resized(data), !Task.isCancelled {
+                    avatar = resized
+                }
             }
         }
         .tint(AppColors.verde)
@@ -228,6 +322,10 @@ struct ProfileView: View {
         }
         savedHandle = normalizedHandle
         savedBio = bio.trimmingCharacters(in: .whitespacesAndNewlines)
+        savedCity = city.trimmingCharacters(in: .whitespacesAndNewlines)
+        savedWebsite = Self.validWebsite(website) ?? ""
+        savedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        savedAvatar = avatar
         onSave()
     }
 
@@ -281,12 +379,16 @@ struct ProfileTabView: View {
     @AppStorage("userProfile.name") private var name = ""
     @AppStorage("userProfile.handle") private var handle = ""
     @AppStorage("userProfile.bio") private var bio = ""
+    @AppStorage("userProfile.city") private var city = ""
+    @AppStorage("userProfile.website") private var website = ""
+    @AppStorage("userProfile.avatar") private var avatar = Data()
     @AppStorage("userProfile.id") private var ownerID = ""
     @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
     @State private var section: ProfileSection = .posts
     @AppStorage("profile.discovery.state") private var state = "Todo México"
     @State private var selectedPost: FeedPost?
     @State private var sharingProfile: SharedCultureProfile?
+    @State private var invitingProfile: SharedCultureProfile?
 
     private var memories: [CulturalMemory] { CulturalJournalStore.entries(from: journalData) }
     private var progress: DiscoveryProgress {
@@ -304,14 +406,20 @@ struct ProfileTabView: View {
         DiscoveryProgress(posts: posts, memories: memories, state: nil)
     }
 
-    private func prepareProfileShare() {
-        sharingProfile = SharedCultureProfile(
+    private func makeSharedProfile() -> SharedCultureProfile {
+        var profile = SharedCultureProfile(
             id: ownerID, name: name, handle: handle, bio: bio,
             posts: ownedPosts.map(SharedCulturePost.init),
             level: CulturalLevel.current(fraction: overallProgress.fraction).id,
             completion: overallProgress.fraction
         )
+        profile.avatar = avatar.isEmpty ? nil : avatar
+        profile.city = city.isEmpty ? nil : city
+        profile.website = website.isEmpty ? nil : website
+        return profile
     }
+
+    private func prepareProfileShare() { sharingProfile = makeSharedProfile() }
 
     private var savedPosts: [FeedPost] { posts.filter { savedPostIDs.contains($0.id) } }
     private var gallery: [FeedPost] { section == .saved ? savedPosts : ownedPosts }
@@ -364,6 +472,24 @@ struct ProfileTabView: View {
                     }
                     .font(.subheadline.weight(.semibold))
                     .tint(AppColors.verde)
+
+                    Button {
+                        invitingProfile = makeSharedProfile()
+                    } label: {
+                        HStack(spacing: 11) {
+                            Image(systemName: "person.badge.plus")
+                                .font(.system(size: 17, weight: .semibold))
+                                .frame(width: 36, height: 36)
+                                .background(AppColors.verde.opacity(0.12), in: Circle())
+                            Text("Invitar amigos").font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(AppColors.verde)
+                        .padding(13).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 19))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(name.isEmpty || ownerID.isEmpty)
 
                     NavigationLink {
                         SharedProfilesDirectory()
@@ -428,6 +554,9 @@ struct ProfileTabView: View {
                     }
                 }
             }
+            .sheet(item: $invitingProfile) { profile in
+                InviteFriendsSheet(profile: profile)
+            }
             .sheet(item: $sharingProfile) { profile in
                 ProfileShareSheet(profile: profile)
             }
@@ -445,18 +574,14 @@ struct ProfileTabView: View {
                 ProfileBannerArtwork()
                     .frame(height: 116)
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                ZStack {
-                    Circle().fill(AppColors.verdeFondo)
+                Group {
                     if name.isEmpty {
                         Image("BrandEmblem").resizable().scaledToFill()
+                            .frame(width: 68, height: 68).clipShape(Circle())
                     } else {
-                        Text(String(name.prefix(1)).uppercased())
-                            .font(.system(size: 30, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white)
+                        ProfileAvatar(name: name, data: avatar)
                     }
                 }
-                .frame(width: 68, height: 68)
-                .clipShape(Circle())
                 .overlay(Circle().stroke(AppColors.crema, lineWidth: 3))
                 .padding(.leading, 14)
                 .offset(y: 24)
@@ -472,6 +597,10 @@ struct ProfileTabView: View {
                 Text("@\(handle)")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(AppColors.verde)
+            }
+            if !city.isEmpty {
+                Label(city, systemImage: "mappin.and.ellipse")
+                    .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.6))
             }
             if !bio.isEmpty {
                 Text(bio)

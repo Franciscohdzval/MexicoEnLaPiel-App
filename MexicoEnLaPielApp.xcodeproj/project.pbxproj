@@ -18,6 +18,7 @@
 		A10000000000000000000010 /* PopularView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000011 /* PopularView.swift */; };
 		A10000000000000000000011 /* CulturalDiaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* CulturalDiaryView.swift */; };
 		A10000000000000000000012 /* CultureConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* CultureConnections.swift */; };
+		A10000000000000000000013 /* AccountAndFriends.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* AccountAndFriends.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -34,6 +35,7 @@
 		B10000000000000000000011 /* PopularView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopularView.swift; sourceTree = "<group>"; };
 		B10000000000000000000012 /* CulturalDiaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CulturalDiaryView.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* CultureConnections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CultureConnections.swift; sourceTree = "<group>"; };
+		B10000000000000000000014 /* AccountAndFriends.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountAndFriends.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -78,6 +80,7 @@
 				B10000000000000000000011 /* PopularView.swift */,
 				B10000000000000000000012 /* CulturalDiaryView.swift */,
 				B10000000000000000000013 /* CultureConnections.swift */,
+				B10000000000000000000014 /* AccountAndFriends.swift */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -136,7 +139,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		H10000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* MexicoEnLaPielApp.swift in Sources */, A10000000000000000000002 /* ContentView.swift in Sources */, A10000000000000000000004 /* CulturalContent.swift in Sources */, A10000000000000000000005 /* FeedView.swift in Sources */, A10000000000000000000006 /* CultureMapView.swift in Sources */, A10000000000000000000007 /* ContributionForm.swift in Sources */, A10000000000000000000008 /* CommunityView.swift in Sources */, A10000000000000000000009 /* ProfileView.swift in Sources */, A10000000000000000000010 /* PopularView.swift in Sources */, A10000000000000000000011 /* CulturalDiaryView.swift in Sources */, A10000000000000000000012 /* CultureConnections.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+		H10000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* MexicoEnLaPielApp.swift in Sources */, A10000000000000000000002 /* ContentView.swift in Sources */, A10000000000000000000004 /* CulturalContent.swift in Sources */, A10000000000000000000005 /* FeedView.swift in Sources */, A10000000000000000000006 /* CultureMapView.swift in Sources */, A10000000000000000000007 /* ContributionForm.swift in Sources */, A10000000000000000000008 /* CommunityView.swift in Sources */, A10000000000000000000009 /* ProfileView.swift in Sources */, A10000000000000000000010 /* PopularView.swift in Sources */, A10000000000000000000011 /* CulturalDiaryView.swift in Sources */, A10000000000000000000012 /* CultureConnections.swift in Sources */, A10000000000000000000013 /* AccountAndFriends.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */

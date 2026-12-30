@@ -199,6 +199,9 @@ struct SharedCultureProfile: Codable, Identifiable, Transferable {
     let level: Int?
     let completion: Double?
     var exportedAt = Date()
+    var avatar: Data? = nil
+    var city: String? = nil
+    var website: String? = nil
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .mexicoCultureProfile) { profile in
@@ -255,6 +258,7 @@ struct ProfileShareSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 18) {
                 CulturalLevelBadge(level: CulturalLevel.all[min(9, max(0, (profile.level ?? 1) - 1))], size: 78)
+                ProfileAvatar(name: profile.name, data: profile.avatar, size: 74)
                 Text(profile.name).font(.system(size: 30, weight: .semibold, design: .rounded))
                 Text("Comparte tu perfil con tus amigos. Podrán abrir tus publicaciones y tu nivel en México en la Piel.")
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -298,6 +302,13 @@ struct PublicCultureProfileView: View {
                 if !profile.bio.isEmpty {
                     Text(profile.bio).font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.7))
                 }
+                if let city = profile.city, !city.isEmpty {
+                    Label(city, systemImage: "mappin.and.ellipse").font(.caption).foregroundStyle(.secondary)
+                }
+                if let website = profile.website, let url = URL(string: website), url.scheme?.lowercased() == "https", url.host != nil {
+                    Link(destination: url) { Label(url.host ?? website, systemImage: "link").font(.subheadline) }
+                }
+                FollowProfileButton(profile: profile)
                 if let level = profile.level, (1...10).contains(level), let fraction = profile.completion {
                     let badge = CulturalLevel.all[level - 1]
                     HStack(spacing: 12) {
@@ -368,25 +379,42 @@ struct SharedPostImage: View {
 
 struct SharedProfilesDirectory: View {
     @AppStorage("shared.culture.profiles.v1") private var data = Data()
+    @AppStorage("friends.following.v1") private var followingData = Data()
     private var profiles: [SharedCultureProfile] { SharedCultureProfile.stored(from: data) }
+    private var following: Set<String> { FriendConnections.ids(from: followingData) }
+
     var body: some View {
         List {
             if profiles.isEmpty {
                 Text("Abre un perfil recibido de un amigo para guardarlo aquí.")
                     .foregroundStyle(.secondary)
             }
-            ForEach(profiles) { profile in
-                NavigationLink {
-                    PublicCultureProfileView(profile: profile)
-                } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(profile.name).font(.headline)
-                        Text("\(profile.posts.count) publicaciones").font(.caption).foregroundStyle(.secondary)
-                    }
+            if !profiles.filter({ following.contains($0.id) }).isEmpty {
+                Section("Siguiendo") {
+                    ForEach(profiles.filter { following.contains($0.id) }) { profile in row(profile) }
+                }
+            }
+            if !profiles.filter({ !following.contains($0.id) }).isEmpty {
+                Section("Perfiles recibidos") {
+                    ForEach(profiles.filter { !following.contains($0.id) }) { profile in row(profile) }
                 }
             }
         }
-        .navigationTitle("Perfiles compartidos")
+        .navigationTitle("Amigos")
+    }
+
+    private func row(_ profile: SharedCultureProfile) -> some View {
+        NavigationLink {
+            PublicCultureProfileView(profile: profile)
+        } label: {
+            HStack(spacing: 12) {
+                ProfileAvatar(name: profile.name, data: profile.avatar, size: 44)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(profile.name).font(.headline)
+                    Text("\(profile.posts.count) publicaciones").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 }
 

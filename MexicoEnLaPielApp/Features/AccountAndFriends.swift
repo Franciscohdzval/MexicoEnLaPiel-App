@@ -1,0 +1,312 @@
+import SwiftUI
+import UIKit
+import Security
+import CommonCrypto
+import PhotosUI
+
+// This credential protects the local app. It is never included in shared profiles.
+enum LocalPasswordStore {
+    private struct Credential: Codable {
+        let salt: Data
+        let hash: Data
+    }
+
+    private static let service = "com.franciscohdzval.MexicoEnLaPiel.local-password"
+    private static var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: "local"]
+    }
+
+    private static func credential() -> Credential? {
+        var request = query
+        request[kSecReturnData as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return try? JSONDecoder().decode(Credential.self, from: data)
+    }
+
+    static var isConfigured: Bool { credential() != nil }
+
+    private static func derive(_ password: String, salt: Data) -> Data? {
+        let bytes = Array(password.utf8)
+        var output = [UInt8](repeating: 0, count: 32)
+        let status = bytes.withUnsafeBytes { passwordBuffer in
+            salt.withUnsafeBytes { saltBuffer in
+                CCKeyDerivationPBKDF(
+                    CCPBKDFAlgorithm(kCCPBKDF2),
+                    passwordBuffer.bindMemory(to: Int8.self).baseAddress, bytes.count,
+                    saltBuffer.bindMemory(to: UInt8.self).baseAddress, salt.count,
+                    CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), 210_000,
+                    &output, output.count
+                )
+            }
+        }
+        return status == kCCSuccess ? Data(output) : nil
+    }
+
+    static func verify(_ password: String) -> Bool {
+        guard let stored = credential(), let candidate = derive(password, salt: stored.salt),
+              candidate.count == stored.hash.count else { return false }
+        let difference = zip(candidate, stored.hash).reduce(UInt8(0)) { $0 | ($1.0 ^ $1.1) }
+        return difference == 0
+    }
+
+    static func set(_ password: String) -> Bool {
+        guard password.count >= 8 else { return false }
+        var salt = Data(count: 16)
+        let status = salt.withUnsafeMutableBytes { buffer in
+            SecRandomCopyBytes(kSecRandomDefault, buffer.count, buffer.baseAddress!)
+        }
+        guard status == errSecSuccess, let hash = derive(password, salt: salt),
+              let data = try? JSONEncoder().encode(Credential(salt: salt, hash: hash)) else { return false }
+        let update = [kSecValueData as String: data]
+        let result = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+        if result == errSecSuccess { return true }
+        guard result == errSecItemNotFound else { return false }
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+    }
+
+    static func remove() -> Bool {
+        SecItemDelete(query as CFDictionary) == errSecSuccess
+    }
+}
+
+struct LocalPasswordSettings: View {
+    @State private var configured = LocalPasswordStore.isConfigured
+    @State private var current = ""
+    @State private var password = ""
+    @State private var confirmation = ""
+    @State private var message = ""
+    @State private var success = false
+    @State private var removing = false
+
+    var body: some View {
+        Form {
+            Section {
+                Label(configured ? "Protección activada" : "Protección desactivada",
+                      systemImage: configured ? "lock.shield.fill" : "lock.open")
+                    .foregroundStyle(AppColors.verde)
+                Text("Esta contraseña desbloquea la app en este dispositivo. Se guarda protegida en el llavero de iOS y no se comparte con tus amigos.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if configured {
+                Section("Contraseña actual") {
+                    SecureField("Contraseña actual", text: $current)
+                        .textContentType(.password)
+                }
+            }
+            Section {
+
+                SecureField("Nueva contraseña", text: $password).textContentType(.newPassword)
+                SecureField("Confirmar contraseña", text: $confirmation).textContentType(.newPassword)
+                Button(configured ? "Guardar contraseña" : "Activar protección", action: save)
+                    .disabled(password.count < 8 || password != confirmation || (configured && current.isEmpty))
+            } header: {
+                Text(configured ? "Cambiar contraseña" : "Crear contraseña")
+            } footer: {
+                Text("Usa al menos 8 caracteres. No existe recuperación por correo para esta contraseña local.")
+            }
+            if configured {
+                Section {
+                    Button("Desactivar protección", role: .destructive) {
+                        guard LocalPasswordStore.verify(current) else { fail("La contraseña actual no es correcta."); return }
+                        removing = true
+                    }.disabled(current.isEmpty)
+                }
+            }
+            if !message.isEmpty {
+                Section { Text(message).foregroundStyle(success ? AppColors.verde : .red) }
+            }
+        }
+        .navigationTitle("Contraseña")
+        .confirmationDialog("¿Desactivar la protección local?", isPresented: $removing, titleVisibility: .visible) {
+            Button("Desactivar", role: .destructive) {
+                guard LocalPasswordStore.verify(current), LocalPasswordStore.remove() else {
+                    fail("No se pudo desactivar la protección."); return
+                }
+                configured = false
+                clearFields()
+                success = true
+                message = "Protección desactivada."
+            }
+        }
+    }
+
+    private func fail(_ text: String) { success = false; message = text }
+    private func clearFields() { current = ""; password = ""; confirmation = "" }
+    private func save() {
+        guard password.count >= 8, password == confirmation else { fail("Revisa la nueva contraseña."); return }
+        guard !configured || LocalPasswordStore.verify(current) else { fail("La contraseña actual no es correcta."); return }
+        guard LocalPasswordStore.set(password) else { fail("No se pudo guardar la contraseña."); return }
+        configured = true
+        clearFields()
+        success = true
+        message = "Contraseña guardada."
+    }
+}
+
+struct LocalUnlockView: View {
+    let onUnlock: () -> Void
+    @State private var password = ""
+    @State private var failed = false
+    @State private var failures = 0
+    @State private var retryAfter = Date.distantPast
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            let waiting = timeline.date < retryAfter
+            VStack(spacing: 18) {
+                Image("BrandEmblem").resizable().scaledToFill()
+                    .frame(width: 76, height: 76).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                Text("México en la Piel").font(.title2.weight(.semibold))
+                Text("Introduce tu contraseña para continuar.").font(.subheadline).foregroundStyle(.secondary)
+                SecureField("Contraseña", text: $password)
+                    .textContentType(.password)
+                    .padding(15).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 15))
+                    .onSubmit { if !waiting { unlock() } }
+                Button("Desbloquear", action: unlock)
+                    .buttonStyle(.borderedProminent).tint(AppColors.verde)
+                    .disabled(password.isEmpty || waiting)
+                if waiting {
+                    Text("Inténtalo de nuevo en \(max(1, Int(retryAfter.timeIntervalSince(timeline.date).rounded(.up)))) s.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } else if failed {
+                    Text("Contraseña incorrecta.").font(.footnote).foregroundStyle(.red)
+                }
+            }
+            .padding(24).frame(maxWidth: 420)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { PremiumPageBackground().ignoresSafeArea() }
+        }
+    }
+
+    private func unlock() {
+        guard Date() >= retryAfter else { return }
+        if LocalPasswordStore.verify(password) {
+            password = ""
+            onUnlock()
+        } else {
+            password = ""
+            failed = true
+            failures += 1
+            if failures >= 5 { retryAfter = Date().addingTimeInterval(30); failures = 0 }
+        }
+    }
+}
+
+enum FriendConnections {
+    static func ids(from data: Data) -> Set<String> {
+        (try? JSONDecoder().decode(Set<String>.self, from: data)) ?? []
+    }
+
+    static func toggled(_ id: String, in data: Data) -> Data {
+        var updated = ids(from: data)
+        if !updated.insert(id).inserted { updated.remove(id) }
+        return (try? JSONEncoder().encode(updated)) ?? data
+    }
+}
+
+struct FollowProfileButton: View {
+    let profile: SharedCultureProfile
+    @AppStorage("friends.following.v1") private var followingData = Data()
+    @AppStorage("shared.culture.profiles.v1") private var profilesData = Data()
+    @AppStorage("userProfile.id") private var ownID = ""
+    private var following: Bool { FriendConnections.ids(from: followingData).contains(profile.id) }
+
+    var body: some View {
+        if profile.id != ownID {
+            Button {
+                if !following { profilesData = SharedCultureProfile.saving(profile, in: profilesData) }
+                followingData = FriendConnections.toggled(profile.id, in: followingData)
+            } label: {
+                Label(following ? "Siguiendo" : "Seguir perfil", systemImage: following ? "checkmark" : "person.badge.plus")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity).padding(12)
+                    .background(following ? AppColors.superficie : AppColors.verde, in: RoundedRectangle(cornerRadius: 15))
+                    .foregroundStyle(following ? AppColors.tinta : AppColors.crema)
+            }.buttonStyle(.plain)
+        }
+    }
+}
+
+struct InviteFriendsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let profile: SharedCultureProfile
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Image(systemName: "person.2.circle.fill")
+                        .font(.system(size: 42, weight: .light))
+                        .foregroundStyle(AppColors.verde)
+                    Text("Invita a tus amigos")
+                        .font(.system(size: 30, weight: .semibold, design: .rounded))
+                        .foregroundStyle(AppColors.tinta)
+                    Text("Envía tu perfil por Mensajes, AirDrop u otra app. Tus amigos pueden abrirlo en México en la Piel y seguirte en su dispositivo.")
+                        .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.7))
+                    HStack(spacing: 12) {
+                        ProfileAvatar(name: profile.name, data: profile.avatar, size: 48)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(profile.name).font(.headline).foregroundStyle(AppColors.tinta)
+                            Text(profile.handle.isEmpty ? "Perfil cultural" : "@\(profile.handle)")
+                                .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.6))
+                        }
+                    }
+                    .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 19))
+                    ShareLink(item: profile, subject: Text("Mi perfil cultural"),
+                              message: Text("Te invito a descubrir mi perfil en México en la Piel."),
+                              preview: SharePreview("Perfil de \(profile.name)", image: Image("BrandEmblem"))) {
+                        Label("Enviar invitación", systemImage: "square.and.arrow.up")
+                            .font(.headline).frame(maxWidth: .infinity).padding(15)
+                            .background(AppColors.verde, in: RoundedRectangle(cornerRadius: 17))
+                            .foregroundStyle(AppColors.crema)
+                    }
+                    Text("La invitación contiene una copia de tu perfil y publicaciones. Para compartir cambios, envía una copia nueva. Tus notas privadas y contraseña quedan excluidas.")
+                        .font(.footnote).foregroundStyle(AppColors.tinta.opacity(0.58))
+                }.padding(22)
+            }
+            .background { PremiumPageBackground() }
+            .navigationTitle("Invitar amigos").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+struct ProfileAvatar: View {
+    let name: String
+    let data: Data?
+    var size: CGFloat = 68
+    var body: some View {
+        ZStack {
+            Circle().fill(AppColors.verdeFondo)
+            if let data, let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Text(name.trimmingCharacters(in: .whitespacesAndNewlines).first.map { String($0).uppercased() } ?? "✦")
+                    .font(.system(size: size * 0.37, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+        }
+        .frame(width: size, height: size).clipShape(Circle())
+    }
+
+    static func resized(_ data: Data) -> Data? {
+        guard let image = UIImage(data: data), image.size.width > 0, image.size.height > 0 else { return nil }
+        let ratio = min(1, 512 / max(image.size.width, image.size.height))
+        let size = CGSize(width: image.size.width * ratio, height: image.size.height * ratio)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
+        }.jpegData(compressionQuality: 0.8)
+    }
+}
