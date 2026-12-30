@@ -238,11 +238,16 @@ struct ProfileView: View {
                         if !website.isEmpty && Self.validWebsite(website) == nil {
                             Text("Introduce una dirección web HTTPS válida.").font(.caption).foregroundStyle(.red)
                         }
-                        fieldLabel("Correo privado", note: "Solo en este dispositivo")
-                        TextField("tu@ejemplo.com", text: $email)
-                            .textContentType(.emailAddress).keyboardType(.emailAddress)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .padding(16).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17))
+                        if RemoteCommunity.shared.user == nil {
+                            fieldLabel("Correo privado", note: "Solo en este dispositivo")
+                            TextField("tu@ejemplo.com", text: $email)
+                                .textContentType(.emailAddress).keyboardType(.emailAddress)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .padding(16).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17))
+                        } else {
+                            fieldLabel("Correo de cuenta", note: "Privado")
+                            Text(RemoteCommunity.shared.user?.email ?? "").foregroundStyle(.secondary)
+                        }
 
                         fieldLabel("Sobre ti", note: "Opcional")
                         TextField("¿Qué tradición te gustaría compartir?", text: $bio, axis: .vertical)
@@ -434,6 +439,18 @@ struct ProfileTabView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     identityHeader
+
+                    if RemoteCommunity.shared.user == nil {
+                        NavigationLink {
+                            RemoteAccountView()
+                        } label: {
+                            Label("Entrar o crear cuenta comunitaria", systemImage: "person.crop.circle.badge.plus")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(14)
+                                .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16))
+                        }
+                    }
 
                     publishButton
 
@@ -690,7 +707,7 @@ struct ProfileTabView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(post.title), \(post.kind.title)")
+                        .accessibilityLabel("\(post.title), \(post.kind.title), \(post.publicationStatus)")
                     }
                 }
             }
@@ -711,6 +728,11 @@ private struct ProfileFriendsHub: View {
                     Label("Invitar amigos", systemImage: "person.badge.plus")
                 }
                 .disabled(profile == nil)
+                NavigationLink {
+                    RemotePeopleView()
+                } label: {
+                    Label("Explorar personas", systemImage: "person.crop.circle.badge.plus")
+                }
                 NavigationLink {
                     SharedProfilesDirectory()
                 } label: {
@@ -1083,6 +1105,8 @@ private struct ProfilePublicationDetail: View {
     let onRecordExperience: (CulturalMemory) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var recording = false
+    @State private var deleting = false
+    @State private var error: String?
 
     var body: some View {
         NavigationStack {
@@ -1096,6 +1120,13 @@ private struct ProfilePublicationDetail: View {
                         .tracking(1.4)
                         .foregroundStyle(AppColors.verde)
                     Text(post.title).font(.largeTitle.weight(.bold)).foregroundStyle(AppColors.tinta)
+                    if post.publicationStatus == "pending" {
+                        Label("Pendiente de revisión", systemImage: "clock").foregroundStyle(AppColors.oro)
+                    } else if post.publicationStatus == "rejected" {
+                        Label("Rechazada. Puedes eliminarla y volver a enviarla.", systemImage: "exclamationmark.circle").foregroundStyle(.red)
+                    } else if post.publicationStatus == "local" {
+                        Text("Solo en este dispositivo").foregroundStyle(.secondary)
+                    }
                     if !post.location.isEmpty {
                         Label(post.location, systemImage: "mappin.and.ellipse")
                             .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.65))
@@ -1124,7 +1155,24 @@ private struct ProfilePublicationDetail: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Cerrar") { dismiss() } }
+                if post.ownerID != nil && post.ownerID == RemoteCommunity.shared.user?.id && !post.id.hasPrefix("local-") {
+                    ToolbarItem(placement: .secondaryAction) {
+                        Button("Eliminar", role: .destructive) { deleting = true }
+                    }
+                }
             }
+            .confirmationDialog("¿Eliminar esta publicación?", isPresented: $deleting) {
+                Button("Eliminar", role: .destructive) {
+                    Task {
+                        do { try await RemoteCommunity.shared.deletePost(post.id); dismiss() }
+                        catch { self.error = error.localizedDescription }
+                    }
+                }
+                Button("Cancelar", role: .cancel) {}
+            }
+            .alert("No se pudo eliminar", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button("Aceptar", role: .cancel) { error = nil }
+            } message: { Text(error ?? "") }
             .sheet(isPresented: $recording) {
                 ExperienceRatingSheet(post: post, existing: existing, onSave: onRecordExperience)
             }

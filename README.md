@@ -1,25 +1,34 @@
-# MexicoEnLaPiel-App
+# México en la Piel
 
-Aplicación para iPhone construida con SwiftUI y MapKit para descubrir y compartir la cultura mexicana.
+Aplicación iOS en SwiftUI para descubrir y compartir platillos, bebidas y destinos turísticos mexicanos. Incluye un servicio comunitario de referencia en Python y SQLite.
 
-## Primera experiencia
+## Probar en el simulador
 
-- **Inicio**: feed visual con publicaciones de recetas, lugares y bebidas.
-- **Mapa**: marcadores filtrables por categoría y selección de una publicación.
-- **Aportar**: formulario con autor, estado, municipio e historia; los lugares pueden marcarse en el mapa.
-- **Comunidad**: lista de aportes guardados en el dispositivo.
+Desde la raíz del repositorio, con Python 3 instalado
 
-Las publicaciones y los botones de me gusta/guardar todavía son locales. No hay cuentas ni sincronización entre usuarios. La participación compartida y la moderación requieren el backend previsto para una fase posterior.
+~~~sh
+bash scripts/start-community-dev.sh
+~~~
 
-## Arquitectura
+Deja esa terminal abierta. El script prepara el entorno e inicia el servicio local. Abre `MexicoEnLaPielApp.xcodeproj` en Xcode, selecciona un simulador iPhone y pulsa Run con la configuración Debug. En Perfil → Cuenta comunitaria verás el estado de conexión. En un iPhone físico se necesita una dirección HTTPS accesible desde el teléfono. Debug permite configurarla en Cuenta comunitaria. Las publicaciones nuevas esperan aprobación.
 
-- `MexicoEnLaPielApp.swift`: punto de entrada y contenedor SwiftData.
-- `ContentView.swift`: navegación y estado local.
-- `Models/CulturalContent.swift`: categorías, publicaciones de ejemplo y modelo SwiftData.
-- `Features/`: feed, mapa, formulario de aportes y comunidad.
+En otra terminal, desde la raíz y con el mismo entorno virtual
 
-## Abrir el proyecto
+~~~sh
+python -m backend.admin queue
+python -m backend.admin show ID --image-out /tmp/revision.jpg
+python -m backend.admin approve ID
+~~~
 
-1. Abre `MexicoEnLaPielApp.xcodeproj` en Xcode.
-2. Elige un simulador iPhone con iOS 17 o posterior.
-3. Ejecuta con **Run**.
+Desliza Inicio hacia abajo para ver la publicación aprobada. Sustituye ID por el identificador de la cola. Para un iPhone físico se necesita una dirección HTTPS accesible desde el teléfono. Debug permite configurarla en Perfil → Cuenta comunitaria.
+
+## Verificación
+
+~~~sh
+python -m unittest backend.test_server -v
+xcodebuild -project MexicoEnLaPielApp.xcodeproj -scheme MexicoEnLaPielApp -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+~~~
+
+## Antes de publicar
+
+Consulta [la guía de lanzamiento y monetización](docs/production-readiness.md). Incluye despliegue, moderación, patrocinios, privacidad y límites conocidos. El servicio no está alojado automáticamente al instalar la app.

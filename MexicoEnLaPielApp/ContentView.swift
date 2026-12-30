@@ -18,6 +18,10 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var isLocallyLocked = LocalPasswordStore.isConfigured || UserDefaults.standard.bool(forKey: "session.signedOut")
     @AppStorage("session.signedOut") private var signedOut = false
+    @StateObject private var community = RemoteCommunity.shared
+    @State private var showingCommunityAccount = false
+    @State private var continueAfterCommunityLogin = false
+    @State private var communityError: String?
     @StateObject private var nearbyAlerts = NearbyNotificationService.shared
     @State private var notificationPost: FeedPost?
     @Environment(\.modelContext) private var modelContext
@@ -43,11 +47,19 @@ struct ContentView: View {
 
     private var posts: [FeedPost] {
         CulturalEntry.examples.map { FeedPost(entry: $0) } +
-        contributions.map { FeedPost(contribution: $0) }
+        community.posts + contributions.filter { !profileID.isEmpty && $0.ownerID == profileID }.map { FeedPost(contribution: $0) }
+    }
+
+    private var publicPosts: [FeedPost] {
+        posts.filter { $0.publicationStatus == "published" }
     }
 
     private var engagement: EngagementSnapshot {
-        (try? JSONDecoder().decode(EngagementSnapshot.self, from: engagementData)) ?? EngagementSnapshot()
+        var snapshot = (try? JSONDecoder().decode(EngagementSnapshot.self, from: engagementData)) ?? EngagementSnapshot()
+        snapshot.likeCounts = snapshot.likeCounts.filter { $0.key.hasPrefix("local-") }
+        for (id, count) in community.counts { snapshot.likeCounts[id] = count }
+        snapshot.likedPostIDs = Set(snapshot.likedPostIDs.filter { $0.hasPrefix("local-") }).union(community.liked)
+        return snapshot
     }
 
     private var journalEntries: [CulturalMemory] { CulturalJournalStore.entries(from: journalData) }
@@ -63,6 +75,12 @@ struct ContentView: View {
             } else {
                 unlockedContent
             }
+        }
+        .task { await community.start() }
+        .onChange(of: savedPostsData) { _, _ in community.schedulePrivateState() }
+        .onChange(of: journalData) { _, _ in community.schedulePrivateState() }
+        .onChange(of: community.user?.id) { old, new in
+            if old != nil && new == nil { nearbyAlerts.stop() }
         }
         .onOpenURL { url in
             do {
@@ -99,7 +117,12 @@ struct ContentView: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await nearbyAlerts.refreshPermissions() } }
+            if phase == .active {
+                Task {
+                    await nearbyAlerts.refreshPermissions()
+                    await community.refresh()
+                }
+            }
             if phase == .background && LocalPasswordStore.isConfigured {
                 isLocallyLocked = true
             }
@@ -109,6 +132,13 @@ struct ContentView: View {
     }
 
     private func signOut() {
+        if community.user != nil {
+            Task {
+                do { try await community.signOut(); nearbyAlerts.stop(); selectedTab = .feed }
+                catch { communityError = error.localizedDescription }
+            }
+            return
+        }
         guard LocalPasswordStore.isConfigured else { return }
         nearbyAlerts.stop()
         signedOut = true
@@ -151,13 +181,34 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingContributionForm) {
             ContributionForm(defaultAuthorName: profileName, defaultOwnerID: profileID) { contribution in
-                modelContext.insert(contribution)
+                try await community.publish(contribution)
+                selectedTab = .profile
             }
         }
+        .sheet(isPresented: $showingCommunityAccount, onDismiss: {
+            if continueAfterCommunityLogin && community.user != nil {
+                continueAfterCommunityLogin = false
+                showingContributionForm = true
+            } else { continueAfterCommunityLogin = false }
+        }) {
+            NavigationStack {
+                RemoteAccountView(onAuthenticated: { showingCommunityAccount = false })
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { showingCommunityAccount = false } } }
+            }
+        }
+        .alert("Comunidad", isPresented: Binding(get: { communityError != nil }, set: { if !$0 { communityError = nil } })) {
+            Button("Aceptar", role: .cancel) { communityError = nil }
+        } message: { Text(communityError ?? "") }
         .sheet(isPresented: $showingProfile, onDismiss: continueAfterProfileDismissal) {
             ProfileView(
                 posts: posts,
-                onSave: { showingProfile = false },
+                onSave: {
+                    showingProfile = false
+                    Task {
+                        do { try await community.syncProfile() }
+                        catch { community.restoreProfile(); communityError = error.localizedDescription }
+                    }
+                },
                 onCancel: { showingProfile = false }
             )
         }
@@ -227,7 +278,7 @@ struct ContentView: View {
             }
         )) {
             FeedView(
-                posts: posts,
+                posts: publicPosts,
                 likedPostIDs: engagement.likedPostIDs,
                 likeCounts: engagement.likeCounts,
                 onToggleLike: toggleLike,
@@ -241,7 +292,7 @@ struct ContentView: View {
             .tabItem { Label("Inicio", systemImage: "house") }
             .tag(MainTab.feed)
 
-            CultureMapView(posts: posts, memories: journalEntries, likeCounts: engagement.likeCounts, onRecordExperience: saveMemory, onAdd: requestContribution)
+            CultureMapView(posts: publicPosts, memories: journalEntries, likeCounts: engagement.likeCounts, onRecordExperience: saveMemory, onAdd: requestContribution)
                 .tabItem { Label("Explorar", systemImage: "map") }
                 .tag(MainTab.map)
 
@@ -249,7 +300,7 @@ struct ContentView: View {
                 .tabItem { Label("Aportar", systemImage: "plus.circle.fill") }
                 .tag(MainTab.contribute)
 
-            PopularView(posts: posts, likeCounts: engagement.likeCounts, onAdd: requestContribution)
+            PopularView(posts: publicPosts, likeCounts: engagement.likeCounts, onAdd: requestContribution)
                 .tabItem { Label("Popular", systemImage: "chart.bar.xaxis") }
                 .tag(MainTab.popular)
 
@@ -260,13 +311,10 @@ struct ContentView: View {
     }
 
     private func requestContribution() {
-        guard !profileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            continueToContributionAfterProfile = true
-            showingProfile = true
+        guard community.user != nil else {
+            continueAfterCommunityLogin = true
+            showingCommunityAccount = true
             return
-        }
-        if profileID.isEmpty {
-            profileID = UUID().uuidString
         }
         showingContributionForm = true
     }
@@ -277,14 +325,19 @@ struct ContentView: View {
     }
 
     private func toggleLike(_ postID: String) {
-        var snapshot = engagement
-        if snapshot.likedPostIDs.remove(postID) != nil {
-            snapshot.likeCounts[postID] = max(0, (snapshot.likeCounts[postID] ?? 0) - 1)
-        } else {
-            snapshot.likedPostIDs.insert(postID)
-            snapshot.likeCounts[postID, default: 0] += 1
+        if postID.hasPrefix("local-") {
+            var snapshot = engagement
+            if snapshot.likedPostIDs.remove(postID) != nil {
+                snapshot.likeCounts[postID] = max(0, (snapshot.likeCounts[postID] ?? 0) - 1)
+            } else {
+                snapshot.likedPostIDs.insert(postID)
+                snapshot.likeCounts[postID, default: 0] += 1
+            }
+            engagementData = (try? JSONEncoder().encode(snapshot)) ?? Data()
+            return
         }
-        engagementData = (try? JSONEncoder().encode(snapshot)) ?? Data()
+        guard community.user != nil else { showingCommunityAccount = true; return }
+        Task { do { try await community.setLike(postID) } catch { communityError = error.localizedDescription } }
     }
 
     private func saveMemory(_ memory: CulturalMemory) {

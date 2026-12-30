@@ -152,6 +152,7 @@ struct LocalPasswordSettings: View {
 }
 
 struct AccountPreferencesView: View {
+    @ObservedObject private var community = RemoteCommunity.shared
     @ObservedObject private var alerts = NearbyNotificationService.shared
     @Environment(\.openURL) private var openURL
     @State private var passwordConfigured = LocalPasswordStore.isConfigured
@@ -185,28 +186,33 @@ struct AccountPreferencesView: View {
                 Text("Notificaciones")
             }
             Section {
-                NavigationLink("Contraseña y protección") { LocalPasswordSettings() }
+                NavigationLink("Cuenta comunitaria") { RemoteAccountView() }
+                if community.user != nil {
+                    NavigationLink("Perfiles bloqueados") { BlockedPeopleView() }
+                }
+                NavigationLink("Contraseña y protección del dispositivo") { LocalPasswordSettings() }
                 Button {
-                    if passwordConfigured { confirmingSignOut = true }
+                    if community.user != nil || passwordConfigured { confirmingSignOut = true }
                     else { showingPasswordSetup = true }
                 } label: {
                     Label("Cerrar sesión", systemImage: "rectangle.portrait.and.arrow.right")
                         .foregroundStyle(.red)
                 }
-                if !passwordConfigured {
+                if community.user == nil && !passwordConfigured {
                     Text("Para volver a entrar, configura primero una contraseña local.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             } header: {
                 Text("Cuenta")
             } footer: {
-                Text("La sesión y el perfil son locales a este dispositivo.")
+                Text("La cuenta comunitaria sincroniza tu perfil y experiencias con el servicio conectado.")
             }
+            Section("Información") { CommunityLegalLinks() }
         }
         .navigationTitle("Cuenta y avisos")
         .sheet(isPresented: $showingPasswordSetup, onDismiss: {
             passwordConfigured = LocalPasswordStore.isConfigured
-            if passwordConfigured { confirmingSignOut = true }
+            if community.user != nil || passwordConfigured { confirmingSignOut = true }
         }) {
             NavigationStack {
                 LocalPasswordSettings()
@@ -297,7 +303,14 @@ struct FollowProfileButton: View {
     private var following: Bool { FriendConnections.ids(from: followingData).contains(profile.id) }
 
     var body: some View {
-        if profile.id != ownID {
+        if RemoteCommunity.shared.posts.contains(where: { $0.ownerID == profile.id }) {
+            NavigationLink {
+                RemotePersonView(id: profile.id)
+            } label: {
+                Label("Ver perfil y seguir", systemImage: "person.crop.circle")
+                    .font(.subheadline.weight(.semibold))
+            }
+        } else if profile.id != ownID {
             Button {
                 if !following { profilesData = SharedCultureProfile.saving(profile, in: profilesData) }
                 followingData = FriendConnections.toggled(profile.id, in: followingData)

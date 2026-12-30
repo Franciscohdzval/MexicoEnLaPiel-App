@@ -1,0 +1,150 @@
+"""Integration tests against the WSGI application and an isolated SQLite database."""
+import base64
+import io
+import json
+import os
+import subprocess
+import sys
+from unittest.mock import patch
+import tempfile
+import unittest
+from pathlib import Path
+from PIL import Image
+from . import server
+
+
+class CommunityTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.old_db = server.DB
+        server.DB = str(Path(self.temp.name) / "test.sqlite3")
+
+    def tearDown(self):
+        server.DB = self.old_db
+        self.temp.cleanup()
+
+    def call(self, method, path, body=None, token=None):
+        data = json.dumps(body).encode() if body is not None else b""
+        env = {"REQUEST_METHOD": method, "PATH_INFO": path, "CONTENT_LENGTH": str(len(data)),
+               "wsgi.input": io.BytesIO(data), "REMOTE_ADDR": "127.0.0.1"}
+        if token:
+            env["HTTP_AUTHORIZATION"] = "Bearer " + token
+        response = []
+        raw = b"".join(server.application(env, lambda status, headers: response.append((status, dict(headers)))))
+        status = int(response[0][0].split()[0])
+        value = json.loads(raw) if response[0][1]["Content-Type"].startswith("application/json") else raw
+        return status, value
+
+    def register(self, n):
+        status, data = self.call("POST", "/v1/auth/register", {
+            "email": f"user{n}@example.com", "password": "a strong password",
+            "name": f"Persona {n}", "handle": f"persona{n}"})
+        self.assertEqual(status, 200, data)
+        return data["token"], data["user"]["id"]
+
+    def post_body(self):
+        image = io.BytesIO()
+        Image.new("RGB", (30, 30), "red").save(image, "PNG")
+        return {"kind": "place", "title": "Museo regional", "region": "Oaxaca",
+                "municipality": "Oaxaca de Juárez", "details": "Un museo de historia local.",
+                "preparation": "", "tags": ["Cultural", "Museo", "Histórico"],
+                "locations": [{"id": "p1", "municipality": "Oaxaca de Juárez", "region": "Oaxaca",
+                               "latitude": 17.07, "longitude": -96.72}],
+                "macroregions": [], "nationwide": False,
+                "photo": base64.b64encode(image.getvalue()).decode()}
+
+    def test_auth_and_private_state(self):
+        token, _ = self.register(1)
+        self.assertEqual(self.call("GET", "/v1/me")[0], 401)
+        self.assertEqual(self.call("PUT", "/v1/me/state", {"journal": "YWJj", "saved": ""}, token)[0], 200)
+        self.assertEqual(self.call("GET", "/v1/me", token=token)[1]["state"]["journal"], "YWJj")
+        self.assertEqual(self.call("PATCH", "/v1/me", {"name": "Nueva", "handle": "persona1"}, token)[0], 200)
+        self.assertEqual(self.call("DELETE", "/v1/me", token=token)[0], 200)
+        self.assertEqual(self.call("GET", "/v1/me", token=token)[0], 401)
+
+    def test_moderation_and_shared_interactions(self):
+        owner, owner_id = self.register(1)
+        reader, reader_id = self.register(2)
+        body = self.post_body()
+        status, data = self.call("POST", "/v1/posts", body, owner)
+        self.assertEqual(status, 201, data)
+        post_id = data["post"]["id"]
+        self.assertEqual(data["post"]["status"], "pending")
+        self.assertEqual(self.call("GET", "/v1/posts", token=reader)[1]["posts"], [])
+        self.assertEqual(len(self.call("GET", "/v1/posts", token=owner)[1]["posts"]), 1)
+        self.assertEqual(self.call("GET", f"/v1/posts/{post_id}/image", token=reader)[0], 404)
+        with server.connect() as db:
+            db.execute("UPDATE posts SET status='published' WHERE id=?", (post_id,))
+        status, image = self.call("GET", f"/v1/posts/{post_id}/image", token=reader)
+        self.assertEqual(status, 200)
+        self.assertTrue(image.startswith(b"\xff\xd8"))
+        self.assertEqual(self.call("PUT", f"/v1/posts/{post_id}/like", token=reader)[0], 200)
+        self.assertEqual(self.call("GET", "/v1/engagement", token=reader)[1]["counts"][post_id], 1)
+        self.assertEqual(self.call("POST", f"/v1/posts/{post_id}/comments", {"message": "Muy interesante"}, reader)[0], 201)
+        comments = self.call("GET", f"/v1/posts/{post_id}/comments")[1]["comments"]
+        self.assertEqual(len(comments), 1)
+        self.assertEqual(self.call("POST", f"/v1/comments/{comments[0]['id']}/report", {"reason": "Revisar"}, owner)[0], 201)
+        self.assertEqual(self.call("POST", f"/v1/posts/{post_id}/report", {"reason": "Revisar"}, reader)[0], 201)
+        self.assertEqual(self.call("PUT", f"/v1/users/{owner_id}/follow", token=reader)[0], 200)
+        self.assertTrue(self.call("GET", f"/v1/users/{owner_id}", token=reader)[1]["person"]["following"])
+        self.assertEqual(self.call("PUT", f"/v1/users/{owner_id}/block", token=reader)[0], 200)
+        self.assertEqual(self.call("GET", "/v1/posts", token=reader)[1]["posts"], [])
+
+    def test_reject_invalid_content(self):
+        token, _ = self.register(1)
+        body = self.post_body()
+        for change in ({"photo": ""}, {"details": "Texto pendejo"}, {"tags": ["Museo"]},
+                       {"locations": []}, {"nationwide": True}):
+            status, _ = self.call("POST", "/v1/posts", dict(body, **change), token)
+            self.assertEqual(status, 400, change)
+        self.assertTrue(server.offensive("p.e.n.d.e.j.o"))
+        self.assertFalse(server.offensive("Una receta de cacao"))
+
+    def test_password_change_and_owner_deletion(self):
+        owner, _ = self.register(1)
+        reader, _ = self.register(2)
+        status, data = self.call("POST", "/v1/posts", self.post_body(), owner)
+        self.assertEqual(status, 201)
+        post_id = data["post"]["id"]
+        self.assertEqual(self.call("DELETE", f"/v1/posts/{post_id}", token=reader)[0], 404)
+        self.assertEqual(self.call("DELETE", f"/v1/posts/{post_id}", token=owner)[0], 200)
+        self.assertEqual(self.call("POST", "/v1/me/password", {"current": "wrong", "password": "new password"}, owner)[0], 400)
+        self.assertEqual(self.call("POST", "/v1/me/password", {"current": "a strong password", "password": "new password"}, owner)[0], 200)
+        self.assertEqual(self.call("POST", "/v1/auth/login", {"email": "user1@example.com", "password": "new password"})[0], 200)
+
+    def test_email_recovery(self):
+        token, _ = self.register(1)
+        with patch.dict(os.environ, {"MEXICO_SMTP_HOST": "smtp.example.com", "MEXICO_MAIL_FROM": "support@example.com"}):
+            with patch.object(server.smtplib, "SMTP") as smtp:
+                status, _ = self.call("POST", "/v1/auth/reset-request", {"email": "user1@example.com"})
+                self.assertEqual(status, 200)
+                message = smtp.return_value.__enter__.return_value.send_message.call_args.args[0]
+                code = message.get_content().strip().split()[-1]
+        self.assertEqual(self.call("POST", "/v1/auth/reset-confirm", {"token": code, "password": "new password"})[0], 200)
+        self.assertEqual(self.call("GET", "/v1/me", token=token)[0], 401)
+        self.assertEqual(self.call("POST", "/v1/auth/reset-confirm", {"token": code, "password": "new password"})[0], 400)
+
+    def test_operator_sponsorship(self):
+        token, _ = self.register(1)
+        _, data = self.call("POST", "/v1/posts", self.post_body(), token)
+        post_id = data["post"]["id"]
+        env = dict(os.environ, MEXICO_DB=server.DB)
+        def admin(*args):
+            return subprocess.run([sys.executable, "-m", "backend.admin", *args], env=env, capture_output=True, text=True)
+        self.assertNotEqual(admin("sponsor", post_id, "--url", "https://example.com").returncode, 0)
+        self.assertEqual(admin("approve", post_id).returncode, 0)
+        self.assertEqual(admin("sponsor", post_id, "--url", "https://example.com").returncode, 0)
+        post = self.call("GET", "/v1/posts")[1]["posts"][0]
+        self.assertTrue(post["sponsored"])
+        self.assertEqual(post["sponsor_url"], "https://example.com")
+        self.assertEqual(admin("unsponsor", post_id).returncode, 0)
+
+    def test_failed_logins_are_rate_limited(self):
+        for _ in range(30):
+            status, _ = self.call("POST", "/v1/auth/login", {"email": "missing@example.com", "password": "bad password"})
+            self.assertEqual(status, 401)
+        self.assertEqual(self.call("POST", "/v1/auth/login", {"email": "missing@example.com", "password": "bad password"})[0], 429)
+
+
+if __name__ == "__main__":
+    unittest.main()
