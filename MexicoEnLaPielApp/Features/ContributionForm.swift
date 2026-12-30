@@ -65,16 +65,12 @@ struct ContributionForm: View {
         }
         return !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         !details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        photoData != nil && !isConvertingPhoto &&
+        photoData != nil && !isConvertingPhoto && selectedTags.count >= 3 &&
         hasValidScope && !isCheckingModeration
     }
 
-    private var tagChoices: [String] {
-        switch kind {
-        case .recipe: return ["Con chile", "Con carne", "Vegetariano", "Postre"]
-        case .drink: return ["Con alcohol", "Sin alcohol", "Agua fresca", "Caliente"]
-        case .place: return []
-        }
+    private var tagChoices: [CulturalKeyword] {
+        CulturalKeyword.choices(for: kind)
     }
 
     private var titlePlaceholder: String {
@@ -253,38 +249,48 @@ struct ContributionForm: View {
                                 }
                             }
                             HStack {
-                                Text("Filtros inteligentes")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(AppColors.tinta.opacity(0.65))
+                                Text("Palabras clave")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(AppColors.tinta)
                                 Spacer()
-                                Text("Opcional")
-                                    .font(.caption2)
-                                    .foregroundStyle(AppColors.tinta.opacity(0.42))
+                                Text("\(selectedTags.count) seleccionadas")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(selectedTags.count >= 3 ? AppColors.verde : .secondary)
                             }
                             .padding(.horizontal, 16)
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 7) {
-                                    ForEach(tagChoices, id: \.self) { tag in
-                                        let isSelected = selectedTags.contains(tag)
-                                        Button {
-                                            if isSelected { selectedTags.remove(tag) } else { selectedTags.insert(tag) }
-                                        } label: {
-                                            HStack(spacing: 5) {
-                                                if isSelected { Image(systemName: "checkmark") }
-                                                Text(tag)
-                                            }
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(isSelected ? AppColors.crema : AppColors.tinta.opacity(0.7))
-                                            .padding(.horizontal, 10)
-                                            .padding(.vertical, 7)
-                                            .background(isSelected ? AppColors.verde : AppColors.superficieElevada, in: Capsule())
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
+                            Text("Elige al menos 3 que describan tu publicación.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 16)
+                                .padding(.top, 4)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 7)], alignment: .leading, spacing: 7) {
+                                ForEach(tagChoices) { tag in
+                                    let isSelected = selectedTags.contains(tag.title)
+                                    Button {
+                                        if isSelected { selectedTags.remove(tag.title) } else { selectedTags.insert(tag.title) }
+                                    } label: {
+                                        HStack(spacing: 5) {
+                                            Image(systemName: tag.symbol)
+                                                .font(.system(size: 13, weight: .semibold))
+                                            Text(tag.title)
+                                                .font(.caption.weight(.semibold))
+                                                .lineLimit(1)
+                                                .minimumScaleFactor(0.75)
+                                            Spacer(minLength: 0)
+                                        }
+                                        .foregroundStyle(isSelected ? AppColors.crema : AppColors.tinta.opacity(0.76))
+                                        .padding(.horizontal, 9)
+                                        .frame(minHeight: 36)
+                                        .background(isSelected ? AppColors.verde : AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                                }
                             }
-                            .padding(.bottom, 11)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 10)
+                            .padding(.bottom, 12)
                             Divider().padding(.leading, 16)
                             TextField(titlePlaceholder, text: $title)
                                 .textInputAutocapitalization(.words)
@@ -499,7 +505,7 @@ struct ContributionForm: View {
 
     @MainActor
     private func publishContribution() async {
-        guard let photoData, let latitude, let longitude else { return }
+        guard canSave, let photoData else { return }
         if let issue = ContributionModeration.textIssue(in: [title, defaultAuthorName, region, municipality, details]) {
             moderationMessage = issue
             showingModerationAlert = true
@@ -527,7 +533,7 @@ struct ContributionForm: View {
             latitude: locationScope == .nationwide && kind != .place ? nil : latitude,
             longitude: locationScope == .nationwide && kind != .place ? nil : longitude,
             photoData: photoData,
-            tags: Array(selectedTags),
+            tags: tagChoices.map(\.title).filter { selectedTags.contains($0) },
             ownerID: defaultOwnerID,
             additionalLocations: kind != .place && locationScope == .multiple ? additionalLocations : [],
             isNationwide: kind != .place && locationScope == .nationwide

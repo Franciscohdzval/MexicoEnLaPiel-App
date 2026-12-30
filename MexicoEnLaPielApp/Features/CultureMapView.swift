@@ -47,11 +47,8 @@ struct CultureMapView: View {
     )
 
     private var filters: [String] {
-        switch selectedKind {
-        case .recipe: return ["Con chile", "Con carne", "Vegetariano", "Postre"]
-        case .drink: return ["Con alcohol", "Sin alcohol", "Agua fresca", "Caliente"]
-        default: return []
-        }
+        guard let selectedKind else { return [] }
+        return CulturalKeyword.choices(for: selectedKind).map(\.title)
     }
 
     private func distance(to target: MapExperienceTarget) -> CLLocationDistance? {

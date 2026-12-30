@@ -53,6 +53,79 @@ enum ContributionKind: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
+// Shared keywords keep the contribution form, feed and map filters consistent.
+struct CulturalKeyword: Identifiable, Hashable {
+    let title: String
+    let symbol: String
+    var id: String { title }
+
+    static let food: [Self] = [
+        .init(title: "Con chile", symbol: "flame"),
+        .init(title: "Con carne", symbol: "fork.knife"),
+        .init(title: "Puerco", symbol: "pawprint"),
+        .init(title: "Pollo", symbol: "bird"),
+        .init(title: "Pescado", symbol: "fish"),
+        .init(title: "Mariscos", symbol: "water.waves"),
+        .init(title: "Vegetariano", symbol: "leaf"),
+        .init(title: "Dulce", symbol: "sparkles"),
+        .init(title: "Postre", symbol: "birthday.cake"),
+        .init(title: "Maíz", symbol: "circle.grid.3x3"),
+        .init(title: "Sin chile", symbol: "sun.max"),
+        .init(title: "Tradicional", symbol: "book.closed")
+    ]
+    static let drinks: [Self] = [
+        .init(title: "Con alcohol", symbol: "wineglass"),
+        .init(title: "Sin alcohol", symbol: "drop"),
+        .init(title: "Agua fresca", symbol: "water.waves"),
+        .init(title: "Caliente", symbol: "cup.and.saucer"),
+        .init(title: "Fría", symbol: "snowflake"),
+        .init(title: "Dulce", symbol: "sparkles"),
+        .init(title: "Ácida", symbol: "circle.lefthalf.filled"),
+        .init(title: "Agave", symbol: "leaf"),
+        .init(title: "Cacao", symbol: "cup.and.heat.waves"),
+        .init(title: "Tradicional", symbol: "book.closed")
+    ]
+    static let places: [Self] = [
+        .init(title: "Cultural", symbol: "building.columns"),
+        .init(title: "Histórico", symbol: "clock"),
+        .init(title: "Naturaleza", symbol: "leaf"),
+        .init(title: "Gastronómico", symbol: "fork.knife"),
+        .init(title: "Arqueológico", symbol: "mountain.2"),
+        .init(title: "Museo", symbol: "building.columns.fill"),
+        .init(title: "Aire libre", symbol: "sun.max"),
+        .init(title: "Arquitectura", symbol: "building.2"),
+        .init(title: "Mercado", symbol: "basket"),
+        .init(title: "Tradicional", symbol: "book.closed")
+    ]
+
+    static func choices(for kind: ContributionKind) -> [Self] {
+        switch kind {
+        case .recipe: return food
+        case .drink: return drinks
+        case .place: return places
+        }
+    }
+
+    static func symbol(for title: String) -> String {
+        (food + drinks + places).first {
+            $0.title.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }?.symbol ?? "tag"
+    }
+}
+
+struct CulturalKeywordLabel: View {
+    let title: String
+
+    var body: some View {
+        Label(title, systemImage: CulturalKeyword.symbol(for: title))
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(AppColors.tinta.opacity(0.82))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(AppColors.superficieElevada, in: Capsule())
+    }
+}
+
 struct CulturalEntry: Identifiable {
     let id: String
     let kind: ContributionKind

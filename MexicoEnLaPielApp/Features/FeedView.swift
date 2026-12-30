@@ -128,11 +128,8 @@ struct FeedView: View {
     }
 
     private var smartFilters: [String] {
-        switch selectedKind {
-        case .recipe: return ["Con chile", "Con carne", "Vegetariano", "Postre"]
-        case .drink: return ["Con alcohol", "Sin alcohol", "Agua fresca", "Caliente"]
-        case .place, .none: return []
-        }
+        guard let selectedKind else { return [] }
+        return CulturalKeyword.choices(for: selectedKind).map(\.title)
     }
 
     private var featuredPost: FeedPost? {
@@ -862,7 +859,7 @@ struct FeedView: View {
             }
         } label: {
             HStack(spacing: 5) {
-                if isSelected { Image(systemName: "checkmark") }
+                Image(systemName: isSelected ? "checkmark" : CulturalKeyword.symbol(for: title))
                 Text(title)
             }
             .font(.caption.weight(.semibold))
@@ -911,6 +908,9 @@ private struct FeaturedStoryCard: View {
                 }.buttonStyle(.plain)
                 Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
                     .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.88))
+                if !post.tags.isEmpty {
+                    KeywordStrip(tags: post.tags, onImage: true)
+                }
                 Button(action: onOpenAuthor) {
                     Label(post.author, systemImage: "person.crop.circle")
                         .font(.caption.weight(.semibold)).foregroundStyle(.white)
@@ -980,6 +980,27 @@ private struct FeaturedStoryCard: View {
     }
 }
 
+private struct KeywordStrip: View {
+    let tags: [String]
+    var onImage = false
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(tags, id: \.self) { tag in
+                    Label(tag, systemImage: CulturalKeyword.symbol(for: tag))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(onImage ? .white : AppColors.tinta.opacity(0.82))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .background(onImage ? Color.black.opacity(0.55) : AppColors.superficieElevada, in: Capsule())
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 private struct FeedPostCard: View {
     let post: FeedPost
     let likeCount: Int
@@ -1024,6 +1045,9 @@ private struct FeedPostCard: View {
                     .lineLimit(1).truncationMode(.tail).frame(maxWidth: 145, alignment: .trailing)
                 }
                 Text(post.details).onTapGesture(perform: onOpenDetail).font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.69)).lineSpacing(3).lineLimit(3)
+                if !post.tags.isEmpty {
+                    KeywordStrip(tags: post.tags)
+                }
                 HStack(spacing: 17) {
                     Button(action: onLike) {
                         Label("\(likeCount)", systemImage: isLiked ? "heart.fill" : "heart")
