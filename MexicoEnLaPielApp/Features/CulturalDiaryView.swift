@@ -58,12 +58,12 @@ struct ExperienceRatingSheet: View {
     }
 
     private var effectiveLocation: String {
-        if post.isNationwide { return selectedState }
+        if post.hasBroadCoverage { return selectedState }
         return locationOverride ?? chosenLocation?.displayName ?? post.location
     }
 
     private var resolvedLocationID: String? {
-        if post.isNationwide {
+        if post.hasBroadCoverage {
             return selectedState.isEmpty ? nil : "state:\(selectedState)"
         }
         if let locationID { return locationID }
@@ -90,10 +90,10 @@ struct ExperienceRatingSheet: View {
                     }
                     .padding(.top, 14)
 
-                    if post.isNationwide {
+                    if post.hasBroadCoverage {
                         Picker("Estado de la experiencia", selection: $selectedState) {
                             Text("Selecciona un estado").tag("")
-                            ForEach(MexicanStates.names, id: \.self) { state in
+                            ForEach(post.coverageStates, id: \.self) { state in
                                 Text(state).tag(state)
                             }
                         }
@@ -188,7 +188,7 @@ struct ExperienceRatingSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") { save() }
                         .fontWeight(.semibold)
-                        .disabled(post.isNationwide && selectedState.isEmpty)
+                        .disabled(post.hasBroadCoverage && selectedState.isEmpty)
                 }
             }
             .onAppear {
@@ -473,7 +473,7 @@ struct DiscoveryProgress {
         uniquePosts.filter { post in
             guard post.kind == kind else { return false }
             guard let state else { return true }
-            return post.isNationwide || post.mapLocations.contains { MexicanStates.state(in: $0.region) == state }
+            return post.coverageStates.contains(state) || post.mapLocations.contains { MexicanStates.state(in: $0.region) == state }
                 || MexicanStates.state(in: post.region) == state
         }
     }
@@ -482,13 +482,14 @@ struct DiscoveryProgress {
         memories.first { memory in
             guard memory.postID == post.id else { return false }
             guard let state else { return true }
+            if post.hasBroadCoverage { return MexicanStates.state(in: memory.location) == state }
             if let id = memory.locationID, let place = post.mapLocations.first(where: { $0.id == id }) {
                 return MexicanStates.state(in: place.region) == state
             }
             if let recordedState = MexicanStates.state(in: memory.location) {
                 return recordedState == state
             }
-            return !post.isNationwide && memory.locationID == nil && MexicanStates.state(in: post.region) == state
+            return !post.hasBroadCoverage && memory.locationID == nil && MexicanStates.state(in: post.region) == state
         }
     }
 
@@ -506,7 +507,7 @@ struct DiscoveryProgress {
     var fraction: Double { total == 0 ? 0 : Double(completed) / Double(total) }
 
     func location(for post: FeedPost) -> CulturalPlace? {
-        guard !post.isNationwide else { return nil }
+        guard !post.hasBroadCoverage else { return nil }
         if let state {
             return post.mapLocations.first { MexicanStates.state(in: $0.region) == state }
         }

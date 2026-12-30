@@ -135,7 +135,7 @@ private struct ContributionCard: View {
             Text(contribution.title).font(.system(size: 23, weight: .semibold, design: .serif)).tracking(-0.4).foregroundStyle(AppColors.tinta)
             Label([contribution.municipality, contribution.region].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "), systemImage: "mappin.and.ellipse")
                 .font(.caption.weight(.medium)).foregroundStyle(AppColors.tinta.opacity(0.52))
-            Text(contribution.details).font(.subheadline).lineSpacing(3).foregroundStyle(AppColors.tinta.opacity(0.70))
+            CulturalStorySections(kind: contribution.kind, history: contribution.details, preparation: contribution.preparation)
             Text("Por \(contribution.authorName?.isEmpty == false ? contribution.authorName! : "Colaborador")")
                 .font(.caption.weight(.semibold)).foregroundStyle(AppColors.verde)
 
@@ -238,7 +238,9 @@ private struct CommunityCommentsSheet: View {
             }
             .background { PremiumPageBackground() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ModerationNotice(fields: [draft])
+                    HStack(spacing: 10) {
                     TextField("Añade un comentario…", text: $draft, axis: .vertical)
                         .lineLimit(1...4)
                         .focused($commentFieldFocused)
@@ -252,6 +254,7 @@ private struct CommunityCommentsSheet: View {
                     }
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("Enviar comentario")
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)

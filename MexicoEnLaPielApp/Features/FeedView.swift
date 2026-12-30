@@ -98,7 +98,7 @@ struct FeedView: View {
     private var nearbyMatches: [NearbyFeedMatch] {
         guard nearbyEnabled, let location = locationService.location else { return [] }
         let matches = posts.compactMap { post -> NearbyFeedMatch? in
-            guard !post.isNationwide,
+            guard !post.hasBroadCoverage,
                   selectedKind == nil || post.kind == selectedKind,
                   selectedSmartFilter == nil || post.matchesSmartFilter(selectedSmartFilter ?? "") else { return nil }
             let closest = post.mapLocations.compactMap { place -> (CulturalPlace, CLLocationDistance)? in
@@ -128,11 +128,8 @@ struct FeedView: View {
     }
 
     private var smartFilters: [String] {
-        switch selectedKind {
-        case .recipe: return ["Con chile", "Con carne", "Vegetariano", "Postre"]
-        case .drink: return ["Con alcohol", "Sin alcohol", "Agua fresca", "Caliente"]
-        case .place, .none: return []
-        }
+        guard let selectedKind else { return [] }
+        return CulturalKeyword.choices(for: selectedKind).map(\.title)
     }
 
     private var featuredPost: FeedPost? {
@@ -862,7 +859,7 @@ struct FeedView: View {
             }
         } label: {
             HStack(spacing: 5) {
-                if isSelected { Image(systemName: "checkmark") }
+                Image(systemName: isSelected ? "checkmark" : CulturalKeyword.symbol(for: title))
                 Text(title)
             }
             .font(.caption.weight(.semibold))
@@ -911,6 +908,9 @@ private struct FeaturedStoryCard: View {
                 }.buttonStyle(.plain)
                 Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
                     .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.88))
+                if !post.tags.isEmpty {
+                    KeywordStrip(tags: post.tags, onImage: true)
+                }
                 Button(action: onOpenAuthor) {
                     Label(post.author, systemImage: "person.crop.circle")
                         .font(.caption.weight(.semibold)).foregroundStyle(.white)
@@ -980,6 +980,27 @@ private struct FeaturedStoryCard: View {
     }
 }
 
+private struct KeywordStrip: View {
+    let tags: [String]
+    var onImage = false
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(tags, id: \.self) { tag in
+                    Label(tag, systemImage: CulturalKeyword.symbol(for: tag))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(onImage ? .white : AppColors.tinta.opacity(0.82))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .background(onImage ? Color.black.opacity(0.55) : AppColors.superficieElevada, in: Capsule())
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 private struct FeedPostCard: View {
     let post: FeedPost
     let likeCount: Int
@@ -1024,6 +1045,9 @@ private struct FeedPostCard: View {
                     .lineLimit(1).truncationMode(.tail).frame(maxWidth: 145, alignment: .trailing)
                 }
                 Text(post.details).onTapGesture(perform: onOpenDetail).font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.69)).lineSpacing(3).lineLimit(3)
+                if !post.tags.isEmpty {
+                    KeywordStrip(tags: post.tags)
+                }
                 HStack(spacing: 17) {
                     Button(action: onLike) {
                         Label("\(likeCount)", systemImage: isLiked ? "heart.fill" : "heart")
@@ -1133,7 +1157,7 @@ private struct HomeHeritageBackdrop: View {
 // Original feathered-serpent artwork inspired by the Mexica tradition of Quetzalcóatl.
 // A ceremonial portrait of the feathered serpent, shown in profile.
 // A sculpted blue-agave rosette, drawn as a single-ink botanical mark.
-private struct AgaveEmblem: View {
+struct AgaveEmblem: View {
     static let jade = Color(red: 0.53, green: 0.87, blue: 0.72)
     private static let shadow = Color(red: 0.09, green: 0.18, blue: 0.16)
 
@@ -1198,7 +1222,9 @@ private struct AgaveEmblem: View {
 }
 
 // Stepped geometric bands inspired by Mexica decorative motifs.
-private struct MexicaGlyphPattern: View {
+struct MexicaGlyphPattern: View {
+    var ink: Color = AgaveEmblem.jade
+
     var body: some View {
         Canvas { context, size in
             let step: CGFloat = 26
@@ -1216,7 +1242,7 @@ private struct MexicaGlyphPattern: View {
                         path.addLine(to: CGPoint(x: x + 13, y: y + 22))
                         path.addLine(to: CGPoint(x: x + 19, y: y + 18))
                     }
-                    context.stroke(motif, with: .color(AgaveEmblem.jade.opacity(0.22)), lineWidth: 0.9)
+                    context.stroke(motif, with: .color(ink.opacity(0.22)), lineWidth: 0.9)
                 }
             }
         }
@@ -1261,7 +1287,7 @@ private struct FeedDiscoveryDetail: View {
                         Label(post.location, systemImage: "mappin.and.ellipse")
                             .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.65))
                     }
-                    Text(post.details).font(.body).foregroundStyle(AppColors.tinta.opacity(0.83))
+                    CulturalStorySections(kind: post.kind, history: post.details, preparation: post.preparation)
                     Text("Por \(post.author)").font(.caption).foregroundStyle(.secondary)
                     HStack(spacing: 12) {
                         Button {
@@ -1305,7 +1331,9 @@ private struct FeedDiscoveryDetail: View {
             }
             .background { PremiumPageBackground() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ModerationNotice(fields: [draft])
+                    HStack(spacing: 10) {
                     TextField("Añade un comentario…", text: $draft, axis: .vertical)
                         .lineLimit(1...4).focused($composing)
                         .padding(12).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16))
@@ -1315,6 +1343,7 @@ private struct FeedDiscoveryDetail: View {
                     }
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("Enviar comentario")
+                    }
                 }
                 .padding(12).background(.regularMaterial)
             }

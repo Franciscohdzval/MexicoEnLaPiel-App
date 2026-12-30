@@ -34,7 +34,8 @@ struct ProfileView: View {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         (normalizedHandle.isEmpty || normalizedHandle.range(of: #"^[a-zA-Z0-9._]{3,30}$"#, options: .regularExpression) != nil) &&
         (website.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || Self.validWebsite(website) != nil) &&
-        (email.isEmpty || (email.contains("@") && email.contains("."))) && !photoLoading
+        (email.isEmpty || (email.contains("@") && email.contains("."))) && !photoLoading &&
+        ContributionModeration.textIssue(in: [name, handle, bio, city]) == nil
     }
 
     private static func validWebsite(_ value: String) -> String? {
@@ -250,6 +251,8 @@ struct ProfileView: View {
                             .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
                     }
 
+                    ModerationNotice(fields: [name, handle, bio, city])
+
                     Label("Tu perfil se guarda solo en este dispositivo por ahora.", systemImage: "lock.shield")
                         .font(.footnote)
                         .foregroundStyle(AppColors.tinta.opacity(0.58))
@@ -316,6 +319,7 @@ struct ProfileView: View {
     }
 
     private func saveProfile() {
+        guard canSave else { return }
         savedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if savedOwnerID.isEmpty {
             savedOwnerID = UUID().uuidString
@@ -962,7 +966,7 @@ private struct DiscoveryCatalogView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(post.title).font(.subheadline.weight(.semibold)).foregroundStyle(AppColors.tinta)
-                                Text(progress.location(for: post)?.displayName ?? (post.isNationwide ? state : post.location))
+                                Text(progress.location(for: post)?.displayName ?? (post.hasBroadCoverage ? state : post.location))
                                     .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.6))
                             }
                             Spacer(minLength: 0)
@@ -985,7 +989,7 @@ private struct DiscoveryCatalogView: View {
         .sheet(item: $selectedPost) { post in
             let place = progress.location(for: post)
             ExperienceRatingSheet(post: post,
-                                  locationOverride: post.isNationwide ? progress.state : place?.displayName,
+                                  locationOverride: post.hasBroadCoverage ? progress.state : place?.displayName,
                                   locationID: place?.id,
                                   existing: progress.memory(for: post),
                                   onSave: onRecordExperience)
@@ -1053,7 +1057,7 @@ private struct ProfilePublicationDetail: View {
                         Label(post.location, systemImage: "mappin.and.ellipse")
                             .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.65))
                     }
-                    Text(post.details).font(.body).foregroundStyle(AppColors.tinta).lineSpacing(3)
+                    CulturalStorySections(kind: post.kind, history: post.details, preparation: post.preparation)
                     Text("Por \(post.author)").font(.footnote).foregroundStyle(AppColors.tinta.opacity(0.6))
                     HStack {
                         Button { recording = true } label: {
@@ -1061,7 +1065,7 @@ private struct ProfilePublicationDetail: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(AppColors.verdeFondo)
-                        ShareLink(item: "\(post.title) · \(post.location)\n\(post.details)") {
+                        ShareLink(item: "\(post.title) · \(post.location)\n\(post.details)\n\(post.preparation ?? "")") {
                             Label("Compartir", systemImage: "square.and.arrow.up")
                         }
                         .buttonStyle(.bordered)

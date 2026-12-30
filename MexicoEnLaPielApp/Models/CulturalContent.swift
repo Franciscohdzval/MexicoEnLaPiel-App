@@ -53,6 +53,118 @@ enum ContributionKind: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
+// Shared keywords keep the contribution form, feed and map filters consistent.
+struct CulturalKeyword: Identifiable, Hashable {
+    let title: String
+    let symbol: String
+    var id: String { title }
+
+    static let food: [Self] = [
+        .init(title: "Con chile", symbol: "flame"),
+        .init(title: "Con carne", symbol: "fork.knife"),
+        .init(title: "Puerco", symbol: "pawprint"),
+        .init(title: "Pollo", symbol: "bird"),
+        .init(title: "Pescado", symbol: "fish"),
+        .init(title: "Mariscos", symbol: "water.waves"),
+        .init(title: "Vegetariano", symbol: "leaf"),
+        .init(title: "Dulce", symbol: "sparkles"),
+        .init(title: "Postre", symbol: "birthday.cake"),
+        .init(title: "Maíz", symbol: "circle.grid.3x3"),
+        .init(title: "Sin chile", symbol: "sun.max"),
+        .init(title: "Tradicional", symbol: "book.closed")
+    ]
+    static let drinks: [Self] = [
+        .init(title: "Con alcohol", symbol: "wineglass"),
+        .init(title: "Sin alcohol", symbol: "drop"),
+        .init(title: "Agua fresca", symbol: "water.waves"),
+        .init(title: "Caliente", symbol: "cup.and.saucer"),
+        .init(title: "Fría", symbol: "snowflake"),
+        .init(title: "Dulce", symbol: "sparkles"),
+        .init(title: "Ácida", symbol: "circle.lefthalf.filled"),
+        .init(title: "Agave", symbol: "leaf"),
+        .init(title: "Cacao", symbol: "cup.and.heat.waves"),
+        .init(title: "Tradicional", symbol: "book.closed")
+    ]
+    static let places: [Self] = [
+        .init(title: "Cultural", symbol: "building.columns"),
+        .init(title: "Histórico", symbol: "clock"),
+        .init(title: "Naturaleza", symbol: "leaf"),
+        .init(title: "Gastronómico", symbol: "fork.knife"),
+        .init(title: "Arqueológico", symbol: "mountain.2"),
+        .init(title: "Museo", symbol: "building.columns.fill"),
+        .init(title: "Aire libre", symbol: "sun.max"),
+        .init(title: "Arquitectura", symbol: "building.2"),
+        .init(title: "Mercado", symbol: "basket"),
+        .init(title: "Tradicional", symbol: "book.closed")
+    ]
+
+    static func choices(for kind: ContributionKind) -> [Self] {
+        switch kind {
+        case .recipe: return food
+        case .drink: return drinks
+        case .place: return places
+        }
+    }
+
+    static func symbol(for title: String) -> String {
+        (food + drinks + places).first {
+            $0.title.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }?.symbol ?? "tag"
+    }
+}
+
+struct CulturalKeywordLabel: View {
+    let title: String
+
+    var body: some View {
+        Label(title, systemImage: CulturalKeyword.symbol(for: title))
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(AppColors.tinta.opacity(0.82))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(AppColors.superficieElevada, in: Capsule())
+    }
+}
+
+// Broad geographic coverage for dishes and drinks. Map markers represent regions.
+enum MexicoMacroregion: String, CaseIterable, Identifiable {
+    case north, center, south
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .north: return "Norte"
+        case .center: return "Centro"
+        case .south: return "Sur"
+        }
+    }
+    var states: [String] {
+        switch self {
+        case .north:
+            return ["Baja California", "Baja California Sur", "Chihuahua", "Coahuila", "Durango", "Nuevo León", "Sinaloa", "Sonora", "Tamaulipas", "Zacatecas"]
+        case .center:
+            return ["Aguascalientes", "Ciudad de México", "Colima", "Estado de México", "Guanajuato", "Hidalgo", "Jalisco", "Michoacán", "Morelos", "Nayarit", "Puebla", "Querétaro", "San Luis Potosí", "Tlaxcala"]
+        case .south:
+            return ["Campeche", "Chiapas", "Guerrero", "Oaxaca", "Quintana Roo", "Tabasco", "Veracruz", "Yucatán"]
+        }
+    }
+    var coordinate: CLLocationCoordinate2D {
+        switch self {
+        case .north: return .init(latitude: 28.63, longitude: -106.07)
+        case .center: return .init(latitude: 19.43, longitude: -99.13)
+        case .south: return .init(latitude: 17.07, longitude: -96.72)
+        }
+    }
+    func matches(_ query: String) -> Bool {
+        let q = MexicanStates.normalized(query)
+        guard !q.isEmpty else { return true }
+        return MexicanStates.normalized(title + " de México").contains(q) ||
+            states.contains {
+                let state = MexicanStates.normalized($0)
+                return state.contains(q) || q.hasPrefix(state + " ") || q.hasPrefix(state + ",")
+            }
+    }
+}
+
 struct CulturalEntry: Identifiable {
     let id: String
     let kind: ContributionKind
@@ -61,6 +173,7 @@ struct CulturalEntry: Identifiable {
     let municipality: String
     let author: String
     let details: String
+    var preparation: String? = nil
     let latitude: Double?
     let longitude: Double?
     let imageName: String?
@@ -158,16 +271,36 @@ enum DestinationSearch {
 }
 
 enum ContributionModeration {
+    // Match whole words, including common inflections and simple character substitutions.
     private static let prohibitedTerms: Set<String> = [
-        "puta", "puto", "putas", "putos", "mierda", "pendejo", "pendeja", "pendejos", "pendejas",
-        "cabron", "cabrona", "chingar", "chingada", "chingado", "verga", "joder", "maricon",
-        "putain", "merde", "connard", "connasse", "salope", "fuck", "fucking", "shit", "bitch", "asshole"
+        "puta", "putas", "puto", "putos", "putita", "putito", "putazo", "putazos",
+        "mierda", "mierdas", "mierdero", "pendejo", "pendeja", "pendejos", "pendejas",
+        "pendejada", "pendejadas", "cabron", "cabrona", "cabrones", "cabronas",
+        "chingar", "chingas", "chingada", "chingado", "chingados", "chingadas", "chinguen",
+        "chingate", "chingadera", "chingaderas", "verga", "vergas", "joder", "jodete",
+        "coño", "culero", "culera", "culeros", "culeras", "culo", "culos", "ojete", "ojetes",
+        "pinche", "pinches", "mamona", "mamones", "mamon", "mamadas", "mamado", "porno", "pornografia", "pornografico", "pornografica",
+        "maricon", "maricones", "zorra", "zorras", "imbecil", "imbeciles", "estupido", "estupida",
+        "estupidos", "estupidas", "idiota", "idiotas", "perra", "perras",
+        "putain", "merde", "connard", "connasse", "salope", "encule",
+        "fuck", "fucking", "fucker", "shit", "shitty", "bitch", "bitches", "asshole", "cunt"
     ]
+    private static let languagePattern: NSRegularExpression? = {
+        let terms = prohibitedTerms.map {
+            $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        }.sorted { $0.count > $1.count }
+        let alternatives = terms.map { term in
+            term.map { character in
+                NSRegularExpression.escapedPattern(for: String(character)) + "{1,3}"
+            }.joined(separator: #"[\p{Z}\p{P}\p{S}_]*"#)
+        }.joined(separator: "|")
+        return try? NSRegularExpression(pattern: "(?<![a-z0-9])(?:" + alternatives + ")(?![a-z0-9])")
+    }()
     private static let sensitiveImageLabels = ["nudity", "nude", "pornography", "pornographic", "erotic", "explicit", "sexual activity", "gore", "graphic violence"]
 
     static func textIssue(in fields: [String]) -> String? {
         for field in fields where containsProhibitedLanguage(field) {
-            return "No se puede publicar: el texto contiene lenguaje ofensivo. Edita el texto y vuelve a intentarlo."
+            return "El texto contiene lenguaje ofensivo u obsceno. Edítalo antes de continuar."
         }
         return nil
     }
@@ -200,16 +333,35 @@ enum ContributionModeration {
     }
 
     private static func containsProhibitedLanguage(_ text: String) -> Bool {
-        let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+        let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive],
+                                  locale: Locale(identifier: "en_US_POSIX"))
+        let visible = String(folded.unicodeScalars.filter { $0.properties.generalCategory != .format })
+        let normalized = visible
             .replacingOccurrences(of: "0", with: "o")
             .replacingOccurrences(of: "1", with: "i")
             .replacingOccurrences(of: "3", with: "e")
             .replacingOccurrences(of: "4", with: "a")
             .replacingOccurrences(of: "5", with: "s")
             .replacingOccurrences(of: "7", with: "t")
-        let tokens = folded.components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .filter { !$0.isEmpty }
-        return tokens.contains { prohibitedTerms.contains($0) }
+            .replacingOccurrences(of: "@", with: "a")
+            .replacingOccurrences(of: "$", with: "s")
+        let range = NSRange(normalized.startIndex..<normalized.endIndex, in: normalized)
+        return languagePattern?.firstMatch(in: normalized, range: range) != nil
+    }
+
+}
+
+struct ModerationNotice: View {
+    let fields: [String]
+
+    var body: some View {
+        if let issue = ContributionModeration.textIssue(in: fields) {
+            Label(issue, systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(AppColors.chile)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(issue)
+        }
     }
 }
 
@@ -219,6 +371,7 @@ final class CommunityContribution {
     var title: String
     var region: String
     var details: String
+    var preparation: String?
     var createdAt: Date
     var municipality: String?
     var authorName: String?
@@ -229,6 +382,7 @@ final class CommunityContribution {
     var ownerID: String?
     var additionalLocationsData: Data?
     var nationwideFlag: Bool?
+    var macroregionsRawValue: String?
 
     var tags: [String] {
         (tagsRawValue ?? "").split(separator: "|").map(String.init)
@@ -251,6 +405,7 @@ final class CommunityContribution {
         title: String,
         region: String,
         details: String,
+        preparation: String? = nil,
         municipality: String? = nil,
         authorName: String? = nil,
         latitude: Double? = nil,
@@ -259,12 +414,14 @@ final class CommunityContribution {
         tags: [String] = [],
         ownerID: String? = nil,
         additionalLocations: [CulturalPlace] = [],
-        isNationwide: Bool = false
+        isNationwide: Bool = false,
+        macroregions: [MexicoMacroregion] = []
     ) {
         kindRawValue = kind.rawValue
         self.title = title
         self.region = region
         self.details = details
+        self.preparation = kind == .place ? nil : preparation
         self.municipality = municipality
         self.authorName = authorName
         self.latitude = latitude
@@ -274,7 +431,41 @@ final class CommunityContribution {
         self.ownerID = ownerID
         additionalLocationsData = try? JSONEncoder().encode(kind == .place ? [] : additionalLocations)
         nationwideFlag = kind == .place ? false : isNationwide
+        macroregionsRawValue = kind == .place ? nil : macroregions.map(\.rawValue).joined(separator: "|")
         createdAt = .now
+    }
+}
+
+struct CulturalStorySections: View {
+    let kind: ContributionKind
+    let history: String
+    let preparation: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if kind == .place {
+                Text(history)
+                    .font(.body).lineSpacing(3)
+                    .foregroundStyle(AppColors.tinta)
+            } else {
+                section("Historia y recuerdos", symbol: "heart.text.clipboard", text: history)
+                if let preparation, !preparation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    section("Preparación", symbol: "list.bullet", text: preparation)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func section(_ title: String, symbol: String, text: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(title, systemImage: symbol)
+                .font(.headline.weight(.semibold))
+                .foregroundStyle(AppColors.verde)
+            Text(text)
+                .font(.body).lineSpacing(3)
+                .foregroundStyle(AppColors.tinta)
+        }
     }
 }
 
@@ -286,6 +477,7 @@ struct FeedPost: Identifiable {
     let municipality: String
     let author: String
     let details: String
+    let preparation: String?
     let latitude: Double?
     let longitude: Double?
     let photoData: Data?
@@ -294,6 +486,7 @@ struct FeedPost: Identifiable {
     let mapLocations: [CulturalPlace]
     let ownerID: String?
     let isNationwide: Bool
+    let macroregions: [MexicoMacroregion]
     let publishedAt: Date?
 
     init(entry: CulturalEntry) {
@@ -304,6 +497,7 @@ struct FeedPost: Identifiable {
         municipality = entry.municipality
         author = entry.author
         details = entry.details
+        preparation = entry.preparation
         latitude = entry.latitude
         longitude = entry.longitude
         photoData = nil
@@ -311,6 +505,7 @@ struct FeedPost: Identifiable {
         tags = entry.tags
         ownerID = nil
         isNationwide = false
+        macroregions = []
         publishedAt = entry.publishedAt
         var entryLocations = entry.additionalLocations
         if let latitude = entry.latitude, let longitude = entry.longitude {
@@ -330,6 +525,7 @@ struct FeedPost: Identifiable {
         municipality = contribution.municipality ?? ""
         author = contribution.authorName?.isEmpty == false ? contribution.authorName! : "Colaborador"
         details = contribution.details
+        preparation = contribution.preparation
         latitude = contribution.latitude
         longitude = contribution.longitude
         photoData = contribution.photoData
@@ -338,7 +534,15 @@ struct FeedPost: Identifiable {
         ownerID = contribution.ownerID
         publishedAt = contribution.createdAt
         isNationwide = contribution.kind == .place ? false : contribution.isNationwide
-        if isNationwide {
+        macroregions = contribution.kind == .place ? [] : (contribution.macroregionsRawValue ?? "")
+            .split(separator: "|").compactMap { MexicoMacroregion(rawValue: String($0)) }
+        if !macroregions.isEmpty {
+            let postID = id
+            mapLocations = macroregions.map { area in
+                CulturalPlace(id: "\(postID)-region-\(area.rawValue)", municipality: area.title + " de México",
+                              region: "Zona aproximada", latitude: area.coordinate.latitude, longitude: area.coordinate.longitude)
+            }
+        } else if isNationwide {
             mapLocations = [CulturalPlace(id: "\(id)-nationwide", municipality: "Todo México", region: "", latitude: 23.6345, longitude: -102.5528)]
         } else if let latitude = contribution.latitude, let longitude = contribution.longitude {
             let primary = CulturalPlace(id: "\(id)-primary", municipality: contribution.municipality ?? "", region: contribution.region, latitude: latitude, longitude: longitude)
@@ -348,12 +552,28 @@ struct FeedPost: Identifiable {
         }
     }
 
+    var hasRegionalCoverage: Bool { !macroregions.isEmpty }
+    var hasBroadCoverage: Bool { isNationwide || hasRegionalCoverage }
+
+    func matchesRegionLocation(_ query: String, location: CulturalPlace) -> Bool {
+        guard hasRegionalCoverage else { return false }
+        return macroregions.contains { area in
+            location.id.hasSuffix("-region-" + area.rawValue) && area.matches(query)
+        }
+    }
+
+    var coverageStates: [String] {
+        if isNationwide { return MexicanStates.names }
+        return macroregions.flatMap(\.states)
+    }
+
     var location: String {
         [municipality, region].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     func matchesDestination(_ query: String) -> Bool {
         if isNationwide { return true }
+        if hasRegionalCoverage { return macroregions.contains { $0.matches(query) } }
         let queryTerms = Self.normalized(query).split(whereSeparator: \.isWhitespace)
         guard !queryTerms.isEmpty else { return true }
         let locations = mapLocations.map(\.displayName) + [location]

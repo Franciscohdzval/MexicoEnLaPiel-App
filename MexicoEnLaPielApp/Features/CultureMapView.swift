@@ -47,11 +47,8 @@ struct CultureMapView: View {
     )
 
     private var filters: [String] {
-        switch selectedKind {
-        case .recipe: return ["Con chile", "Con carne", "Vegetariano", "Postre"]
-        case .drink: return ["Con alcohol", "Sin alcohol", "Agua fresca", "Caliente"]
-        default: return []
-        }
+        guard let selectedKind else { return [] }
+        return CulturalKeyword.choices(for: selectedKind).map(\.title)
     }
 
     private func distance(to target: MapExperienceTarget) -> CLLocationDistance? {
@@ -68,13 +65,14 @@ struct CultureMapView: View {
         let results = posts.flatMap { post -> [MapExperienceTarget] in
             guard selectedKind == nil || post.kind == selectedKind,
                   smartFilter == nil || post.matchesSmartFilter(smartFilter ?? "") else { return [] }
-            if nearbyEnabled && post.isNationwide { return [] }
+            if nearbyEnabled && post.hasBroadCoverage { return [] }
             let matchesPost = DestinationSearch.matchesText(appliedQuery, in: [
                 post.title, post.details, post.author, post.tags.joined(separator: " ")
             ].joined(separator: " "))
             return post.mapLocations.compactMap { location in
                 guard appliedQuery.isEmpty || matchesPost ||
-                        DestinationSearch.matches(appliedQuery, in: location.displayName) else { return nil }
+                        DestinationSearch.matches(appliedQuery, in: location.displayName) ||
+                        post.matchesRegionLocation(appliedQuery, location: location) else { return nil }
                 let target = MapExperienceTarget(post: post, location: location)
                 if nearbyEnabled {
                     guard let distance = distance(to: target), distance <= radius * 1000 else { return nil }
@@ -846,10 +844,7 @@ private struct MapDiscoveryDetail: View {
                     Label(target.location.displayName.isEmpty ? "México" : target.location.displayName, systemImage: "mappin.and.ellipse")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(AppColors.verde)
-                    Text(target.post.details)
-                        .font(.body)
-                        .lineSpacing(4)
-                        .foregroundStyle(AppColors.tinta)
+                    CulturalStorySections(kind: target.post.kind, history: target.post.details, preparation: target.post.preparation)
                     Text("Compartido por \(target.post.author)")
                         .font(.footnote)
                         .foregroundStyle(AppColors.tinta.opacity(0.62))
