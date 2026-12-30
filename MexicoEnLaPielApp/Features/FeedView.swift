@@ -199,7 +199,6 @@ struct FeedView: View {
                 }
                 .frame(width: geometry.size.width, alignment: .leading)
             }
-            .safeAreaPadding(.bottom, 76)
             .background { PremiumPageBackground() }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -371,7 +370,7 @@ struct FeedView: View {
                 Text("MÉXICO EN LA PIEL")
                     .font(.system(size: 10, weight: .bold))
                     .tracking(1.5)
-                    .foregroundStyle(HomeHeritageBackdrop.champagne)
+                    .foregroundStyle(HomeHeritageBackdrop.rose)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                 Spacer(minLength: 4)
@@ -379,32 +378,23 @@ struct FeedView: View {
                     Group {
                         if let initial = profileName.trimmingCharacters(in: .whitespacesAndNewlines).first {
                             Text(String(initial).uppercased())
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                .font(.system(size: 16, weight: .semibold, design: .rounded))
                         } else {
                             Image(systemName: "person.crop.circle")
                                 .font(.system(size: 20, weight: .medium))
                         }
                     }
-                    .foregroundStyle(.white.opacity(0.9))
-                    .frame(width: 42, height: 42)
-                    .background(.white.opacity(0.08), in: Circle())
-                    .overlay(Circle().stroke(.white.opacity(0.15), lineWidth: 1))
+                    .frame(width: 26, height: 26)
                 }
-                .buttonStyle(.plain)
+                .culturalGlassButtonStyle()
                 .accessibilityLabel(profileName.isEmpty ? "Crear perfil" : "Mi perfil")
 
                 Button(action: onAdd) {
                     Image(systemName: "plus")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.10, green: 0.11, blue: 0.13))
-                        .frame(width: 42, height: 42)
-                        .background(
-                            LinearGradient(colors: [Color(red: 0.95, green: 0.81, blue: 0.56), HomeHeritageBackdrop.champagne],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing),
-                            in: Circle()
-                        )
+                        .frame(width: 26, height: 26)
                 }
-                .buttonStyle(.plain)
+                .culturalGlassButtonStyle(prominent: true)
                 .accessibilityLabel("Compartir una historia")
             }
 
@@ -429,7 +419,7 @@ struct FeedView: View {
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(LinearGradient(colors: [HomeHeritageBackdrop.champagne.opacity(0.55), .white.opacity(0.06)],
+                .strokeBorder(LinearGradient(colors: [HomeHeritageBackdrop.rose.opacity(0.55), .white.opacity(0.06)],
                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
                 .allowsHitTesting(false)
         }
@@ -493,8 +483,7 @@ struct FeedView: View {
             }
                 .foregroundStyle(isSelected ? .white : AppColors.tinta.opacity(0.78))
                 .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(isSelected ? AppColors.verdeFondo : AppColors.superficie, in: Capsule())
-                .overlay(Capsule().stroke(isSelected ? .clear : AppColors.linea.opacity(0.65), lineWidth: 1))
+                .culturalControlGlass(selected: isSelected)
         }
         .buttonStyle(.plain)
     }
@@ -506,10 +495,10 @@ struct FeedView: View {
         } label: {
             Label(order.title, systemImage: order.symbol)
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(isSelected ? AppColors.crema : AppColors.tinta.opacity(0.65))
+                .foregroundStyle(isSelected ? .white : AppColors.tinta.opacity(0.65))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(isSelected ? AppColors.verde : AppColors.superficieElevada, in: Capsule())
+                .culturalControlGlass(selected: isSelected)
         }
         .buttonStyle(.plain)
     }
@@ -526,10 +515,10 @@ struct FeedView: View {
                 Text(title)
             }
             .font(.caption.weight(.semibold))
-            .foregroundStyle(isSelected ? AppColors.crema : AppColors.tinta.opacity(0.66))
+            .foregroundStyle(isSelected ? .white : AppColors.tinta.opacity(0.66))
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .background(isSelected ? AppColors.verde : AppColors.superficieElevada, in: Capsule())
+            .culturalControlGlass(selected: isSelected)
         }
         .buttonStyle(.plain)
     }
@@ -691,18 +680,18 @@ private struct FeedPostCard: View {
 
 // Fine geometric lines inspired by the stone fretwork at Mitla.
 private struct HomeHeritageBackdrop: View {
-    static let champagne = Color(red: 0.83, green: 0.69, blue: 0.45)
+    static let rose = Color(red: 0.86, green: 0.56, blue: 0.65)
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
                 LinearGradient(
                     colors: [Color(red: 0.063, green: 0.067, blue: 0.078),
-                             Color(red: 0.16, green: 0.16, blue: 0.19),
+                             Color(red: 0.22, green: 0.12, blue: 0.17),
                              Color(red: 0.08, green: 0.09, blue: 0.11)],
                     startPoint: .topLeading, endPoint: .bottomTrailing
                 )
-                RadialGradient(colors: [Color(red: 0.51, green: 0.40, blue: 0.26).opacity(0.32), .clear],
+                RadialGradient(colors: [Color(red: 0.49, green: 0.18, blue: 0.29).opacity(0.36), .clear],
                                center: .topTrailing, startRadius: 4, endRadius: 230)
 
                 Canvas { context, size in
@@ -712,7 +701,7 @@ private struct HomeHeritageBackdrop: View {
                         let d = radius * 2
                         let arc = Path(ellipseIn: CGRect(x: origin.x - radius, y: origin.y - radius,
                                                          width: d, height: d))
-                        context.stroke(arc, with: .color(Self.champagne.opacity(0.16)), lineWidth: 0.8)
+                        context.stroke(arc, with: .color(Self.rose.opacity(0.16)), lineWidth: 0.8)
                     }
                     for row in 0..<5 {
                         let y = size.height - CGFloat(row * 12) - 5
@@ -726,7 +715,7 @@ private struct HomeHeritageBackdrop: View {
                             fret.addLine(to: CGPoint(x: x + 15, y: y))
                             fret.addLine(to: CGPoint(x: x + 22, y: y))
                         }
-                        context.stroke(fret, with: .color(Self.champagne.opacity(0.20)), lineWidth: 1)
+                        context.stroke(fret, with: .color(Self.rose.opacity(0.20)), lineWidth: 1)
                     }
                 }
                 .mask {

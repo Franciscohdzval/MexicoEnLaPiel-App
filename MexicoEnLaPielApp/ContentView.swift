@@ -44,75 +44,7 @@ struct ContentView: View {
     private var journalEntries: [CulturalMemory] { CulturalJournalStore.entries(from: journalData) }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            FeedView(
-                posts: posts,
-                likedPostIDs: engagement.likedPostIDs,
-                likeCounts: engagement.likeCounts,
-                onToggleLike: toggleLike,
-                memories: journalEntries,
-                onRecordExperience: saveMemory,
-                savedPostIDs: $savedPostIDs,
-                onAdd: requestContribution,
-                onOpenProfile: { selectedTab = .profile },
-                onOpenMap: { selectedTab = .map }
-            )
-            .tag(MainTab.feed)
-
-            CultureMapView(posts: posts, memories: journalEntries, onRecordExperience: saveMemory)
-                .tag(MainTab.map)
-
-            PopularView(posts: posts, likeCounts: engagement.likeCounts)
-                .tag(MainTab.popular)
-
-            ProfileTabView(posts: posts, savedPostIDs: savedPostIDs, onEditProfile: openProfile)
-                .tag(MainTab.profile)
-        }
-        .toolbar(.hidden, for: .tabBar)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: 8) {
-                tabButton(.feed, title: "Inicio", symbol: "square.grid.2x2")
-                tabButton(.map, title: "Explorar", symbol: "map")
-
-                Button(action: requestContribution) {
-                    VStack(spacing: 4) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(AppColors.crema)
-                            .frame(width: 46, height: 36)
-                            .background(LinearGradient(colors: [AppColors.verde, AppColors.verde.opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            .shadow(color: AppColors.verde.opacity(0.24), radius: 12, y: 5)
-                        Text("Aportar")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(AppColors.verde)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Agregar una publicación")
-
-                tabButton(.popular, title: "Popular", symbol: "chart.bar.xaxis")
-                tabButton(.profile, title: "Perfil", symbol: "person.crop.circle")
-            }
-            .padding(.horizontal, 13)
-            .padding(.top, 8)
-            .padding(.bottom, 6)
-            .background {
-                UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
-                    .fill(AppColors.superficie)
-                    .overlay(alignment: .top) {
-                        UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
-                            .strokeBorder(
-                                LinearGradient(colors: [AppColors.oro.opacity(0.32), AppColors.linea.opacity(0.7)],
-                                               startPoint: .leading, endPoint: .trailing),
-                                lineWidth: 1
-                            )
-                    }
-                    .ignoresSafeArea(edges: .bottom)
-                    .shadow(color: .black.opacity(0.10), radius: 12, y: -3)
-            }
-        }
+        navigation
         .tint(AppColors.verde)
         .preferredColorScheme(isDarkAppearance ? .dark : .light)
         .onAppear {
@@ -134,6 +66,92 @@ struct ContentView: View {
                 onSave: { showingProfile = false },
                 onCancel: { showingProfile = false }
             )
+        }
+    }
+
+    @ViewBuilder
+    private var navigation: some View {
+        if #available(iOS 26.0, *) {
+            tabs
+                .tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            tabs
+                .toolbar(.hidden, for: .tabBar)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    HStack(spacing: 8) {
+                        tabButton(.feed, title: "Inicio", symbol: "square.grid.2x2")
+                        tabButton(.map, title: "Explorar", symbol: "map")
+
+                        Button(action: requestContribution) {
+                            VStack(spacing: 4) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 17, weight: .semibold))
+                                    .foregroundStyle(AppColors.crema)
+                                    .frame(width: 46, height: 36)
+                                    .background(LinearGradient(colors: [AppColors.verde, AppColors.verde.opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .shadow(color: AppColors.verde.opacity(0.24), radius: 12, y: 5)
+                                Text("Aportar")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(AppColors.verde)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Agregar una publicación")
+
+                        tabButton(.popular, title: "Popular", symbol: "chart.bar.xaxis")
+                        tabButton(.profile, title: "Perfil", symbol: "person.crop.circle")
+                    }
+                    .padding(.horizontal, 13)
+                    .padding(.top, 8)
+                    .padding(.bottom, 6)
+                    .background {
+                        UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                            .fill(AppColors.superficie)
+                            .overlay(alignment: .top) {
+                                UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                                    .strokeBorder(
+                                        LinearGradient(colors: [AppColors.oro.opacity(0.32), AppColors.linea.opacity(0.7)],
+                                                       startPoint: .leading, endPoint: .trailing),
+                                        lineWidth: 1
+                                    )
+                            }
+                            .ignoresSafeArea(edges: .bottom)
+                            .shadow(color: .black.opacity(0.10), radius: 12, y: -3)
+                    }
+                }
+        }
+    }
+
+    private var tabs: some View {
+        TabView(selection: $selectedTab) {
+            FeedView(
+                posts: posts,
+                likedPostIDs: engagement.likedPostIDs,
+                likeCounts: engagement.likeCounts,
+                onToggleLike: toggleLike,
+                memories: journalEntries,
+                onRecordExperience: saveMemory,
+                savedPostIDs: $savedPostIDs,
+                onAdd: requestContribution,
+                onOpenProfile: { selectedTab = .profile },
+                onOpenMap: { selectedTab = .map }
+            )
+            .tabItem { Label("Inicio", systemImage: "house") }
+            .tag(MainTab.feed)
+
+            CultureMapView(posts: posts, memories: journalEntries, onRecordExperience: saveMemory, onAdd: requestContribution)
+                .tabItem { Label("Explorar", systemImage: "map") }
+                .tag(MainTab.map)
+
+            PopularView(posts: posts, likeCounts: engagement.likeCounts, onAdd: requestContribution)
+                .tabItem { Label("Popular", systemImage: "chart.bar.xaxis") }
+                .tag(MainTab.popular)
+
+            ProfileTabView(posts: posts, savedPostIDs: savedPostIDs, onEditProfile: openProfile, onAdd: requestContribution)
+                .tabItem { Label("Perfil", systemImage: "person.crop.circle") }
+                .tag(MainTab.profile)
         }
     }
 

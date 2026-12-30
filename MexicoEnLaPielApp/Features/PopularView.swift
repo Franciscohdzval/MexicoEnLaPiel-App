@@ -20,6 +20,7 @@ private enum PopularPalette {
 struct PopularView: View {
     let posts: [FeedPost]
     let likeCounts: [String: Int]
+    let onAdd: () -> Void
 
     @State private var selectedKind: ContributionKind?
     @State private var selectedPost: RankedPost?
@@ -78,8 +79,15 @@ struct PopularView: View {
             .background { PremiumPageBackground() }
             .navigationTitle("Popular")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(AppColors.crema, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.automatic, for: .navigationBar)
+            .toolbar {
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button(action: onAdd) { Image(systemName: "plus") }
+                            .accessibilityLabel("Compartir una historia")
+                    }
+                }
+            }
             .sheet(item: $selectedPost) { item in
                 postDetail(item)
             }

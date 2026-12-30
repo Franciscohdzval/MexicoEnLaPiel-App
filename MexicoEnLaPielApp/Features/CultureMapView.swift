@@ -16,6 +16,7 @@ struct CultureMapView: View {
     let posts: [FeedPost]
     let memories: [CulturalMemory]
     let onRecordExperience: (CulturalMemory) -> Void
+    let onAdd: () -> Void
 
     @State private var position: MapCameraPosition = .region(Self.mexicoRegion)
     @State private var selectedKind: ContributionKind?
@@ -125,6 +126,13 @@ struct CultureMapView: View {
                 }
                 Spacer()
                 presentationToggle
+                if #available(iOS 26.0, *) {
+                    Button(action: onAdd) {
+                        Image(systemName: "plus").font(.system(size: 16, weight: .semibold))
+                    }
+                    .culturalGlassButtonStyle(prominent: true)
+                    .accessibilityLabel("Compartir una historia")
+                }
             }
 
             searchBar
@@ -165,8 +173,8 @@ struct CultureMapView: View {
         .padding(.top, 8)
         .padding(.bottom, 12)
         .background {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.regularMaterial)
+            Color.clear
+                .culturalNavigationGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .stroke(AppColors.linea.opacity(0.55), lineWidth: 1)
@@ -179,29 +187,14 @@ struct CultureMapView: View {
     }
 
     private var presentationToggle: some View {
-        HStack(spacing: 2) {
-            toggleButton(.map, symbol: "map", label: "Mapa")
-            toggleButton(.list, symbol: "list.bullet", label: "Lista")
+        Picker("Vista", selection: $presentation) {
+            Label("Mapa", systemImage: "map").tag(ExplorePresentation.map)
+            Label("Lista", systemImage: "list.bullet").tag(ExplorePresentation.list)
         }
-        .padding(3)
-        .background(AppColors.superficieElevada, in: Capsule())
-        .overlay(Capsule().stroke(AppColors.linea.opacity(0.6), lineWidth: 1))
-    }
-
-    private func toggleButton(_ value: ExplorePresentation, symbol: String, label: String) -> some View {
-        Button {
-            searchFocused = false
-            presentation = value
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(presentation == value ? AppColors.crema : AppColors.tinta.opacity(0.65))
-                .frame(width: 38, height: 36)
-                .background(presentation == value ? AppColors.tinta : .clear, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(presentation == value ? .isSelected : [])
+        .pickerStyle(.segmented)
+        .labelStyle(.iconOnly)
+        .frame(width: 96)
+        .onChange(of: presentation) { _, _ in searchFocused = false }
     }
 
     private var searchBar: some View {
@@ -287,8 +280,7 @@ struct CultureMapView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(active ? .white : AppColors.tinta.opacity(0.78))
                 .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(active ? AppColors.verdeFondo : AppColors.superficie, in: Capsule())
-                .overlay(Capsule().stroke(active ? .clear : AppColors.linea.opacity(0.6), lineWidth: 1))
+                .culturalControlGlass(selected: active)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(active ? .isSelected : [])
@@ -316,7 +308,7 @@ struct CultureMapView: View {
                         .font(.system(size: 19, weight: .semibold))
                         .foregroundStyle(AppColors.tinta)
                         .frame(width: 44, height: 44)
-                        .background(.regularMaterial, in: Circle())
+                        .culturalNavigationGlass(in: Circle())
                         .shadow(color: .black.opacity(0.14), radius: 7, y: 3)
                 }
                 .buttonStyle(.plain)
@@ -374,7 +366,7 @@ struct CultureMapView: View {
         }
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+        .culturalNavigationGlass(in: RoundedRectangle(cornerRadius: 25, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).stroke(AppColors.linea.opacity(0.6), lineWidth: 1))
         .shadow(color: .black.opacity(0.15), radius: 16, y: 5)
         .padding(.horizontal, 10)
