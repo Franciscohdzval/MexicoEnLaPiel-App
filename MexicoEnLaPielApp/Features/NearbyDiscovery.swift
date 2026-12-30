@@ -99,6 +99,13 @@ final class NearbyLocationService: NSObject, ObservableObject, @preconcurrency C
     }
 }
 
+enum NearbyOrder: String, CaseIterable {
+    case likes = "Me gusta"
+    case stars = "Mi nota"
+    case distance = "Distancia"
+}
+
+
 // MapKit listings are venues, not community posts. They have no app likes or ratings.
 struct NearbyVenue: Identifiable {
     let item: MKMapItem
