@@ -31,93 +31,125 @@ struct ContributionForm: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("¿Qué quieres compartir?") {
-                    Picker("Categoría", selection: $kind) {
-                        ForEach(ContributionKind.allCases) { option in
-                            Label(option.title, systemImage: option.symbol)
-                                .tag(option)
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text("TU HISTORIA, EN IMÁGENES")
+                            .font(.caption.weight(.bold))
+                            .tracking(1.7)
+                            .foregroundStyle(AppColors.chile)
+                        Text("Comparte algo\nque merece quedarse.")
+                            .font(.system(size: 32, weight: .semibold, design: .serif))
+                            .tracking(-0.7)
+                            .foregroundStyle(AppColors.tinta)
+                        Text("Una receta, bebida o lugar de México.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 12)
+
+                    photoSection
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        sectionHeading("¿Qué vas a compartir?", eyebrow: "01")
+                        VStack(spacing: 0) {
+                            Picker("Categoría", selection: $kind) {
+                                ForEach(ContributionKind.allCases) { option in
+                                    Label(option.title, systemImage: option.symbol).tag(option)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .tint(AppColors.verde)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 11)
+                            Divider().padding(.leading, 16)
+                            TextField("Nombre de la publicación", text: $title)
+                                .textInputAutocapitalization(.words)
+                                .padding(16)
+                            Divider().padding(.leading, 16)
+                            TextField("Tu nombre o seudónimo", text: $authorName)
+                                .textInputAutocapitalization(.words)
+                                .padding(16)
                         }
+                        .background(.white, in: RoundedRectangle(cornerRadius: 22))
                     }
-                    TextField("Nombre", text: $title)
-                        .textInputAutocapitalization(.words)
-                    TextField("Tu nombre o seudónimo", text: $authorName)
-                        .textInputAutocapitalization(.words)
-                }
 
-                Section("Foto obligatoria") {
-                    PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
-                        Label(photoData == nil ? "Agregar una foto" : "Cambiar la foto", systemImage: "photo.badge.plus")
-                            .font(.body.weight(.semibold))
-                    }
-                    if let photoData, let image = UIImage(data: photoData) {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(height: 190)
-                            .frame(maxWidth: .infinity)
-                            .clipped()
-                            .clipShape(RoundedRectangle(cornerRadius: 16))
-                        Text("Lista para publicar · JPEG optimizado")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else if isConvertingPhoto {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                            Text("Preparando la foto…")
-                                .font(.subheadline)
+                    VStack(alignment: .leading, spacing: 12) {
+                        sectionHeading("De dónde viene", eyebrow: "02")
+                        VStack(spacing: 0) {
+                            TextField("Estado", text: $region)
+                                .textInputAutocapitalization(.words)
+                                .padding(16)
+                            Divider().padding(.leading, 16)
+                            TextField("Municipio o comunidad", text: $municipality)
+                                .textInputAutocapitalization(.words)
+                                .padding(16)
+                            Divider().padding(.leading, 16)
+                            Button { showingMapPicker = true } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "map")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundStyle(AppColors.chile)
+                                        .frame(width: 24)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(latitude == nil ? "Añadir al mapa" : "Ubicación marcada")
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(AppColors.tinta)
+                                        Text(kind == .place ? "Obligatorio para lugares" : "Opcional · descubre su región")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: latitude == nil ? "arrow.up.right" : "checkmark.circle.fill")
+                                        .foregroundStyle(latitude == nil ? AppColors.chile : AppColors.verde)
+                                }
+                                .padding(16)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if kind == .place && latitude == nil {
+                                Text("Marca el lugar para que la comunidad pueda encontrarlo.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 16)
+                                    .padding(.bottom, 14)
+                            }
                         }
-                    } else {
-                        Text("Agrega una foto para publicar. Se redimensionará y convertirá automáticamente a JPEG.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 22))
                     }
-                    if let photoError {
-                        Text(photoError)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                    }
-                }
 
-                Section("Origen") {
-                    TextField("Estado", text: $region)
-                        .textInputAutocapitalization(.words)
-                    TextField("Municipio o comunidad", text: $municipality)
-                        .textInputAutocapitalization(.words)
-                    Button {
-                        showingMapPicker = true
-                    } label: {
-                        Label(
-                            latitude == nil ? "Marcar en el mapa" : "Cambiar ubicación",
-                            systemImage: "mappin.and.ellipse"
-                        )
+                    VStack(alignment: .leading, spacing: 12) {
+                        sectionHeading("La historia", eyebrow: "03")
+                        TextEditor(text: $details)
+                            .scrollContentBackground(.hidden)
+                            .frame(minHeight: 140)
+                            .padding(12)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 22))
+                            .overlay(alignment: .topLeading) {
+                                if details.isEmpty {
+                                    Text("Ingredientes, preparación o qué hace especial este lugar…")
+                                        .font(.body)
+                                        .foregroundStyle(.tertiary)
+                                        .padding(.horizontal, 17)
+                                        .padding(.vertical, 20)
+                                        .allowsHitTesting(false)
+                                }
+                            }
                     }
-                    if latitude != nil {
-                        Label("Ubicación marcada", systemImage: "checkmark.circle.fill")
-                            .font(.caption)
-                            .foregroundStyle(AppColors.verde)
-                    }
-                    if kind == .place && latitude == nil {
-                        Text("Marca el lugar en el mapa para que otras personas puedan encontrarlo.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
 
-                Section("La historia") {
-                    TextField("Ingredientes y preparación, o qué hace especial este lugar o bebida", text: $details, axis: .vertical)
-                        .lineLimit(5...10)
-                }
-
-                Section {
-                    Text("Este prototipo guarda tus aportes en este dispositivo. El contenido todavía no se comparte con otros usuarios.")
+                    Label("Tus aportes se guardan en este dispositivo en esta versión.", systemImage: "lock.shield")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                        .padding(.bottom, 16)
                 }
+                .padding(.horizontal, 20)
+                .frame(maxWidth: 620)
+                .frame(maxWidth: .infinity)
             }
-            .scrollContentBackground(.hidden)
-            .background(AppColors.crema)
-            .tint(AppColors.chile)
+            .background(AppColors.crema.ignoresSafeArea())
+            .tint(AppColors.verde)
             .navigationTitle("Comparte cultura")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(AppColors.crema, for: .navigationBar)
@@ -142,6 +174,8 @@ struct ContributionForm: View {
                         onSave(contribution)
                         dismiss()
                     }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(canSave ? AppColors.verde : .secondary)
                     .disabled(!canSave)
                 }
             }
@@ -152,6 +186,94 @@ struct ContributionForm: View {
                 guard let item else { return }
                 Task { await preparePhoto(item) }
             }
+        }
+    }
+
+    private var photoSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                sectionHeading("Foto de portada", eyebrow: "OBLIGATORIA")
+                Spacer(minLength: 4)
+                if photoData != nil {
+                    Label("Lista", systemImage: "checkmark.circle.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppColors.verde)
+                }
+            }
+            PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
+                ZStack(alignment: .bottomLeading) {
+                    if let photoData, let image = UIImage(data: photoData) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 230)
+                            .clipped()
+                        LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+                        Label("Cambiar foto", systemImage: "arrow.triangle.2.circlepath.camera")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(16)
+                    } else {
+                        VStack(spacing: 12) {
+                            if isConvertingPhoto {
+                                ProgressView().tint(AppColors.verde).scaleEffect(1.15)
+                                Text("Preparando tu foto…")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(AppColors.tinta)
+                            } else {
+                                Image(systemName: "plus.viewfinder")
+                                    .font(.system(size: 31, weight: .light))
+                                    .foregroundStyle(AppColors.verde)
+                                Text("Agregar una foto")
+                                    .font(.headline)
+                                    .foregroundStyle(AppColors.tinta)
+                                Text("Toca para elegir desde tu fototeca")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 190)
+                        .background(AppColors.crema)
+                    }
+                }
+                .frame(height: 230)
+                .clipShape(RoundedRectangle(cornerRadius: 22))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22)
+                        .strokeBorder(photoData == nil ? AppColors.linea : .clear, style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 22))
+            }
+            .buttonStyle(.plain)
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(AppColors.chile)
+                Text("Se optimiza automáticamente en JPEG al publicar.")
+                    .foregroundStyle(.secondary)
+            }
+            .font(.caption)
+            if let photoError {
+                Text(photoError)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.red)
+            }
+        }
+        .padding(16)
+        .background(.white, in: RoundedRectangle(cornerRadius: 26))
+        .shadow(color: AppColors.tinta.opacity(0.045), radius: 16, y: 7)
+    }
+
+    private func sectionHeading(_ title: String, eyebrow: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(eyebrow.uppercased())
+                .font(.system(size: 9, weight: .bold))
+                .tracking(1.5)
+                .foregroundStyle(AppColors.chile)
+            Text(title)
+                .font(.system(size: 19, weight: .semibold, design: .serif))
+                .foregroundStyle(AppColors.tinta)
         }
     }
 
