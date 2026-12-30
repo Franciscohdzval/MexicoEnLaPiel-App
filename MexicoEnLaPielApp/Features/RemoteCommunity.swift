@@ -141,6 +141,8 @@ final class RemoteCommunity: ObservableObject {
         baseURL = Self.validURL(saved)
         #if DEBUG && targetEnvironment(simulator)
         if baseURL == nil { baseURL = URL(string: "http://localhost:8080") }
+        #elseif DEBUG
+        if baseURL == nil { baseURL = URL(string: "https://mexicoenlapiel.alwaysdata.net") }
         #endif
     }
 
