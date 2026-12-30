@@ -286,6 +286,7 @@ struct ProfileTabView: View {
     @State private var section: ProfileSection = .posts
     @AppStorage("profile.discovery.state") private var state = "Todo México"
     @State private var selectedPost: FeedPost?
+    @State private var sharingProfile: SharedCultureProfile?
 
     private var memories: [CulturalMemory] { CulturalJournalStore.entries(from: journalData) }
     private var progress: DiscoveryProgress {
@@ -299,6 +300,19 @@ struct ProfileTabView: View {
             return !name.isEmpty && post.author.localizedCaseInsensitiveCompare(name) == .orderedSame
         }
     }
+    private var overallProgress: DiscoveryProgress {
+        DiscoveryProgress(posts: posts, memories: memories, state: nil)
+    }
+
+    private func prepareProfileShare() {
+        sharingProfile = SharedCultureProfile(
+            id: ownerID, name: name, handle: handle, bio: bio,
+            posts: ownedPosts.map(SharedCulturePost.init),
+            level: CulturalLevel.current(fraction: overallProgress.fraction).id,
+            completion: overallProgress.fraction
+        )
+    }
+
     private var savedPosts: [FeedPost] { posts.filter { savedPostIDs.contains($0.id) } }
     private var gallery: [FeedPost] { section == .saved ? savedPosts : ownedPosts }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 5), count: 3)
@@ -319,6 +333,14 @@ struct ProfileTabView: View {
                     .padding(.vertical, 12)
                     .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
 
+                    NavigationLink {
+                        CulturalLevelsView(fraction: overallProgress.fraction)
+                    } label: {
+                        CulturalLevelCard(fraction: overallProgress.fraction,
+                                          completed: overallProgress.completed, total: overallProgress.total)
+                    }
+                    .buttonStyle(.plain)
+
                     HStack(spacing: 10) {
                         Button(action: onEditProfile) {
                             Label(name.isEmpty ? "Crear perfil" : "Editar perfil", systemImage: "person.crop.circle")
@@ -332,9 +354,31 @@ struct ProfileTabView: View {
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
+                        Button(action: prepareProfileShare) {
+                            Image(systemName: "square.and.arrow.up")
+                                .frame(minWidth: 24)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(name.isEmpty || ownerID.isEmpty)
+                        .accessibilityLabel("Compartir perfil")
                     }
                     .font(.subheadline.weight(.semibold))
                     .tint(AppColors.verde)
+
+                    NavigationLink {
+                        SharedProfilesDirectory()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Label("Perfiles de amigos", systemImage: "person.2")
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppColors.tinta)
+                        .padding(14)
+                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
 
                     sectionPicker
 
@@ -383,6 +427,9 @@ struct ProfileTabView: View {
                             .accessibilityLabel("Compartir una historia")
                     }
                 }
+            }
+            .sheet(item: $sharingProfile) { profile in
+                ProfileShareSheet(profile: profile)
             }
             .sheet(item: $selectedPost) { post in
                 ProfilePublicationDetail(post: post, existing: memories.first { $0.postID == post.id },
@@ -525,7 +572,7 @@ struct ProfileTabView: View {
     }
 }
 
-private struct ProfileBannerArtwork: View {
+struct ProfileBannerArtwork: View {
     var body: some View {
         ZStack {
             LinearGradient(colors: [Color(red: 0.10, green: 0.10, blue: 0.13),

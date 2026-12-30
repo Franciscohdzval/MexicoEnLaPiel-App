@@ -21,6 +21,9 @@ struct ContentView: View {
     @State private var selectedTab: MainTab = .feed
     @State private var showingContributionForm = false
     @State private var showingProfile = false
+    @State private var openedSharedProfile: SharedCultureProfile?
+    @State private var profileImportFailed = false
+    @AppStorage("shared.culture.profiles.v1") private var sharedProfilesData = Data()
     @State private var continueToContributionAfterProfile = false
     @State private var savedPostIDs: Set<String> = []
     @AppStorage("saved.postIDs.v1") private var savedPostsData = Data()
@@ -54,6 +57,30 @@ struct ContentView: View {
         }
         .onChange(of: savedPostIDs) { _, updatedIDs in
             savedPostsData = (try? JSONEncoder().encode(updatedIDs)) ?? Data()
+        }
+        .onOpenURL { url in
+            do {
+                let profile = try SharedCultureProfile.read(from: url)
+                sharedProfilesData = SharedCultureProfile.saving(profile, in: sharedProfilesData)
+                openedSharedProfile = profile
+            } catch {
+                profileImportFailed = true
+            }
+        }
+        .sheet(item: $openedSharedProfile) { profile in
+            NavigationStack {
+                PublicCultureProfileView(profile: profile)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cerrar") { openedSharedProfile = nil }
+                        }
+                    }
+            }
+        }
+        .alert("No se pudo abrir el perfil", isPresented: $profileImportFailed) {
+            Button("Aceptar", role: .cancel) { }
+        } message: {
+            Text("Comprueba que el archivo sea un perfil válido de México en la Piel.")
         }
         .sheet(isPresented: $showingContributionForm) {
             ContributionForm(defaultAuthorName: profileName, defaultOwnerID: profileID) { contribution in

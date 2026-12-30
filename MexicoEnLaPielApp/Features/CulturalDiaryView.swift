@@ -243,6 +243,7 @@ struct CulturalDiaryView: View {
 
     @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
     @State private var selectedFilter: DiaryFilter = .all
+    @State private var sharingEntry: CulturalMemory?
 
     private var entries: [CulturalMemory] { CulturalJournalStore.entries(from: journalData) }
     private var visibleEntries: [CulturalMemory] {
@@ -318,6 +319,9 @@ struct CulturalDiaryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(AppColors.crema, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
+        .sheet(item: $sharingEntry) { memory in
+            ExperienceShareSheet(entry: memory, post: posts.first { $0.id == memory.postID })
+        }
     }
 
     private var emptyState: some View {
@@ -404,7 +408,7 @@ struct CulturalDiaryView: View {
                 }
             }
             Spacer(minLength: 4)
-            ShareLink(item: entry.shareText) {
+            Button { sharingEntry = entry } label: {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(AppColors.verde)
