@@ -61,14 +61,15 @@ struct CulturalEntry: Identifiable {
     let details: String
     let latitude: Double?
     let longitude: Double?
+    let imageName: String?
 
     static let examples: [CulturalEntry] = [
-        .init(id: "mole-poblano", kind: .recipe, title: "Mole poblano", region: "Puebla", municipality: "Puebla", author: "Cocina de mi tierra", details: "Salsa de chiles, especias y semillas que acompaña platillos de celebración. Cada familia guarda su propia mezcla.", latitude: 19.0414, longitude: -98.2063),
-        .init(id: "cochinita-pibil", kind: .recipe, title: "Cochinita pibil", region: "Yucatán", municipality: "Mérida", author: "Sabores yucatecos", details: "Cerdo adobado con achiote y cocinado lentamente. Se suele acompañar con cebolla morada.", latitude: 20.9674, longitude: -89.5926),
-        .init(id: "oaxaca", kind: .place, title: "Mercados de Oaxaca", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Rutas de Oaxaca", details: "Un recorrido por mercados, cocinas y oficios que cuentan historias de los Valles Centrales.", latitude: 17.0732, longitude: -96.7266),
-        .init(id: "bacalar", kind: .place, title: "Bacalar", region: "Quintana Roo", municipality: "Bacalar", author: "México por descubrir", details: "Un pueblo junto a una laguna de agua dulce, con paisajes y experiencias de la región.", latitude: 18.6783, longitude: -88.3953),
-        .init(id: "agua-jamaica", kind: .drink, title: "Agua de jamaica", region: "Veracruz", municipality: "Xalapa", author: "Recetas de familia", details: "Infusión de flor de jamaica, agua y azúcar al gusto. Una bebida presente en muchas mesas mexicanas.", latitude: 19.5438, longitude: -96.9102),
-        .init(id: "chocolate-agua", kind: .drink, title: "Chocolate de agua", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Sabores de Oaxaca", details: "Chocolate preparado con agua y batido hasta formar espuma, compartido en reuniones y celebraciones.", latitude: 17.0732, longitude: -96.7266)
+        .init(id: "mole-poblano", kind: .recipe, title: "Mole poblano", region: "Puebla", municipality: "Puebla", author: "Cocina de mi tierra", details: "Salsa de chiles, especias y semillas que acompaña platillos de celebración. Cada familia guarda su propia mezcla.", latitude: 19.0414, longitude: -98.2063, imageName: "RecipeCover"),
+        .init(id: "cochinita-pibil", kind: .recipe, title: "Cochinita pibil", region: "Yucatán", municipality: "Mérida", author: "Sabores yucatecos", details: "Cerdo adobado con achiote y cocinado lentamente. Se suele acompañar con cebolla morada.", latitude: 20.9674, longitude: -89.5926, imageName: nil),
+        .init(id: "oaxaca", kind: .place, title: "Mercados de Oaxaca", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Rutas de Oaxaca", details: "Un recorrido por mercados, cocinas y oficios que cuentan historias de los Valles Centrales.", latitude: 17.0732, longitude: -96.7266, imageName: "PlaceCover"),
+        .init(id: "bacalar", kind: .place, title: "Bacalar", region: "Quintana Roo", municipality: "Bacalar", author: "México por descubrir", details: "Un pueblo junto a una laguna de agua dulce, con paisajes y experiencias de la región.", latitude: 18.6783, longitude: -88.3953, imageName: nil),
+        .init(id: "agua-jamaica", kind: .drink, title: "Agua de jamaica", region: "Veracruz", municipality: "Xalapa", author: "Recetas de familia", details: "Infusión de flor de jamaica, agua y azúcar al gusto. Una bebida presente en muchas mesas mexicanas.", latitude: 19.5438, longitude: -96.9102, imageName: "DrinkCover"),
+        .init(id: "chocolate-agua", kind: .drink, title: "Chocolate de agua", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Sabores de Oaxaca", details: "Chocolate preparado con agua y batido hasta formar espuma, compartido en reuniones y celebraciones.", latitude: 17.0732, longitude: -96.7266, imageName: nil)
     ]
 }
 
@@ -125,6 +126,7 @@ struct FeedPost: Identifiable {
     let latitude: Double?
     let longitude: Double?
     let photoData: Data?
+    let imageName: String?
 
     init(entry: CulturalEntry) {
         id = entry.id
@@ -137,6 +139,7 @@ struct FeedPost: Identifiable {
         latitude = entry.latitude
         longitude = entry.longitude
         photoData = nil
+        imageName = entry.imageName
     }
 
     init(contribution: CommunityContribution) {
@@ -150,6 +153,7 @@ struct FeedPost: Identifiable {
         latitude = contribution.latitude
         longitude = contribution.longitude
         photoData = contribution.photoData
+        imageName = nil
     }
 
     var location: String {
@@ -163,9 +167,10 @@ struct FeedPost: Identifiable {
 }
 
 enum AppColors {
-    static let chile = Color(red: 0.72, green: 0.27, blue: 0.20)
-    static let crema = Color(red: 0.97, green: 0.96, blue: 0.93)
-    static let verde = Color(red: 0.12, green: 0.22, blue: 0.19)
-    static let tinta = Color(red: 0.12, green: 0.14, blue: 0.13)
-    static let linea = Color(red: 0.89, green: 0.88, blue: 0.84)
+    static let chile = Color(red: 0.61, green: 0.36, blue: 0.29)
+    static let crema = Color(red: 0.95, green: 0.96, blue: 0.95)
+    static let verde = Color(red: 0.09, green: 0.16, blue: 0.13)
+    static let tinta = Color(red: 0.10, green: 0.12, blue: 0.11)
+    static let linea = Color(red: 0.86, green: 0.88, blue: 0.86)
+    static let oro = Color(red: 0.70, green: 0.59, blue: 0.38)
 }

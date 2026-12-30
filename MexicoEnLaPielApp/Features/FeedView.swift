@@ -26,7 +26,8 @@ struct FeedView: View {
                             .foregroundStyle(AppColors.chile)
 
                         Text("México se vive,\nse comparte y se lleva en la piel.")
-                            .font(.system(size: 32, weight: .bold, design: .serif))
+                            .font(.system(size: 32, weight: .semibold))
+                            .tracking(-0.9)
                             .foregroundStyle(AppColors.verde)
                             .fixedSize(horizontal: false, vertical: true)
 
@@ -86,7 +87,14 @@ struct FeedView: View {
                 .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)
             }
-            .background(AppColors.crema.ignoresSafeArea())
+            .background {
+                LinearGradient(
+                    colors: [AppColors.crema, Color.white],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .ignoresSafeArea()
+            }
             .navigationTitle("Inicio")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(AppColors.crema, for: .navigationBar)
@@ -174,6 +182,13 @@ private struct FeedPostCard: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 190)
                         .clipped()
+                } else if let imageName = post.imageName {
+                    Image(imageName)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 190)
+                        .clipped()
                 } else {
                     LinearGradient(colors: coverColors, startPoint: .topLeading, endPoint: .bottomTrailing)
                     Circle()
@@ -187,7 +202,8 @@ private struct FeedPostCard: View {
                 }
                 LinearGradient(colors: [.clear, .black.opacity(0.40)], startPoint: .center, endPoint: .bottom)
                 Text(post.title)
-                    .font(.system(size: 24, weight: .bold, design: .serif))
+                    .font(.system(size: 23, weight: .semibold))
+                    .tracking(-0.4)
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
                     .padding(16)
@@ -231,6 +247,6 @@ private struct FeedPostCard: View {
         }
         .background(.white, in: RoundedRectangle(cornerRadius: 22))
         .clipShape(RoundedRectangle(cornerRadius: 22))
-        .shadow(color: AppColors.verde.opacity(0.08), radius: 14, y: 5)
+        .shadow(color: AppColors.tinta.opacity(0.055), radius: 18, y: 7)
     }
 }

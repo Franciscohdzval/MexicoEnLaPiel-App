@@ -37,9 +37,9 @@ struct ContributionForm: View {
                         Text("TU HISTORIA, EN IMÁGENES")
                             .font(.caption.weight(.bold))
                             .tracking(1.7)
-                            .foregroundStyle(AppColors.chile)
+                            .foregroundStyle(AppColors.oro)
                         Text("Comparte algo\nque merece quedarse.")
-                            .font(.system(size: 32, weight: .semibold, design: .serif))
+                            .font(.system(size: 32, weight: .semibold))
                             .tracking(-0.7)
                             .foregroundStyle(AppColors.tinta)
                         Text("Una receta, bebida o lugar de México.")
@@ -148,7 +148,10 @@ struct ContributionForm: View {
                 .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)
             }
-            .background(AppColors.crema.ignoresSafeArea())
+            .background {
+                LinearGradient(colors: [AppColors.crema, Color.white], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .ignoresSafeArea()
+            }
             .tint(AppColors.verde)
             .navigationTitle("Comparte cultura")
             .navigationBarTitleDisplayMode(.inline)
@@ -242,7 +245,7 @@ struct ContributionForm: View {
                 .clipShape(RoundedRectangle(cornerRadius: 22))
                 .overlay {
                     RoundedRectangle(cornerRadius: 22)
-                        .strokeBorder(photoData == nil ? AppColors.linea : .clear, style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
+                        .strokeBorder(photoData == nil ? AppColors.oro.opacity(0.42) : .clear, style: StrokeStyle(lineWidth: 1, dash: [6, 5]))
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 22))
             }
@@ -270,9 +273,9 @@ struct ContributionForm: View {
             Text(eyebrow.uppercased())
                 .font(.system(size: 9, weight: .bold))
                 .tracking(1.5)
-                .foregroundStyle(AppColors.chile)
+                .foregroundStyle(AppColors.oro)
             Text(title)
-                .font(.system(size: 19, weight: .semibold, design: .serif))
+                .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(AppColors.tinta)
         }
     }
