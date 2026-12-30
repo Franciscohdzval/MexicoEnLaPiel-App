@@ -8,6 +8,11 @@ private struct MapExperienceTarget: Identifiable {
     var id: String { "\(post.id)|\(location.id)" }
 }
 
+private enum ExploreSearchMode: String, CaseIterable {
+    case destination = "Destino"
+    case element = "Elemento"
+}
+
 private enum ExplorePresentation {
     case map, list
 }
@@ -24,6 +29,8 @@ struct CultureMapView: View {
     @State private var selectedKind: ContributionKind?
     @State private var smartFilter: String?
     @State private var selectedTargetID: String?
+    @State private var searchMode: ExploreSearchMode = .destination
+    @State private var resolvedState: CulturalPlace?
     @State private var query = ""
     @State private var appliedQuery = ""
     @State private var detail: MapExperienceTarget?
@@ -61,18 +68,54 @@ struct CultureMapView: View {
         memories.first { $0.postID == target.post.id && ($0.locationID == target.location.id || $0.locationID == nil) }?.rating
     }
 
+    private func searchRegion(_ query: String) -> MexicoMacroregion? {
+        let term = MexicanStates.normalized(query)
+        return MexicoMacroregion.allCases.first {
+            term == MexicanStates.normalized($0.title) ||
+                term == MexicanStates.normalized($0.title + " de México")
+        }
+    }
+
+    private func matchesDestination(_ location: CulturalPlace, query: String) -> Bool {
+        if let area = searchRegion(query) {
+            if let state = MexicanStates.state(in: location.region) { return area.states.contains(state) }
+            return MexicanStates.normalized(location.municipality) == MexicanStates.normalized(area.title + " de México")
+        }
+        if let state = MexicanStates.state(in: query) {
+            return MexicanStates.state(in: location.region) == state ||
+                MexicanStates.normalized(location.municipality) == MexicanStates.normalized(state)
+        }
+        return DestinationSearch.matches(query, in: location.displayName)
+    }
+
     private var targets: [MapExperienceTarget] {
         let results = posts.flatMap { post -> [MapExperienceTarget] in
             guard selectedKind == nil || post.kind == selectedKind,
                   smartFilter == nil || post.matchesSmartFilter(smartFilter ?? "") else { return [] }
             if nearbyEnabled && post.hasBroadCoverage { return [] }
-            let matchesPost = DestinationSearch.matchesText(appliedQuery, in: [
-                post.title, post.details, post.author, post.tags.joined(separator: " ")
-            ].joined(separator: " "))
-            return post.mapLocations.compactMap { location in
-                guard appliedQuery.isEmpty || matchesPost ||
-                        DestinationSearch.matches(appliedQuery, in: location.displayName) ||
-                        post.matchesRegionLocation(appliedQuery, location: location) else { return nil }
+
+            if !appliedQuery.isEmpty && searchMode == .element {
+                let text = ([post.title] + post.tags).joined(separator: " ")
+                guard DestinationSearch.matchesText(appliedQuery, in: text) else { return [] }
+            }
+
+            var locations = post.mapLocations
+            if !appliedQuery.isEmpty && searchMode == .destination {
+                if let state = MexicanStates.state(in: appliedQuery), post.hasBroadCoverage {
+                    guard post.coverageStates.contains(state), let resolvedState,
+                          resolvedState.region == state else { return [] }
+                    locations = [CulturalPlace(id: "\(post.id)-coverage-\(state)", municipality: "Cobertura aproximada",
+                                               region: state, latitude: resolvedState.latitude,
+                                               longitude: resolvedState.longitude)]
+                } else if let area = searchRegion(appliedQuery), post.isNationwide {
+                    locations = [CulturalPlace(id: "\(post.id)-coverage-\(area.rawValue)",
+                                               municipality: area.title + " de México", region: "Cobertura aproximada",
+                                               latitude: area.coordinate.latitude, longitude: area.coordinate.longitude)]
+                } else {
+                    locations = locations.filter { matchesDestination($0, query: appliedQuery) }
+                }
+            }
+            return locations.compactMap { location in
                 let target = MapExperienceTarget(post: post, location: location)
                 if nearbyEnabled {
                     guard let distance = distance(to: target), distance <= radius * 1000 else { return nil }
@@ -115,8 +158,12 @@ struct CultureMapView: View {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return [] }
         var seen = Set<String>()
-        let candidates = posts.flatMap { post in
-            [post.title] + post.mapLocations.flatMap { [$0.municipality, $0.region, $0.displayName] }
+        let candidates: [String]
+        if searchMode == .destination {
+            candidates = MexicanStates.names + MexicoMacroregion.allCases.map(\.title) +
+                posts.flatMap { $0.mapLocations.flatMap { [$0.municipality, $0.region, $0.displayName] } }
+        } else {
+            candidates = posts.filter { selectedKind == nil || $0.kind == selectedKind }.map(\.title)
         }
         let normalizedTerm = normalized(term)
         return candidates.compactMap { value -> (String, Int)? in
@@ -130,7 +177,7 @@ struct CultureMapView: View {
             return nil
         }
         .sorted { $0.1 == $1.1 ? $0.0 < $1.0 : $0.1 > $1.1 }
-        .prefix(5).map(\.0)
+        .prefix(4).map(\.0)
     }
 
     var body: some View {
@@ -194,6 +241,28 @@ struct CultureMapView: View {
             }
             .onChange(of: smartFilter) { _, _ in updateCamera() }
             .onChange(of: appliedQuery) { _, _ in updateCamera() }
+            .onChange(of: resolvedState) { _, _ in updateCamera() }
+            .task(id: query) {
+                let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+                guard !Task.isCancelled else { return }
+                if !value.isEmpty && nearbyEnabled { stopNearby() }
+                if appliedQuery != value {
+                    appliedQuery = value
+                    selectedTargetID = nil
+                }
+            }
+            .task(id: searchMode == .destination ? appliedQuery : "") {
+                resolvedState = nil
+                guard searchMode == .destination, let state = MexicanStates.state(in: appliedQuery),
+                      posts.contains(where: { $0.hasBroadCoverage && $0.coverageStates.contains(state) }) else { return }
+                let geocoder = CLGeocoder()
+                guard let placemark = try? await geocoder.geocodeAddressString(state + ", México").first,
+                      !Task.isCancelled, placemark.isoCountryCode == "MX",
+                      let coordinate = placemark.location?.coordinate else { return }
+                resolvedState = CulturalPlace(id: "state-" + state, municipality: "Cobertura aproximada",
+                                              region: state, latitude: coordinate.latitude, longitude: coordinate.longitude)
+            }
         }
     }
 
@@ -219,6 +288,19 @@ struct CultureMapView: View {
                     .culturalGlassButtonStyle(prominent: true)
                     .accessibilityLabel("Compartir una historia")
                 }
+            }
+
+            Picker("Buscar por", selection: $searchMode) {
+                Text("Destino").tag(ExploreSearchMode.destination)
+                Text("Elemento").tag(ExploreSearchMode.element)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityLabel("Buscar por destino o elemento")
+            .onChange(of: searchMode) { _, _ in
+                query = ""
+                appliedQuery = ""
+                selectedTargetID = nil
+                searchFocused = false
             }
 
             searchBar
@@ -387,13 +469,13 @@ struct CultureMapView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(AppColors.verde)
-            TextField("Ciudad, estado o nombre", text: $query)
+            TextField(searchMode == .destination ? "Ciudad, estado o región" : "Nombre del elemento", text: $query)
                 .font(.subheadline)
-                .textInputAutocapitalization(.words)
+                .textInputAutocapitalization(searchMode == .destination ? .words : .sentences)
                 .submitLabel(.search)
                 .focused($searchFocused)
                 .onSubmit { applySearch(query) }
-                .accessibilityLabel("Buscar destinos y publicaciones")
+                .accessibilityLabel(searchMode == .destination ? "Buscar destino" : "Buscar elemento")
             if !query.isEmpty {
                 Button {
                     query = ""
