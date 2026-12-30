@@ -87,7 +87,7 @@ struct PopularView: View {
     }
 
     private var heading: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 10) {
             Label("TENDENCIAS", systemImage: "waveform.path")
                 .font(.caption.weight(.bold))
                 .tracking(1.6)
@@ -99,9 +99,33 @@ struct PopularView: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text("Explora los favoritos y cómo se reparten los me gusta.")
                 .font(.subheadline)
-                .foregroundStyle(AppColors.tinta.opacity(0.65))
+                .foregroundStyle(AppColors.tinta.opacity(0.72))
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(22)
+        .background {
+            ZStack(alignment: .trailing) {
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .fill(LinearGradient(
+                        colors: [AppColors.superficieElevada, AppColors.superficie, AppColors.halo.opacity(0.38)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    ))
+                MitlaPattern()
+                    .frame(width: 170)
+                    .mask(
+                        LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                    )
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .accessibilityHidden(true)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [AppColors.verde.opacity(0.32), AppColors.linea.opacity(0.5)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                .allowsHitTesting(false)
         }
     }
 
@@ -193,16 +217,25 @@ struct PopularView: View {
                         }
                         GeometryReader { geometry in
                             ZStack(alignment: .leading) {
-                                Capsule().fill(AppColors.linea.opacity(0.55))
+                                Capsule().fill(AppColors.linea.opacity(0.32))
+                                HStack(spacing: 0) {
+                                    ForEach(0..<4) { _ in
+                                        Rectangle()
+                                            .fill(AppColors.superficie.opacity(0.8))
+                                            .frame(width: 1)
+                                            .frame(maxWidth: .infinity, alignment: .trailing)
+                                    }
+                                }
                                 Capsule()
                                     .fill(LinearGradient(
-                                        colors: [PopularPalette.color(for: item.post.kind), PopularPalette.color(for: item.post.kind).opacity(0.72)],
+                                        colors: [PopularPalette.color(for: item.post.kind).opacity(0.72), PopularPalette.color(for: item.post.kind)],
                                         startPoint: .leading, endPoint: .trailing
                                     ))
                                     .frame(width: geometry.size.width * CGFloat(item.likes) / CGFloat(maximum))
                             }
+                            .clipShape(Capsule())
                         }
-                        .frame(height: 9)
+                        .frame(height: 12)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("\(item.post.title), \(item.likes) me gusta")
@@ -256,48 +289,78 @@ struct PopularView: View {
     }
 
     private var distribution: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Distribución de me gusta")
-                .font(.title3.weight(.bold))
-                .foregroundStyle(AppColors.tinta)
-            Text("Todas las categorías")
-                .font(.footnote)
-                .foregroundStyle(AppColors.tinta.opacity(0.6))
-            GeometryReader { geometry in
-                HStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Distribución de me gusta")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(AppColors.tinta)
+                Text("Todas las categorías")
+                    .font(.footnote)
+                    .foregroundStyle(AppColors.tinta.opacity(0.65))
+            }
+
+            HStack(spacing: 20) {
+                ZStack {
+                    Circle()
+                        .stroke(AppColors.linea.opacity(0.6), lineWidth: 15)
                     ForEach(ContributionKind.allCases) { kind in
-                        if likes(for: kind) > 0 {
-                            Rectangle()
-                                .fill(PopularPalette.color(for: kind))
-                                .frame(width: geometry.size.width * CGFloat(likes(for: kind)) / CGFloat(totalLikes))
+                        let bounds = segmentBounds(for: kind)
+                        if bounds.upperBound > bounds.lowerBound {
+                            Circle()
+                                .trim(from: bounds.lowerBound, to: bounds.upperBound)
+                                .stroke(PopularPalette.color(for: kind), style: StrokeStyle(lineWidth: 15, lineCap: .butt))
+                                .rotationEffect(.degrees(-90))
                         }
                     }
+                    VStack(spacing: 2) {
+                        Text(totalLikes.formatted())
+                            .font(.system(.title, design: .rounded, weight: .bold).monospacedDigit())
+                            .foregroundStyle(AppColors.tinta)
+                        Text("Me gusta")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(AppColors.tinta.opacity(0.65))
+                    }
                 }
-                .clipShape(Capsule())
-            }
-            .frame(height: 14)
-            .accessibilityHidden(true)
+                .frame(width: 104, height: 104)
+                .padding(8)
+                .accessibilityHidden(true)
 
-            ForEach(ContributionKind.allCases) { kind in
-                let count = likes(for: kind)
-                let percent = Double(count) / Double(totalLikes)
-                HStack(spacing: 9) {
-                    Circle().fill(PopularPalette.color(for: kind)).frame(width: 10, height: 10)
-                    Text(kind.title)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(AppColors.tinta)
-                    Spacer()
-                    Text("\(count) · \(percent.formatted(.percent.precision(.fractionLength(0))))")
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(AppColors.tinta.opacity(0.68))
+                VStack(alignment: .leading, spacing: 13) {
+                    ForEach(ContributionKind.allCases) { kind in
+                        let count = likes(for: kind)
+                        let percent = Double(count) / Double(totalLikes)
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(PopularPalette.color(for: kind))
+                                .frame(width: 9, height: 9)
+                            Text(kind.title)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(AppColors.tinta)
+                            Spacer(minLength: 4)
+                            Text(percent.formatted(.percent.precision(.fractionLength(0))))
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(AppColors.tinta.opacity(0.8))
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("\(kind.title), \(count) me gusta, \(percent.formatted(.percent.precision(.fractionLength(0))))")
+                    }
                 }
-                .accessibilityElement(children: .combine)
             }
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 24))
-        .overlay(RoundedRectangle(cornerRadius: 24).stroke(AppColors.linea.opacity(0.55), lineWidth: 1))
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+            .strokeBorder(AppColors.linea.opacity(0.55), lineWidth: 1))
+    }
+
+    private func segmentBounds(for kind: ContributionKind) -> ClosedRange<Double> {
+        guard totalLikes > 0 else { return 0...0 }
+        let kinds = ContributionKind.allCases
+        let preceding = kinds.prefix { $0 != kind }
+        let start = Double(preceding.reduce(0) { $0 + likes(for: $1) }) / Double(totalLikes)
+        let end = start + Double(likes(for: kind)) / Double(totalLikes)
+        return min(start, 1)...min(end, 1)
     }
 
     private var emptyState: some View {
@@ -367,5 +430,36 @@ private struct PopularThumbnail: View {
         .frame(width: 50, height: 50)
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .accessibilityHidden(true)
+    }
+}
+
+
+// Geometric fretwork inspired by the stone mosaics of Mitla, Oaxaca.
+private struct MitlaPattern: View {
+    var body: some View {
+        Canvas { context, size in
+            let unit: CGFloat = 7
+            let step = unit * 2
+            let color = AppColors.oro.opacity(0.42)
+            for row in 0..<Int(size.height / step + 2) {
+                for column in 0..<Int(size.width / (step * 2) + 2) {
+                    let x = CGFloat(column) * step * 2 + (row.isMultiple(of: 2) ? 0 : step)
+                    let y = CGFloat(row) * step
+                    var path = Path()
+                    path.move(to: CGPoint(x: x, y: y + unit))
+                    path.addLines([
+                        CGPoint(x: x + unit, y: y + unit),
+                        CGPoint(x: x + unit, y: y),
+                        CGPoint(x: x + step * 2, y: y),
+                        CGPoint(x: x + step * 2, y: y + step),
+                        CGPoint(x: x + unit, y: y + step),
+                        CGPoint(x: x + unit, y: y + unit * 2.5),
+                        CGPoint(x: x + step * 1.5, y: y + unit * 2.5),
+                        CGPoint(x: x + step * 1.5, y: y + unit * 1.5)
+                    ])
+                    context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 1, lineJoin: .round))
+                }
+            }
+        }
     }
 }
