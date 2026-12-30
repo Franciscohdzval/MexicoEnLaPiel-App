@@ -2,6 +2,8 @@ import Foundation
 import MapKit
 import SwiftData
 import SwiftUI
+import UIKit
+import Vision
 
 enum ContributionKind: String, CaseIterable, Identifiable, Hashable {
     case recipe
@@ -12,7 +14,7 @@ enum ContributionKind: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .recipe: return "Recetas"
+        case .recipe: return "Platillos"
         case .place: return "Lugares"
         case .drink: return "Bebidas"
         }
@@ -62,15 +64,153 @@ struct CulturalEntry: Identifiable {
     let latitude: Double?
     let longitude: Double?
     let imageName: String?
+    var tags: [String] = []
+    var additionalLocations: [CulturalPlace] = []
+    var publishedAt: Date? = nil
 
     static let examples: [CulturalEntry] = [
-        .init(id: "mole-poblano", kind: .recipe, title: "Mole poblano", region: "Puebla", municipality: "Puebla", author: "Cocina de mi tierra", details: "Salsa de chiles, especias y semillas que acompaña platillos de celebración. Cada familia guarda su propia mezcla.", latitude: 19.0414, longitude: -98.2063, imageName: "RecipeCover"),
-        .init(id: "cochinita-pibil", kind: .recipe, title: "Cochinita pibil", region: "Yucatán", municipality: "Mérida", author: "Sabores yucatecos", details: "Cerdo adobado con achiote y cocinado lentamente. Se suele acompañar con cebolla morada.", latitude: 20.9674, longitude: -89.5926, imageName: nil),
+        .init(id: "mole-poblano", kind: .recipe, title: "Mole poblano", region: "Puebla", municipality: "Puebla", author: "Cocina de mi tierra", details: "Salsa de chiles, especias y semillas que acompaña platillos de celebración. Cada familia guarda su propia mezcla.", latitude: 19.0414, longitude: -98.2063, imageName: "RecipeCover", tags: ["Con chile", "Con carne"], additionalLocations: [CulturalPlace(id: "mole-poblano-oaxaca", municipality: "Oaxaca de Juárez", region: "Oaxaca", latitude: 17.0732, longitude: -96.7266)]),
+        .init(id: "cochinita-pibil", kind: .recipe, title: "Cochinita pibil", region: "Yucatán", municipality: "Mérida", author: "Sabores yucatecos", details: "Cerdo adobado con achiote y cocinado lentamente. Se suele acompañar con cebolla morada.", latitude: 20.9674, longitude: -89.5926, imageName: nil, tags: ["Con chile", "Con carne"]),
         .init(id: "oaxaca", kind: .place, title: "Mercados de Oaxaca", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Rutas de Oaxaca", details: "Un recorrido por mercados, cocinas y oficios que cuentan historias de los Valles Centrales.", latitude: 17.0732, longitude: -96.7266, imageName: "PlaceCover"),
         .init(id: "bacalar", kind: .place, title: "Bacalar", region: "Quintana Roo", municipality: "Bacalar", author: "México por descubrir", details: "Un pueblo junto a una laguna de agua dulce, con paisajes y experiencias de la región.", latitude: 18.6783, longitude: -88.3953, imageName: nil),
-        .init(id: "agua-jamaica", kind: .drink, title: "Agua de jamaica", region: "Veracruz", municipality: "Xalapa", author: "Recetas de familia", details: "Infusión de flor de jamaica, agua y azúcar al gusto. Una bebida presente en muchas mesas mexicanas.", latitude: 19.5438, longitude: -96.9102, imageName: "DrinkCover"),
-        .init(id: "chocolate-agua", kind: .drink, title: "Chocolate de agua", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Sabores de Oaxaca", details: "Chocolate preparado con agua y batido hasta formar espuma, compartido en reuniones y celebraciones.", latitude: 17.0732, longitude: -96.7266, imageName: nil)
+        .init(id: "agua-jamaica", kind: .drink, title: "Agua de jamaica", region: "Veracruz", municipality: "Xalapa", author: "Recetas de familia", details: "Infusión de flor de jamaica, agua y azúcar al gusto. Una bebida presente en muchas mesas mexicanas.", latitude: 19.5438, longitude: -96.9102, imageName: "DrinkCover", tags: ["Sin alcohol", "Agua fresca"]),
+        .init(id: "chocolate-agua", kind: .drink, title: "Chocolate de agua", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Sabores de Oaxaca", details: "Chocolate preparado con agua y batido hasta formar espuma, compartido en reuniones y celebraciones.", latitude: 17.0732, longitude: -96.7266, imageName: nil, tags: ["Sin alcohol", "Caliente"])
     ]
+}
+
+struct CulturalPlace: Identifiable, Hashable, Codable {
+    let id: String
+    let municipality: String
+    let region: String
+    let latitude: Double
+    let longitude: Double
+
+    var displayName: String {
+        [municipality, region].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+}
+
+enum DestinationSearch {
+    static func matchesText(_ query: String, in value: String) -> Bool {
+        let queryTokens = normalize(query).split(whereSeparator: \.isWhitespace).map(String.init)
+        let normalizedValue = normalize(value)
+        guard !queryTokens.isEmpty, queryTokens.allSatisfy({ $0.count >= 2 }) else { return false }
+        return queryTokens.allSatisfy { normalizedValue.contains($0) }
+    }
+
+    static func matches(_ query: String, in destination: String) -> Bool {
+        let queryTokens = normalize(query).split(whereSeparator: \.isWhitespace).map(String.init)
+        let destinationText = normalize(destination)
+        let destinationWords = destinationText.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !queryTokens.isEmpty, queryTokens.allSatisfy({ $0.count >= 2 }) else { return false }
+        return queryTokens.allSatisfy { token in
+            destinationText.contains(token) || destinationWords.contains { word in
+                token.count >= 5 && editDistanceAtMostOne(token, word)
+            }
+        }
+    }
+
+    static func score(_ query: String, in destination: String) -> Int {
+        let normalizedQuery = normalize(query)
+        let normalizedDestination = normalize(destination)
+        if normalizedDestination == normalizedQuery { return 100 }
+        if normalizedDestination.hasPrefix(normalizedQuery) { return 80 }
+        if normalizedDestination.contains(normalizedQuery) { return 60 }
+        return 40
+    }
+
+    private static func normalize(_ value: String) -> String {
+        value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func editDistanceAtMostOne(_ lhs: String, _ rhs: String) -> Bool {
+        let left = Array(lhs)
+        let right = Array(rhs)
+        guard abs(left.count - right.count) <= 1 else { return false }
+        var leftIndex = 0
+        var rightIndex = 0
+        var differences = 0
+        while leftIndex < left.count && rightIndex < right.count {
+            if left[leftIndex] == right[rightIndex] {
+                leftIndex += 1
+                rightIndex += 1
+            } else {
+                differences += 1
+                guard differences <= 1 else { return false }
+                if left.count > right.count {
+                    leftIndex += 1
+                } else if right.count > left.count {
+                    rightIndex += 1
+                } else {
+                    leftIndex += 1
+                    rightIndex += 1
+                }
+            }
+        }
+        if leftIndex < left.count || rightIndex < right.count { differences += 1 }
+        return differences <= 1
+    }
+}
+
+enum ContributionModeration {
+    private static let prohibitedTerms: Set<String> = [
+        "puta", "puto", "putas", "putos", "mierda", "pendejo", "pendeja", "pendejos", "pendejas",
+        "cabron", "cabrona", "chingar", "chingada", "chingado", "verga", "joder", "maricon",
+        "putain", "merde", "connard", "connasse", "salope", "fuck", "fucking", "shit", "bitch", "asshole"
+    ]
+    private static let sensitiveImageLabels = ["nudity", "nude", "pornography", "pornographic", "erotic", "explicit", "sexual activity", "gore", "graphic violence"]
+
+    static func textIssue(in fields: [String]) -> String? {
+        for field in fields where containsProhibitedLanguage(field) {
+            return "No se puede publicar: el texto contiene lenguaje ofensivo. Edita el texto y vuelve a intentarlo."
+        }
+        return nil
+    }
+
+    static func imageIssue(in data: Data) -> String? {
+        do {
+            let classification = VNClassifyImageRequest()
+            let textRecognition = VNRecognizeTextRequest()
+            textRecognition.recognitionLevel = .accurate
+            textRecognition.usesLanguageCorrection = false
+            try VNImageRequestHandler(data: data).perform([classification, textRecognition])
+
+            let hasSensitiveImage = (classification.results ?? []).contains { observation in
+                observation.confidence >= 0.18 && sensitiveImageLabels.contains { observation.identifier.localizedCaseInsensitiveContains($0) }
+            }
+            if hasSensitiveImage {
+                return "No se puede publicar esta foto porque el análisis detectó contenido sensible. Elige otra imagen."
+            }
+
+            let recognizedText = (textRecognition.results ?? [])
+                .compactMap { $0.topCandidates(1).first?.string }
+                .joined(separator: " ")
+            if containsProhibitedLanguage(recognizedText) {
+                return "No se puede publicar esta foto porque contiene texto ofensivo. Elige otra imagen."
+            }
+            return nil
+        } catch {
+            return "No pudimos analizar la foto. Elige otra imagen e inténtalo de nuevo."
+        }
+    }
+
+    private static func containsProhibitedLanguage(_ text: String) -> Bool {
+        let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            .replacingOccurrences(of: "0", with: "o")
+            .replacingOccurrences(of: "1", with: "i")
+            .replacingOccurrences(of: "3", with: "e")
+            .replacingOccurrences(of: "4", with: "a")
+            .replacingOccurrences(of: "5", with: "s")
+            .replacingOccurrences(of: "7", with: "t")
+        let tokens = folded.components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+        return tokens.contains { prohibitedTerms.contains($0) }
+    }
 }
 
 @Model
@@ -85,6 +225,21 @@ final class CommunityContribution {
     var latitude: Double?
     var longitude: Double?
     var photoData: Data?
+    var tagsRawValue: String?
+    var ownerID: String?
+    var additionalLocationsData: Data?
+    var nationwideFlag: Bool?
+
+    var tags: [String] {
+        (tagsRawValue ?? "").split(separator: "|").map(String.init)
+    }
+
+    var additionalLocations: [CulturalPlace] {
+        get { (try? JSONDecoder().decode([CulturalPlace].self, from: additionalLocationsData ?? Data())) ?? [] }
+        set { additionalLocationsData = try? JSONEncoder().encode(newValue) }
+    }
+
+    var isNationwide: Bool { nationwideFlag ?? false }
 
     var kind: ContributionKind {
         get { ContributionKind(rawValue: kindRawValue) ?? .recipe }
@@ -100,7 +255,11 @@ final class CommunityContribution {
         authorName: String? = nil,
         latitude: Double? = nil,
         longitude: Double? = nil,
-        photoData: Data? = nil
+        photoData: Data? = nil,
+        tags: [String] = [],
+        ownerID: String? = nil,
+        additionalLocations: [CulturalPlace] = [],
+        isNationwide: Bool = false
     ) {
         kindRawValue = kind.rawValue
         self.title = title
@@ -111,6 +270,10 @@ final class CommunityContribution {
         self.latitude = latitude
         self.longitude = longitude
         self.photoData = photoData
+        tagsRawValue = tags.joined(separator: "|")
+        self.ownerID = ownerID
+        additionalLocationsData = try? JSONEncoder().encode(kind == .place ? [] : additionalLocations)
+        nationwideFlag = kind == .place ? false : isNationwide
         createdAt = .now
     }
 }
@@ -127,6 +290,11 @@ struct FeedPost: Identifiable {
     let longitude: Double?
     let photoData: Data?
     let imageName: String?
+    let tags: [String]
+    let mapLocations: [CulturalPlace]
+    let ownerID: String?
+    let isNationwide: Bool
+    let publishedAt: Date?
 
     init(entry: CulturalEntry) {
         id = entry.id
@@ -140,6 +308,18 @@ struct FeedPost: Identifiable {
         longitude = entry.longitude
         photoData = nil
         imageName = entry.imageName
+        tags = entry.tags
+        ownerID = nil
+        isNationwide = false
+        publishedAt = entry.publishedAt
+        var entryLocations = entry.additionalLocations
+        if let latitude = entry.latitude, let longitude = entry.longitude {
+            entryLocations.insert(CulturalPlace(id: "\(entry.id)-primary", municipality: entry.municipality, region: entry.region, latitude: latitude, longitude: longitude), at: 0)
+        }
+        if entry.kind == .place {
+            entryLocations = Array(entryLocations.prefix(1))
+        }
+        mapLocations = entryLocations
     }
 
     init(contribution: CommunityContribution) {
@@ -154,10 +334,41 @@ struct FeedPost: Identifiable {
         longitude = contribution.longitude
         photoData = contribution.photoData
         imageName = nil
+        tags = contribution.tags
+        ownerID = contribution.ownerID
+        publishedAt = contribution.createdAt
+        isNationwide = contribution.kind == .place ? false : contribution.isNationwide
+        if isNationwide {
+            mapLocations = [CulturalPlace(id: "\(id)-nationwide", municipality: "Todo México", region: "", latitude: 23.6345, longitude: -102.5528)]
+        } else if let latitude = contribution.latitude, let longitude = contribution.longitude {
+            let primary = CulturalPlace(id: "\(id)-primary", municipality: contribution.municipality ?? "", region: contribution.region, latitude: latitude, longitude: longitude)
+            mapLocations = [primary] + (contribution.kind == .place ? [] : contribution.additionalLocations)
+        } else {
+            mapLocations = []
+        }
     }
 
     var location: String {
         [municipality, region].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    func matchesDestination(_ query: String) -> Bool {
+        if isNationwide { return true }
+        let queryTerms = Self.normalized(query).split(whereSeparator: \.isWhitespace)
+        guard !queryTerms.isEmpty else { return true }
+        let locations = mapLocations.map(\.displayName) + [location]
+        return locations.contains { value in
+            let searchableLocation = Self.normalized(value)
+            return queryTerms.allSatisfy { searchableLocation.contains($0) }
+        }
+    }
+
+    func matchesSmartFilter(_ filter: String) -> Bool {
+        tags.contains { $0.localizedCaseInsensitiveCompare(filter) == .orderedSame }
+    }
+
+    private static func normalized(_ value: String) -> String {
+        value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
     }
 
     var coordinate: CLLocationCoordinate2D? {
@@ -167,10 +378,36 @@ struct FeedPost: Identifiable {
 }
 
 enum AppColors {
-    static let chile = Color(red: 0.61, green: 0.36, blue: 0.29)
-    static let crema = Color(red: 0.95, green: 0.96, blue: 0.95)
-    static let verde = Color(red: 0.09, green: 0.16, blue: 0.13)
-    static let tinta = Color(red: 0.10, green: 0.12, blue: 0.11)
-    static let linea = Color(red: 0.86, green: 0.88, blue: 0.86)
-    static let oro = Color(red: 0.70, green: 0.59, blue: 0.38)
+    static let chile = adaptive(light: (0.66, 0.34, 0.25), dark: (0.86, 0.53, 0.40))
+    static let crema = adaptive(light: (0.965, 0.966, 0.952), dark: (0.045, 0.047, 0.049))
+    static let superficie = adaptive(light: (1.0, 1.0, 1.0), dark: (0.105, 0.108, 0.112))
+    static let superficieElevada = adaptive(light: (0.98, 0.98, 0.97), dark: (0.145, 0.148, 0.153))
+    static let verde = adaptive(light: (0.10, 0.19, 0.15), dark: (0.30, 0.91, 0.57))
+    static let verdeFondo = adaptive(light: (0.10, 0.19, 0.15), dark: (0.10, 0.29, 0.19))
+    static let tinta = adaptive(light: (0.095, 0.12, 0.105), dark: (0.95, 0.94, 0.91))
+    static let linea = adaptive(light: (0.87, 0.88, 0.85), dark: (0.22, 0.23, 0.24))
+    static let oro = adaptive(light: (0.68, 0.56, 0.36), dark: (0.83, 0.70, 0.45))
+    static let halo = adaptive(light: (0.55, 0.70, 0.59), dark: (0.11, 0.34, 0.22))
+
+    private static func adaptive(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
+        Color(uiColor: UIColor { traits in
+            let rgb = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: rgb.0, green: rgb.1, blue: rgb.2, alpha: 1)
+        })
+    }
+}
+
+struct PremiumPageBackground: View {
+    var body: some View {
+        ZStack {
+            AppColors.crema
+            RadialGradient(
+                colors: [AppColors.halo.opacity(0.16), .clear],
+                center: .topTrailing,
+                startRadius: 8,
+                endRadius: 430
+            )
+        }
+        .ignoresSafeArea()
+    }
 }

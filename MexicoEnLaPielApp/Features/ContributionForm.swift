@@ -3,30 +3,213 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
+private enum ContributionLocationScope: String, CaseIterable, Identifiable {
+    case single
+    case multiple
+    case nationwide
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .single: return "Un sitio"
+        case .multiple: return "Varios"
+        case .nationwide: return "Todo México"
+        }
+    }
+}
+
 struct ContributionForm: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var kind: ContributionKind = .recipe
     @State private var title = ""
-    @State private var authorName = ""
+    @State private var selectedTags: Set<String> = []
     @State private var region = ""
     @State private var municipality = ""
     @State private var details = ""
     @State private var latitude: Double?
     @State private var longitude: Double?
+    @State private var locationScope: ContributionLocationScope = .single
+    @State private var additionalLocations: [CulturalPlace] = []
     @State private var showingMapPicker = false
+    @State private var showingAdditionalLocationEditor = false
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var photoData: Data?
     @State private var isConvertingPhoto = false
     @State private var photoError: String?
+    @State private var placeSearchQuery = ""
+    @State private var placeSearchResults: [MKMapItem] = []
+    @State private var isSearchingPlaces = false
+    @State private var isCheckingModeration = false
+    @State private var showingModerationAlert = false
+    @State private var moderationMessage = ""
+    @FocusState private var placeSearchFocused: Bool
 
+    let defaultAuthorName: String
+    let defaultOwnerID: String
     let onSave: (CommunityContribution) -> Void
 
     private var canSave: Bool {
-        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        let hasDestination = !region.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+            !municipality.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let hasMarkedMainLocation = latitude != nil && longitude != nil && hasDestination
+        let hasValidScope: Bool
+        if kind == .place {
+            hasValidScope = hasMarkedMainLocation
+        } else {
+            switch locationScope {
+            case .single: hasValidScope = hasMarkedMainLocation
+            case .multiple: hasValidScope = hasMarkedMainLocation && !additionalLocations.isEmpty
+            case .nationwide: hasValidScope = true
+            }
+        }
+        return !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         !details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         photoData != nil && !isConvertingPhoto &&
-        (kind != .place || (latitude != nil && longitude != nil))
+        hasValidScope && !isCheckingModeration
+    }
+
+    private var tagChoices: [String] {
+        switch kind {
+        case .recipe: return ["Con chile", "Con carne", "Vegetariano", "Postre"]
+        case .drink: return ["Con alcohol", "Sin alcohol", "Agua fresca", "Caliente"]
+        case .place: return []
+        }
+    }
+
+    private var titlePlaceholder: String {
+        switch kind {
+        case .recipe: return "Nombre del platillo"
+        case .drink: return "Nombre de la bebida"
+        case .place: return "Nombre del atractivo turístico"
+        }
+    }
+
+    private var detailsPlaceholder: String {
+        switch kind {
+        case .recipe: return "Ingredientes, preparación y la historia de este platillo…"
+        case .drink: return "Ingredientes, preparación y la historia de esta bebida…"
+        case .place: return "¿Qué encontrará el visitante y qué hace especial este lugar?…"
+        }
+    }
+
+    private var locationScopeDescription: String {
+        switch locationScope {
+        case .single: return "Añade el municipio o estado y marca un punto en el mapa."
+        case .multiple: return "Marca el primer sitio y agrega todos los demás lugares donde se encuentra."
+        case .nationwide: return "El aporte se mostrará en búsquedas y mapa como disponible en todo México."
+        }
+    }
+
+    private var touristPlaceSearch: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(AppColors.verde)
+                TextField("Busca un sitio turístico", text: $placeSearchQuery)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .focused($placeSearchFocused)
+                if isSearchingPlaces {
+                    ProgressView().tint(AppColors.verde)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 48)
+            .background(AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            if !placeSearchResults.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(placeSearchResults.indices, id: \.self) { index in
+                        let mapItem = placeSearchResults[index]
+                        Button { selectTouristPlace(mapItem) } label: {
+                            HStack(alignment: .top, spacing: 11) {
+                                Image(systemName: "mappin.and.ellipse")
+                                    .foregroundStyle(AppColors.chile)
+                                    .frame(width: 20)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(mapItem.name ?? "Lugar turístico")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(AppColors.tinta)
+                                        .multilineTextAlignment(.leading)
+                                    Text(placeSubtitle(for: mapItem))
+                                        .font(.caption)
+                                        .foregroundStyle(AppColors.tinta.opacity(0.55))
+                                        .multilineTextAlignment(.leading)
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: "arrow.up.left")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(AppColors.verde)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(12)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        if index < placeSearchResults.count - 1 {
+                            Divider().padding(.leading, 42)
+                        }
+                    }
+                }
+                .background(AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            } else if placeSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 && !isSearchingPlaces {
+                Text("No encontramos ese sitio. Puedes marcarlo manualmente en el mapa.")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.tinta.opacity(0.56))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text("Busca un atractivo existente o colócalo tú mismo en el mapa.")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.tinta.opacity(0.56))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(12)
+        .task(id: placeSearchQuery) {
+            let query = placeSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard query.count >= 3 else {
+                placeSearchResults = []
+                isSearchingPlaces = false
+                return
+            }
+            isSearchingPlaces = true
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !Task.isCancelled else { return }
+
+            let request = MKLocalSearch.Request()
+            request.naturalLanguageQuery = "\(query), México"
+            request.region = MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 23.6345, longitude: -102.5528),
+                span: MKCoordinateSpan(latitudeDelta: 30, longitudeDelta: 30)
+            )
+            let response = try? await MKLocalSearch(request: request).start()
+            guard !Task.isCancelled else { return }
+            placeSearchResults = (response?.mapItems ?? []).filter { mapItem in
+                let coordinate = mapItem.placemark.coordinate
+                return mapItem.placemark.isoCountryCode == "MX" ||
+                    (coordinate.latitude >= 14 && coordinate.latitude <= 33 && coordinate.longitude >= -119 && coordinate.longitude <= -86)
+            }
+            isSearchingPlaces = false
+        }
+    }
+
+    private func selectTouristPlace(_ mapItem: MKMapItem) {
+        title = mapItem.name ?? title
+        municipality = mapItem.placemark.locality ?? mapItem.placemark.subLocality ?? municipality
+        region = mapItem.placemark.administrativeArea ?? region
+        latitude = mapItem.placemark.coordinate.latitude
+        longitude = mapItem.placemark.coordinate.longitude
+        placeSearchFocused = false
+        placeSearchResults = []
+        placeSearchQuery = ""
+    }
+
+    private func placeSubtitle(for mapItem: MKMapItem) -> String {
+        [mapItem.placemark.locality, mapItem.placemark.administrativeArea]
+            .compactMap { $0 }
+            .joined(separator: ", ")
     }
 
     var body: some View {
@@ -42,7 +225,7 @@ struct ContributionForm: View {
                             .font(.system(size: 32, weight: .semibold))
                             .tracking(-0.7)
                             .foregroundStyle(AppColors.tinta)
-                        Text("Una receta, bebida o lugar de México.")
+                        Text("Una receta, bebida o atractivo turístico de México.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -62,61 +245,180 @@ struct ContributionForm: View {
                             .tint(AppColors.verde)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 11)
+                            .onChange(of: kind) { _, newKind in
+                                selectedTags.removeAll()
+                                if newKind == .place {
+                                    locationScope = .single
+                                    additionalLocations.removeAll()
+                                }
+                            }
+                            HStack {
+                                Text("Filtros inteligentes")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(AppColors.tinta.opacity(0.65))
+                                Spacer()
+                                Text("Opcional")
+                                    .font(.caption2)
+                                    .foregroundStyle(AppColors.tinta.opacity(0.42))
+                            }
+                            .padding(.horizontal, 16)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 7) {
+                                    ForEach(tagChoices, id: \.self) { tag in
+                                        let isSelected = selectedTags.contains(tag)
+                                        Button {
+                                            if isSelected { selectedTags.remove(tag) } else { selectedTags.insert(tag) }
+                                        } label: {
+                                            HStack(spacing: 5) {
+                                                if isSelected { Image(systemName: "checkmark") }
+                                                Text(tag)
+                                            }
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(isSelected ? AppColors.crema : AppColors.tinta.opacity(0.7))
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 7)
+                                            .background(isSelected ? AppColors.verde : AppColors.superficieElevada, in: Capsule())
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.horizontal, 16)
+                            }
+                            .padding(.bottom, 11)
                             Divider().padding(.leading, 16)
-                            TextField("Nombre de la publicación", text: $title)
+                            TextField(titlePlaceholder, text: $title)
                                 .textInputAutocapitalization(.words)
                                 .padding(16)
                             Divider().padding(.leading, 16)
-                            TextField("Tu nombre o seudónimo", text: $authorName)
-                                .textInputAutocapitalization(.words)
-                                .padding(16)
+                            HStack(spacing: 10) {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .foregroundStyle(AppColors.verde)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Se publicará en tu perfil")
+                                        .font(.caption)
+                                        .foregroundStyle(AppColors.tinta.opacity(0.55))
+                                    Text(defaultAuthorName)
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(AppColors.tinta)
+                                }
+                                Spacer()
+                            }
+                            .padding(16)
                         }
-                        .background(.white, in: RoundedRectangle(cornerRadius: 22))
+                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
                         sectionHeading("De dónde viene", eyebrow: "02")
                         VStack(spacing: 0) {
-                            TextField("Estado", text: $region)
-                                .textInputAutocapitalization(.words)
-                                .padding(16)
-                            Divider().padding(.leading, 16)
-                            TextField("Municipio o comunidad", text: $municipality)
-                                .textInputAutocapitalization(.words)
-                                .padding(16)
-                            Divider().padding(.leading, 16)
-                            Button { showingMapPicker = true } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "map")
-                                        .font(.system(size: 17, weight: .medium))
-                                        .foregroundStyle(AppColors.chile)
-                                        .frame(width: 24)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(latitude == nil ? "Añadir al mapa" : "Ubicación marcada")
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(AppColors.tinta)
-                                        Text(kind == .place ? "Obligatorio para lugares" : "Opcional · descubre su región")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                            if kind != .place {
+                                VStack(alignment: .leading, spacing: 9) {
+                                    Text("ALCANCE DE LA UBICACIÓN")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .tracking(1.1)
+                                        .foregroundStyle(AppColors.tinta.opacity(0.5))
+                                    Picker("Alcance", selection: $locationScope) {
+                                        ForEach(ContributionLocationScope.allCases) { scope in
+                                            Text(scope.title).tag(scope)
+                                        }
                                     }
-                                    Spacer()
-                                    Image(systemName: latitude == nil ? "arrow.up.right" : "checkmark.circle.fill")
-                                        .foregroundStyle(latitude == nil ? AppColors.chile : AppColors.verde)
+                                    .pickerStyle(.segmented)
+                                    Text(locationScopeDescription)
+                                        .font(.caption)
+                                        .foregroundStyle(AppColors.tinta.opacity(0.55))
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
-                                .padding(16)
-                                .contentShape(Rectangle())
+                                .padding(14)
+                                Divider().padding(.leading, 16)
                             }
-                            .buttonStyle(.plain)
-                            if kind == .place && latitude == nil {
-                                Text("Marca el lugar para que la comunidad pueda encontrarlo.")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                            if kind == .place {
+                                touristPlaceSearch
+                                Divider().padding(.leading, 16)
+                            }
+                            if kind == .place || locationScope != .nationwide {
+                                TextField("Estado", text: $region)
+                                    .textInputAutocapitalization(.words)
+                                    .padding(16)
+                                Divider().padding(.leading, 16)
+                                TextField("Municipio o comunidad", text: $municipality)
+                                    .textInputAutocapitalization(.words)
+                                    .padding(16)
+                                Divider().padding(.leading, 16)
+                                Button { showingMapPicker = true } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: "map")
+                                            .font(.system(size: 17, weight: .medium))
+                                            .foregroundStyle(AppColors.chile)
+                                            .frame(width: 24)
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(latitude == nil ? (kind == .place ? "Marcar punto turístico" : "Marcar esta ubicación") : "Ubicación principal marcada")
+                                                .font(.subheadline.weight(.semibold))
+                                                .foregroundStyle(AppColors.tinta)
+                                            Text(kind == .place ? "Un solo punto para este lugar" : "Este punto aparecerá en el mapa")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        Image(systemName: latitude == nil ? "arrow.up.right" : "checkmark.circle.fill")
+                                            .foregroundStyle(latitude == nil ? AppColors.chile : AppColors.verde)
+                                    }
+                                    .padding(16)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+
+                                if kind == .place && latitude == nil {
+                                    Text("Comparte solo sitios visitables: monumentos, museos, paisajes o atractivos culturales.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.horizontal, 16)
+                                        .padding(.bottom, 12)
+                                }
+
+                                if kind != .place && locationScope == .multiple {
+                                    VStack(alignment: .leading, spacing: 9) {
+                                        ForEach(additionalLocations) { location in
+                                            HStack(spacing: 8) {
+                                                Image(systemName: "mappin.circle.fill").foregroundStyle(AppColors.verde)
+                                                Text(location.displayName).font(.caption.weight(.medium)).foregroundStyle(AppColors.tinta)
+                                                Spacer(minLength: 0)
+                                                Button {
+                                                    additionalLocations.removeAll { $0.id == location.id }
+                                                } label: {
+                                                    Image(systemName: "xmark.circle.fill").foregroundStyle(AppColors.tinta.opacity(0.42))
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityLabel("Quitar ubicación")
+                                            }
+                                        }
+                                        Button { showingAdditionalLocationEditor = true } label: {
+                                            Label("Añadir otra ubicación", systemImage: "plus.circle.fill")
+                                                .font(.subheadline.weight(.semibold))
+                                                .foregroundStyle(AppColors.verde)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
                                     .padding(.horizontal, 16)
+                                    .padding(.top, 5)
                                     .padding(.bottom, 14)
+                                } else if kind != .place && latitude == nil {
+                                    Text("Marca el punto donde se encuentra este platillo o bebida.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 16)
+                                        .padding(.bottom, 14)
+                                }
+                            } else {
+                                Label("Este platillo o bebida se mostrará como disponible en todo México.", systemImage: "map.fill")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(AppColors.verde)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(16)
                             }
                         }
-                        .background(.white, in: RoundedRectangle(cornerRadius: 22))
+                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
@@ -125,10 +427,10 @@ struct ContributionForm: View {
                             .scrollContentBackground(.hidden)
                             .frame(minHeight: 140)
                             .padding(12)
-                            .background(.white, in: RoundedRectangle(cornerRadius: 22))
+                            .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
                             .overlay(alignment: .topLeading) {
                                 if details.isEmpty {
-                                    Text("Ingredientes, preparación o qué hace especial este lugar…")
+                                    Text(detailsPlaceholder)
                                         .font(.body)
                                         .foregroundStyle(.tertiary)
                                         .padding(.horizontal, 17)
@@ -138,7 +440,7 @@ struct ContributionForm: View {
                             }
                     }
 
-                    Label("Tus aportes se guardan en este dispositivo en esta versión.", systemImage: "lock.shield")
+                    Label("Revisamos el texto y la foto antes de publicar. Tus aportes se guardan en este dispositivo.", systemImage: "lock.shield")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 4)
@@ -149,8 +451,7 @@ struct ContributionForm: View {
                 .frame(maxWidth: .infinity)
             }
             .background {
-                LinearGradient(colors: [AppColors.crema, Color.white], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .ignoresSafeArea()
+                PremiumPageBackground()
             }
             .tint(AppColors.verde)
             .navigationTitle("Comparte cultura")
@@ -162,20 +463,14 @@ struct ContributionForm: View {
                     Button("Cancelar") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Publicar") {
-                        let contribution = CommunityContribution(
-                            kind: kind,
-                            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
-                            region: region.trimmingCharacters(in: .whitespacesAndNewlines),
-                            details: details.trimmingCharacters(in: .whitespacesAndNewlines),
-                            municipality: municipality.trimmingCharacters(in: .whitespacesAndNewlines),
-                            authorName: authorName.trimmingCharacters(in: .whitespacesAndNewlines),
-                            latitude: latitude,
-                            longitude: longitude,
-                            photoData: photoData
-                        )
-                        onSave(contribution)
-                        dismiss()
+                    Button {
+                        Task { await publishContribution() }
+                    } label: {
+                        if isCheckingModeration {
+                            ProgressView().tint(AppColors.verde)
+                        } else {
+                            Text("Publicar")
+                        }
                     }
                     .fontWeight(.semibold)
                     .foregroundStyle(canSave ? AppColors.verde : .secondary)
@@ -185,11 +480,60 @@ struct ContributionForm: View {
             .sheet(isPresented: $showingMapPicker) {
                 MapLocationPicker(latitude: $latitude, longitude: $longitude)
             }
+            .sheet(isPresented: $showingAdditionalLocationEditor) {
+                AdditionalLocationEditor { location in
+                    additionalLocations.append(location)
+                }
+            }
             .onChange(of: selectedPhoto) { _, item in
                 guard let item else { return }
                 Task { await preparePhoto(item) }
             }
+            .alert("Revisión de publicación", isPresented: $showingModerationAlert) {
+                Button("Entendido", role: .cancel) { }
+            } message: {
+                Text(moderationMessage)
+            }
         }
+    }
+
+    @MainActor
+    private func publishContribution() async {
+        guard let photoData, let latitude, let longitude else { return }
+        if let issue = ContributionModeration.textIssue(in: [title, defaultAuthorName, region, municipality, details]) {
+            moderationMessage = issue
+            showingModerationAlert = true
+            return
+        }
+
+        isCheckingModeration = true
+        let issue = await Task.detached(priority: .userInitiated) {
+            ContributionModeration.imageIssue(in: photoData)
+        }.value
+        isCheckingModeration = false
+        if let issue {
+            moderationMessage = issue
+            showingModerationAlert = true
+            return
+        }
+
+        let contribution = CommunityContribution(
+            kind: kind,
+            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+            region: locationScope == .nationwide && kind != .place ? "Todo México" : region.trimmingCharacters(in: .whitespacesAndNewlines),
+            details: details.trimmingCharacters(in: .whitespacesAndNewlines),
+            municipality: locationScope == .nationwide && kind != .place ? nil : municipality.trimmingCharacters(in: .whitespacesAndNewlines),
+            authorName: defaultAuthorName.trimmingCharacters(in: .whitespacesAndNewlines),
+            latitude: locationScope == .nationwide && kind != .place ? nil : latitude,
+            longitude: locationScope == .nationwide && kind != .place ? nil : longitude,
+            photoData: photoData,
+            tags: Array(selectedTags),
+            ownerID: defaultOwnerID,
+            additionalLocations: kind != .place && locationScope == .multiple ? additionalLocations : [],
+            isNationwide: kind != .place && locationScope == .nationwide
+        )
+        onSave(contribution)
+        dismiss()
     }
 
     private var photoSection: some View {
@@ -264,7 +608,7 @@ struct ContributionForm: View {
             }
         }
         .padding(16)
-        .background(.white, in: RoundedRectangle(cornerRadius: 26))
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 26))
         .shadow(color: AppColors.tinta.opacity(0.045), radius: 16, y: 7)
     }
 
@@ -310,6 +654,72 @@ struct ContributionForm: View {
             photoError = "No se pudo cargar la foto. Inténtalo de nuevo."
             photoData = nil
         }
+    }
+}
+
+private struct AdditionalLocationEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var region = ""
+    @State private var municipality = ""
+    @State private var latitude: Double?
+    @State private var longitude: Double?
+    @State private var showingMapPicker = false
+
+    let onSave: (CulturalPlace) -> Void
+
+    private var canSave: Bool {
+        latitude != nil && longitude != nil &&
+        (!region.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !municipality.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Nuevo sitio") {
+                    TextField("Estado", text: $region)
+                        .textInputAutocapitalization(.words)
+                    TextField("Municipio o comunidad", text: $municipality)
+                        .textInputAutocapitalization(.words)
+                }
+                Section {
+                    Button { showingMapPicker = true } label: {
+                        Label(latitude == nil ? "Marcar punto en el mapa" : "Punto marcado", systemImage: latitude == nil ? "mappin.and.ellipse" : "checkmark.circle.fill")
+                    }
+                } footer: {
+                    Text("Cada sitio necesita su propio marcador para aparecer correctamente en el mapa.")
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background { PremiumPageBackground() }
+            .navigationTitle("Otra ubicación")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancelar") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Añadir") {
+                        let location = CulturalPlace(
+                            id: UUID().uuidString,
+                            municipality: municipality.trimmingCharacters(in: .whitespacesAndNewlines),
+                            region: region.trimmingCharacters(in: .whitespacesAndNewlines),
+                            latitude: latitude ?? 0,
+                            longitude: longitude ?? 0
+                        )
+                        onSave(location)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(!canSave)
+                }
+            }
+            .sheet(isPresented: $showingMapPicker) {
+                MapLocationPicker(latitude: $latitude, longitude: $longitude)
+            }
+        }
+        .tint(AppColors.verde)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }
 
