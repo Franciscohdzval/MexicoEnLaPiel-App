@@ -215,20 +215,8 @@ struct ContributionForm: View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text("TU HISTORIA, EN IMÁGENES")
-                            .font(.caption.weight(.bold))
-                            .tracking(1.7)
-                            .foregroundStyle(AppColors.oro)
-                        Text("Comparte algo\nque merece quedarse.")
-                            .font(.system(size: 32, weight: .semibold))
-                            .tracking(-0.7)
-                            .foregroundStyle(AppColors.tinta)
-                        Text("Una receta, bebida o atractivo turístico de México.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.top, 12)
+                    contributionHeader
+                        .padding(.top, 12)
 
                     photoSection
 
@@ -569,6 +557,53 @@ struct ContributionForm: View {
         )
         onSave(contribution)
         dismiss()
+    }
+
+    private var contributionHeader: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("TU HISTORIA, EN IMÁGENES")
+                        .font(.system(size: 9, weight: .bold))
+                        .tracking(1.3)
+                        .foregroundStyle(AppColors.oro)
+                    Text("Comparte algo\nque merece quedarse.")
+                        .font(.system(size: 28, weight: .semibold, design: .serif))
+                        .tracking(-0.6)
+                        .foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ZStack {
+                    Circle().fill(Color(red: 0.09, green: 0.16, blue: 0.14))
+                    Circle().strokeBorder(AgaveEmblem.jade.opacity(0.45), lineWidth: 1)
+                    AgaveEmblem().padding(8)
+                }
+                .frame(width: 66, height: 66)
+                .accessibilityHidden(true)
+            }
+            Text("Una receta, bebida o atractivo turístico de México.")
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.78))
+        }
+        .padding(18)
+        .background {
+            ZStack(alignment: .trailing) {
+                LinearGradient(colors: [Color(red: 0.19, green: 0.10, blue: 0.15),
+                                        Color(red: 0.35, green: 0.15, blue: 0.23),
+                                        Color(red: 0.13, green: 0.13, blue: 0.15)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                MexicaGlyphPattern(ink: AgaveEmblem.jade)
+                    .frame(width: 145)
+                    .mask(LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing))
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .strokeBorder(AgaveEmblem.jade.opacity(0.28), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
     }
 
     private var photoSection: some View {

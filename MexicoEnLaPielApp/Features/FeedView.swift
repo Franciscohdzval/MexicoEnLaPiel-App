@@ -1157,7 +1157,7 @@ private struct HomeHeritageBackdrop: View {
 // Original feathered-serpent artwork inspired by the Mexica tradition of Quetzalcóatl.
 // A ceremonial portrait of the feathered serpent, shown in profile.
 // A sculpted blue-agave rosette, drawn as a single-ink botanical mark.
-private struct AgaveEmblem: View {
+struct AgaveEmblem: View {
     static let jade = Color(red: 0.53, green: 0.87, blue: 0.72)
     private static let shadow = Color(red: 0.09, green: 0.18, blue: 0.16)
 
@@ -1222,7 +1222,9 @@ private struct AgaveEmblem: View {
 }
 
 // Stepped geometric bands inspired by Mexica decorative motifs.
-private struct MexicaGlyphPattern: View {
+struct MexicaGlyphPattern: View {
+    var ink: Color = AgaveEmblem.jade
+
     var body: some View {
         Canvas { context, size in
             let step: CGFloat = 26
@@ -1240,7 +1242,7 @@ private struct MexicaGlyphPattern: View {
                         path.addLine(to: CGPoint(x: x + 13, y: y + 22))
                         path.addLine(to: CGPoint(x: x + 19, y: y + 18))
                     }
-                    context.stroke(motif, with: .color(AgaveEmblem.jade.opacity(0.22)), lineWidth: 0.9)
+                    context.stroke(motif, with: .color(ink.opacity(0.22)), lineWidth: 0.9)
                 }
             }
         }
