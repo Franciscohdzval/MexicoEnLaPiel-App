@@ -1,4 +1,5 @@
 """Integration tests against the WSGI application and an isolated SQLite database."""
+from contextlib import closing
 import base64
 import io
 import json
@@ -73,7 +74,7 @@ class CommunityTests(unittest.TestCase):
         self.assertEqual(self.call("GET", "/v1/posts", token=reader)[1]["posts"], [])
         self.assertEqual(len(self.call("GET", "/v1/posts", token=owner)[1]["posts"]), 1)
         self.assertEqual(self.call("GET", f"/v1/posts/{post_id}/image", token=reader)[0], 404)
-        with server.connect() as db:
+        with closing(server.connect()) as db, db:
             db.execute("UPDATE posts SET status='published' WHERE id=?", (post_id,))
         status, image = self.call("GET", f"/v1/posts/{post_id}/image", token=reader)
         self.assertEqual(status, 200)

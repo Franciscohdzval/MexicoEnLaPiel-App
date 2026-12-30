@@ -6,4 +6,4 @@ COPY backend /app/backend
 USER app
 ENV MEXICO_DB=/data/community.sqlite3
 EXPOSE 8080
-CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "2", "--threads", "4", "--timeout", "60", "backend.server:application"]
+CMD ["sh", "-c", "python -m backend.init_db && exec gunicorn --bind 0.0.0.0:8080 --workers 2 --threads 4 --timeout 60 backend.server:application"]

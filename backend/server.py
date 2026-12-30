@@ -7,7 +7,7 @@ import json
 import os
 import re
 import secrets
-import sqlite3
+from .database import open_database, using_postgres, IntegrityError
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -28,41 +28,21 @@ BUILTINS = ("mole-poblano", "cochinita-pibil", "oaxaca", "bacalar", "agua-jamaic
 
 
 def connect():
-    os.makedirs(os.path.dirname(os.path.abspath(DB)), exist_ok=True)
-    db = sqlite3.connect(DB, timeout=15)
-    db.row_factory = sqlite3.Row
-    db.execute("PRAGMA foreign_keys=ON")
-    db.execute("PRAGMA journal_mode=WAL")
-    db.executescript("""
-    CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL,
-      password TEXT NOT NULL, name TEXT NOT NULL, handle TEXT NOT NULL, bio TEXT DEFAULT '',
-      city TEXT DEFAULT '', website TEXT DEFAULT '', state TEXT DEFAULT '{}');
-    CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
-      expires INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
-      payload TEXT NOT NULL, image BLOB, status TEXT NOT NULL, created INTEGER NOT NULL,
-      builtin INTEGER NOT NULL DEFAULT 0, sponsored INTEGER NOT NULL DEFAULT 0, sponsor_url TEXT DEFAULT '');
-    CREATE TABLE IF NOT EXISTS likes(post_id TEXT REFERENCES posts(id) ON DELETE CASCADE,
-      user_id TEXT REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(post_id,user_id));
-    CREATE TABLE IF NOT EXISTS comments(id TEXT PRIMARY KEY, post_id TEXT REFERENCES posts(id) ON DELETE CASCADE,
-      user_id TEXT REFERENCES users(id) ON DELETE CASCADE, message TEXT NOT NULL, created INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, post_id TEXT REFERENCES posts(id) ON DELETE CASCADE,
-      user_id TEXT REFERENCES users(id) ON DELETE CASCADE, reason TEXT NOT NULL, created INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS comment_reports(id TEXT PRIMARY KEY, comment_id TEXT REFERENCES comments(id) ON DELETE CASCADE,
-      user_id TEXT REFERENCES users(id) ON DELETE CASCADE, reason TEXT NOT NULL, created INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS blocks(user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
-      blocked_id TEXT REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(user_id,blocked_id));
-    CREATE TABLE IF NOT EXISTS reset_tokens(token TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
-      expires INTEGER NOT NULL);
-    CREATE TABLE IF NOT EXISTS follows(follower_id TEXT REFERENCES users(id) ON DELETE CASCADE,
-      followed_id TEXT REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(follower_id,followed_id));
-    CREATE TABLE IF NOT EXISTS attempts(key TEXT PRIMARY KEY, count INTEGER NOT NULL, since INTEGER NOT NULL);
-    CREATE UNIQUE INDEX IF NOT EXISTS unique_user_handle ON users(lower(handle));
-    """)
-    db.executemany("INSERT OR IGNORE INTO posts(id,payload,status,created,builtin) VALUES(?, '{}','published',0,1)",
+    db = open_database(DB)
+    if not using_postgres():
+        initialize(db)
+    return db
+
+
+def initialize(db):
+    from pathlib import Path
+    schema = Path(__file__).with_name("schema.sql").read_text()
+    if using_postgres():
+        schema = schema.replace("image BLOB", "image BYTEA").replace("INTEGER", "BIGINT")
+    db.executescript(schema)
+    db.executemany("INSERT INTO posts(id,payload,status,created,builtin) VALUES(?, '{}','published',0,1) ON CONFLICT DO NOTHING",
                    [(x,) for x in BUILTINS])
     db.commit()
-    return db
 
 
 def uid():
@@ -147,7 +127,7 @@ def limit(db, key, maximum, seconds):
     now = int(time.time())
     row = db.execute("SELECT * FROM attempts WHERE key=?", (key,)).fetchone()
     if not row or now - row["since"] >= seconds:
-        db.execute("INSERT OR REPLACE INTO attempts VALUES(?,?,?)", (key, 1, now))
+        db.execute("INSERT INTO attempts VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET count=excluded.count, since=excluded.since", (key, 1, now))
         db.commit()
         return
     db.execute("UPDATE attempts SET count=count+1 WHERE key=?", (key,))
@@ -295,7 +275,7 @@ def route(env, db):
             try:
                 db.execute("INSERT INTO users(id,email,password,name,handle) VALUES(?,?,?,?,?)",
                            (user_id, email, password_hash(password), name, handle))
-            except sqlite3.IntegrityError:
+            except IntegrityError:
                 raise APIError(409, "No se pudo crear la cuenta con esos datos.")
         else:
             row = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
@@ -329,7 +309,7 @@ def route(env, db):
             try:
                 db.execute("UPDATE users SET name=?,handle=?,bio=?,city=?,website=? WHERE id=?",
                            (name, handle, bio, city, website, user["id"]))
-            except sqlite3.IntegrityError:
+            except IntegrityError:
                 raise APIError(409, "Ese seudónimo ya está en uso.")
             row = db.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
             return 200, {"user": public_user(row)}
@@ -383,7 +363,7 @@ def route(env, db):
         if db.execute("SELECT 1 FROM blocks WHERE user_id=? AND blocked_id=?", (user["id"], target)).fetchone():
             raise APIError(403, "Usuario bloqueado.")
         if method == "PUT":
-            db.execute("INSERT OR IGNORE INTO follows VALUES(?,?)", (user["id"], target))
+            db.execute("INSERT INTO follows VALUES(?,?) ON CONFLICT DO NOTHING", (user["id"], target))
         else:
             db.execute("DELETE FROM follows WHERE follower_id=? AND followed_id=?", (user["id"], target))
         return 200, {"ok": True}
@@ -429,7 +409,7 @@ def route(env, db):
         if action == "like" and method in ("PUT", "DELETE"):
             user = authenticated(db, env)
             if method == "PUT":
-                db.execute("INSERT OR IGNORE INTO likes VALUES(?,?)", (post_id, user["id"]))
+                db.execute("INSERT INTO likes VALUES(?,?) ON CONFLICT DO NOTHING", (post_id, user["id"]))
             else:
                 db.execute("DELETE FROM likes WHERE post_id=? AND user_id=?", (post_id, user["id"]))
             return 200, {"ok": True}
@@ -468,7 +448,7 @@ def route(env, db):
         if target == user["id"] or not db.execute("SELECT 1 FROM users WHERE id=?", (target,)).fetchone():
             raise APIError(400, "Usuario inválido.")
         if method == "PUT":
-            db.execute("INSERT OR IGNORE INTO blocks VALUES(?,?)", (user["id"], target))
+            db.execute("INSERT INTO blocks VALUES(?,?) ON CONFLICT DO NOTHING", (user["id"], target))
             db.execute("DELETE FROM follows WHERE (follower_id=? AND followed_id=?) OR (follower_id=? AND followed_id=?)",
                        (user["id"], target, target, user["id"]))
         else:
@@ -478,6 +458,14 @@ def route(env, db):
 
 
 def application(env, start_response):
+    # Enable only when the API is reachable solely through the trusted proxy.
+    if os.environ.get("MEXICO_TRUST_PROXY") == "1":
+        import ipaddress
+        forwarded = env.get("HTTP_X_FORWARDED_FOR", "").split(",")[-1].strip()
+        try:
+            env["REMOTE_ADDR"] = str(ipaddress.ip_address(forwarded))
+        except ValueError:
+            pass
     db = connect()
     try:
         with db:

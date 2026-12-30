@@ -32,3 +32,7 @@ xcodebuild -project MexicoEnLaPielApp.xcodeproj -scheme MexicoEnLaPielApp -sdk i
 ## Antes de publicar
 
 Consulta [la guía de lanzamiento y monetización](docs/production-readiness.md). Incluye despliegue, moderación, patrocinios, privacidad y límites conocidos. El servicio no está alojado automáticamente al instalar la app.
+
+## Backend deployment
+
+See [Oracle Free Tier and Render migration](docs/oracle-render.md).

@@ -1,5 +1,6 @@
 """Operator-only moderation and physical-venue sponsorship commands."""
 import argparse
+from contextlib import closing
 from urllib.parse import urlparse
 from .server import connect, BUILTINS
 import json
@@ -11,7 +12,7 @@ def main():
     parser.add_argument("--url", default="")
     parser.add_argument("--image-out", help="Export the submitted JPEG for human review")
     args = parser.parse_args()
-    with connect() as db:
+    with closing(connect()) as db, db:
         if args.action == "queue":
             for row in db.execute("SELECT id,payload,created FROM posts WHERE status='pending' ORDER BY created"):
                 print(row["id"], json.loads(row["payload"]).get("title"), row["created"])
