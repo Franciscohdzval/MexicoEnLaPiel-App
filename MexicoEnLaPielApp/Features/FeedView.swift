@@ -1119,9 +1119,10 @@ private struct HomeHeritageBackdrop: View {
 // A ceremonial portrait of the feathered serpent, shown in profile.
 // A simplified feathered-serpent mark, drawn for clarity at icon size.
 // A single-ink, geometric feathered-serpent glyph.
+// A monochrome jade glyph with carved feather and serpent details.
 private struct MexicaSerpentEmblem: View {
     static let copper = Color(red: 0.82, green: 0.60, blue: 0.43)
-    private let ink = Color(red: 0.43, green: 0.76, blue: 0.66)
+    static let jade = Color(red: 0.35, green: 0.75, blue: 0.62)
 
     var body: some View {
         Canvas { context, size in
@@ -1133,8 +1134,8 @@ private struct MexicaSerpentEmblem: View {
             func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
                 Path(ellipseIn: CGRect(x: x, y: y, width: w, height: h))
             }
-            func line(_ path: Path, _ width: CGFloat = 2.2) {
-                art.stroke(path, with: .color(ink),
+            func line(_ path: Path, _ width: CGFloat = 2) {
+                art.stroke(path, with: .color(Self.jade),
                            style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
             }
             func polygon(_ points: [CGPoint]) -> Path {
@@ -1145,60 +1146,79 @@ private struct MexicaSerpentEmblem: View {
                     path.closeSubpath()
                 }
             }
-            func radial(_ angle: CGFloat, _ radius: CGFloat, _ center: CGPoint = CGPoint(x: 50, y: 50)) -> CGPoint {
-                p(center.x + cos(angle) * radius, center.y + sin(angle) * radius)
+            func radial(_ angle: CGFloat, _ radius: CGFloat) -> CGPoint {
+                p(50 + cos(angle) * radius, 50 + sin(angle) * radius)
             }
 
-            // Eight simple quetzal feathers radiate around the face.
-            for i in 0..<8 {
-                let angle = CGFloat(i) * .pi / 4 - .pi / 2
-                let base = radial(angle, 28)
+            // Pointed feathers with a central shaft and paired incisions.
+            for i in 0..<12 {
+                let angle = CGFloat(i) * .pi / 6 - .pi / 2
+                let base = radial(angle, 29)
                 let tip = radial(angle, 46)
-                let petal = Path { path in
+                let feather = Path { path in
                     path.move(to: base)
-                    path.addQuadCurve(to: tip, control: radial(angle - 0.27, 38))
-                    path.addQuadCurve(to: base, control: radial(angle + 0.27, 38))
+                    path.addQuadCurve(to: tip, control: radial(angle - 0.25, 39))
+                    path.addQuadCurve(to: base, control: radial(angle + 0.25, 39))
                     path.closeSubpath()
                 }
-                line(petal, 2)
+                line(feather, 1.9)
                 line(Path { path in
                     path.move(to: radial(angle, 31))
-                    path.addLine(to: radial(angle, 41))
-                }, 1.5)
+                    path.addLine(to: radial(angle, 42))
+                    path.move(to: radial(angle - 0.075, 36))
+                    path.addLine(to: radial(angle, 38))
+                    path.addLine(to: radial(angle + 0.075, 36))
+                }, 1.25)
             }
 
-            // Symmetrical brow, eyes and stepped muzzle.
-            let face = Path { path in
-                path.move(to: p(29, 42))
-                path.addQuadCurve(to: p(50, 29), control: p(37, 29))
-                path.addQuadCurve(to: p(71, 42), control: p(63, 29))
-                path.addLine(to: p(69, 61))
-                path.addLine(to: p(63, 68))
-                path.addLine(to: p(59, 76))
-                path.addLine(to: p(41, 76))
-                path.addLine(to: p(37, 68))
-                path.addLine(to: p(31, 61))
-                path.closeSubpath()
-            }
-            line(face, 2.5)
-            for x in [37.0, 63.0] as [CGFloat] {
-                line(oval(x - 5, 39, 10, 10), 2)
-                art.fill(oval(x - 1.8, 42.2, 3.6, 3.6), with: .color(ink))
-            }
+            // Crown and stepped forehead.
+            line(polygon([p(29, 42), p(32, 35), p(39, 32), p(43, 26), p(50, 23),
+                          p(57, 26), p(61, 32), p(68, 35), p(71, 42),
+                          p(68, 61), p(62, 69), p(59, 76), p(41, 76), p(38, 69), p(32, 61)]), 2.4)
             line(Path { path in
-                path.move(to: p(31, 37)); path.addQuadCurve(to: p(46, 37), control: p(39, 32))
-                path.move(to: p(54, 37)); path.addQuadCurve(to: p(69, 37), control: p(61, 32))
-            }, 1.8)
-            line(polygon([p(44, 44), p(56, 44), p(58, 55), p(55, 59), p(45, 59), p(42, 55)]), 2)
+                path.move(to: p(34, 36)); path.addLine(to: p(41, 34))
+                path.addLine(to: p(44, 30)); path.addLine(to: p(50, 28))
+                path.addLine(to: p(56, 30)); path.addLine(to: p(59, 34)); path.addLine(to: p(66, 36))
+            }, 1.6)
+            line(polygon([p(50, 30), p(53, 33), p(50, 36), p(47, 33)]), 1.5)
+
+            // Almond eyes, carved brows and circular pupils.
+            for side in [-1.0, 1.0] as [CGFloat] {
+                func q(_ x: CGFloat, _ y: CGFloat) -> CGPoint { p(50 + side * x, y) }
+                let eye = Path { path in
+                    path.move(to: q(5, 43))
+                    path.addQuadCurve(to: q(19, 43), control: q(12, 35))
+                    path.addQuadCurve(to: q(5, 43), control: q(12, 49))
+                    path.closeSubpath()
+                }
+                line(eye, 1.9)
+                line(oval(50 + side * 12 - 2.3, 40.7, 4.6, 4.6), 1.5)
+                line(Path { path in
+                    path.move(to: q(5, 37)); path.addLine(to: q(9, 34))
+                    path.addLine(to: q(15, 34)); path.addLine(to: q(20, 38))
+                    path.move(to: q(19, 49)); path.addLine(to: q(16, 53))
+                    path.addLine(to: q(12, 53)); path.addLine(to: q(10, 56))
+                    path.move(to: q(19, 54)); path.addLine(to: q(17, 58))
+                    path.addLine(to: q(12, 61)); path.addLine(to: q(10, 64))
+                }, 1.7)
+            }
+
+            // Broad muzzle, nostrils, fangs and a stepped lower jaw.
+            line(polygon([p(44, 45), p(56, 45), p(59, 50), p(58, 57),
+                          p(55, 60), p(45, 60), p(42, 57), p(41, 50)]), 2)
             line(Path { path in
-                path.move(to: p(45, 53)); path.addLine(to: p(48, 53))
-                path.move(to: p(52, 53)); path.addLine(to: p(55, 53))
-                path.move(to: p(35, 57)); path.addLine(to: p(39, 63)); path.addLine(to: p(43, 63))
-                path.move(to: p(65, 57)); path.addLine(to: p(61, 63)); path.addLine(to: p(57, 63))
-                path.move(to: p(43, 66)); path.addLine(to: p(57, 66))
-            }, 2)
-            line(polygon([p(42, 63), p(46, 63), p(44, 70)]), 1.6)
-            line(polygon([p(54, 63), p(58, 63), p(56, 70)]), 1.6)
+                path.move(to: p(44, 53)); path.addQuadCurve(to: p(48, 53), control: p(46, 51))
+                path.move(to: p(52, 53)); path.addQuadCurve(to: p(56, 53), control: p(54, 51))
+                path.move(to: p(39, 64)); path.addLine(to: p(43, 62))
+                path.addLine(to: p(57, 62)); path.addLine(to: p(61, 64))
+                path.move(to: p(44, 71)); path.addLine(to: p(44, 73))
+                path.addLine(to: p(56, 73)); path.addLine(to: p(56, 71))
+            }, 1.7)
+            line(polygon([p(40, 63), p(45, 63), p(43, 69)]), 1.5)
+            line(polygon([p(55, 63), p(60, 63), p(57, 69)]), 1.5)
+            line(Path { path in
+                path.move(to: p(47, 66)); path.addLine(to: p(53, 66))
+            }, 1.7)
         }
         .accessibilityHidden(true)
     }
