@@ -288,70 +288,146 @@ struct PopularView: View {
         }
     }
 
+    private var leadingKinds: [ContributionKind] {
+        let highest = ContributionKind.allCases.map { likes(for: $0) }.max() ?? 0
+        guard highest > 0 else { return [] }
+        return ContributionKind.allCases.filter { likes(for: $0) == highest }
+    }
+
     private var distribution: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 7) {
+                Label("ANÁLISIS", systemImage: "chart.pie.fill")
+                    .font(.caption2.weight(.bold))
+                    .tracking(1.7)
+                    .foregroundStyle(AppColors.oro)
                 Text("Distribución de me gusta")
-                    .font(.title3.weight(.bold))
+                    .font(.title2.weight(.bold))
+                    .tracking(-0.6)
                     .foregroundStyle(AppColors.tinta)
-                Text("Todas las categorías")
-                    .font(.footnote)
+                Text("Participación por categoría")
+                    .font(.subheadline)
                     .foregroundStyle(AppColors.tinta.opacity(0.65))
             }
 
-            HStack(spacing: 20) {
-                ZStack {
-                    Circle()
-                        .stroke(AppColors.linea.opacity(0.6), lineWidth: 15)
-                    ForEach(ContributionKind.allCases) { kind in
-                        let bounds = segmentBounds(for: kind)
-                        if bounds.upperBound > bounds.lowerBound {
-                            Circle()
-                                .trim(from: bounds.lowerBound, to: bounds.upperBound)
-                                .stroke(PopularPalette.color(for: kind), style: StrokeStyle(lineWidth: 15, lineCap: .butt))
-                                .rotationEffect(.degrees(-90))
-                        }
-                    }
-                    VStack(spacing: 2) {
-                        Text(totalLikes.formatted())
-                            .font(.system(.title, design: .rounded, weight: .bold).monospacedDigit())
-                            .foregroundStyle(AppColors.tinta)
-                        Text("Me gusta")
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(AppColors.tinta.opacity(0.65))
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(colors: [AppColors.verde.opacity(0.17), .clear],
+                                         center: .center, startRadius: 12, endRadius: 110))
+                RingTicks()
+                Circle()
+                    .stroke(AppColors.linea.opacity(0.45), lineWidth: 18)
+                    .padding(24)
+                ForEach(ContributionKind.allCases) { kind in
+                    let bounds = segmentBounds(for: kind)
+                    if bounds.upperBound > bounds.lowerBound {
+                        PopularRingSegment(start: bounds.lowerBound, end: bounds.upperBound,
+                                           gap: leadingKinds.isEmpty ? 0 : (ContributionKind.allCases.filter { likes(for: $0) > 0 }.count > 1 ? 0.006 : 0))
+                            .stroke(
+                                AngularGradient(
+                                    colors: [PopularPalette.color(for: kind).opacity(0.72),
+                                             PopularPalette.color(for: kind),
+                                             PopularPalette.color(for: kind).opacity(0.9)],
+                                    center: .center, startAngle: .degrees(-90), endAngle: .degrees(270)
+                                ),
+                                style: StrokeStyle(lineWidth: 18, lineCap: .butt)
+                            )
+                            .padding(24)
                     }
                 }
-                .frame(width: 104, height: 104)
-                .padding(8)
-                .accessibilityHidden(true)
+                Circle()
+                    .stroke(AppColors.linea.opacity(0.55), lineWidth: 1)
+                    .padding(39)
+                VStack(spacing: 3) {
+                    Text(totalLikes.formatted())
+                        .font(.system(size: 38, weight: .semibold, design: .rounded).monospacedDigit())
+                        .tracking(-1.5)
+                        .foregroundStyle(AppColors.tinta)
+                    Text("Me gusta")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(AppColors.tinta.opacity(0.65))
+                }
+            }
+            .frame(width: 200, height: 200)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 13) {
-                    ForEach(ContributionKind.allCases) { kind in
-                        let count = likes(for: kind)
-                        let percent = Double(count) / Double(totalLikes)
-                        HStack(spacing: 8) {
-                            Circle()
-                                .fill(PopularPalette.color(for: kind))
-                                .frame(width: 9, height: 9)
-                            Text(kind.title)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(AppColors.tinta)
-                            Spacer(minLength: 4)
-                            Text(percent.formatted(.percent.precision(.fractionLength(0))))
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(AppColors.tinta.opacity(0.8))
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel("\(kind.title), \(count) me gusta, \(percent.formatted(.percent.precision(.fractionLength(0))))")
+            if let leader = leadingKinds.first {
+                HStack(spacing: 12) {
+                    Image(systemName: leadingKinds.count == 1 ? "sparkle" : "equal")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(PopularPalette.color(for: leader))
+                        .frame(width: 36, height: 36)
+                        .background(PopularPalette.color(for: leader).opacity(0.13), in: RoundedRectangle(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(leadingKinds.count == 1 ? "Categoría destacada" : "Empate en primer lugar")
+                            .font(.caption)
+                            .foregroundStyle(AppColors.tinta.opacity(0.65))
+                        Text(leadingKinds.map(\.title).joined(separator: " y "))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(AppColors.tinta)
                     }
+                    Spacer(minLength: 0)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+
+            VStack(spacing: 14) {
+                ForEach(ContributionKind.allCases) { kind in
+                    let count = likes(for: kind)
+                    let share = Double(count) / Double(totalLikes)
+                    VStack(spacing: 8) {
+                        HStack(spacing: 10) {
+                            Image(systemName: kind.symbol)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(PopularPalette.color(for: kind))
+                                .frame(width: 30, height: 30)
+                                .background(PopularPalette.color(for: kind).opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(kind.title)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(AppColors.tinta)
+                                Text("\(count) me gusta")
+                                    .font(.caption2)
+                                    .foregroundStyle(AppColors.tinta.opacity(0.6))
+                            }
+                            Spacer()
+                            Text(share.formatted(.percent.precision(.fractionLength(0))))
+                                .font(.subheadline.weight(.bold).monospacedDigit())
+                                .foregroundStyle(AppColors.tinta)
+                        }
+                        GeometryReader { geometry in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(AppColors.linea.opacity(0.42))
+                                Capsule()
+                                    .fill(LinearGradient(colors: [PopularPalette.color(for: kind).opacity(0.65), PopularPalette.color(for: kind)],
+                                                         startPoint: .leading, endPoint: .trailing))
+                                    .frame(width: geometry.size.width * CGFloat(share))
+                            }
+                        }
+                        .frame(height: 5)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(kind.title), \(count) me gusta, \(share.formatted(.percent.precision(.fractionLength(0))))")
                 }
             }
         }
-        .padding(18)
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
-            .strokeBorder(AppColors.linea.opacity(0.55), lineWidth: 1))
+        .background {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(LinearGradient(colors: [AppColors.superficieElevada, AppColors.superficie],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [AppColors.oro.opacity(0.38), AppColors.linea.opacity(0.45)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: .black.opacity(0.09), radius: 18, y: 8)
     }
 
     private func segmentBounds(for kind: ContributionKind) -> ClosedRange<Double> {
@@ -459,6 +535,45 @@ private struct MitlaPattern: View {
                     ])
                     context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 1, lineJoin: .round))
                 }
+            }
+        }
+    }
+}
+
+
+private struct PopularRingSegment: Shape {
+    let start: Double
+    let end: Double
+    let gap: Double
+
+    func path(in rect: CGRect) -> Path {
+        let inset = min(gap / 2, (end - start) / 3)
+        let a = start + inset
+        let b = end - inset
+        var path = Path()
+        path.addArc(center: CGPoint(x: rect.midX, y: rect.midY),
+                    radius: min(rect.width, rect.height) / 2,
+                    startAngle: .degrees(a * 360 - 90),
+                    endAngle: .degrees(b * 360 - 90),
+                    clockwise: false)
+        return path
+    }
+}
+
+private struct RingTicks: View {
+    var body: some View {
+        Canvas { context, size in
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let radius = min(size.width, size.height) / 2 - 5
+            for index in 0..<72 {
+                let angle = Double(index) * .pi / 36 - .pi / 2
+                let length: CGFloat = index.isMultiple(of: 6) ? 5 : 2
+                var tick = Path()
+                tick.move(to: CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius))
+                tick.addLine(to: CGPoint(x: center.x + cos(angle) * (radius - length),
+                                         y: center.y + sin(angle) * (radius - length)))
+                context.stroke(tick, with: .color(AppColors.oro.opacity(index.isMultiple(of: 6) ? 0.55 : 0.24)),
+                               lineWidth: 1)
             }
         }
     }
