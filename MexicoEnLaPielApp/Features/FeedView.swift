@@ -758,11 +758,30 @@ struct FeedView: View {
                         .foregroundStyle(.white.opacity(0.82)).padding(.top, 3)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "sun.dust.fill").font(.system(size: 43, weight: .ultraLight)).foregroundStyle(AppColors.oro.opacity(0.88))
-                    .frame(width: 64, height: 64).background(.white.opacity(0.07), in: Circle())
+                MexicaSerpentEmblem()
+                    .frame(width: 78, height: 78)
+                    .background(Color(red: 0.13, green: 0.10, blue: 0.14).opacity(0.55), in: Circle())
+                    .overlay(Circle().strokeBorder(MexicaSerpentEmblem.copper.opacity(0.55), lineWidth: 1))
             }
             .padding(20)
-            .background(LinearGradient(colors: [AppColors.verdeFondo, AppColors.verdeFondo.opacity(0.82)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background {
+                ZStack(alignment: .trailing) {
+                    LinearGradient(colors: [Color(red: 0.22, green: 0.10, blue: 0.16),
+                                            Color(red: 0.39, green: 0.15, blue: 0.23),
+                                            Color(red: 0.17, green: 0.14, blue: 0.17)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    MexicaGlyphPattern()
+                        .frame(width: 175)
+                        .mask(LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing))
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(LinearGradient(colors: [MexicaSerpentEmblem.copper.opacity(0.5), .white.opacity(0.08)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
         }
         .buttonStyle(.plain)
     }
@@ -1080,12 +1099,145 @@ private struct HomeHeritageBackdrop: View {
                 .mask {
                     LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
                 }
+                HStack {
+                    Spacer()
+                    MexicaGlyphPattern()
+                        .frame(width: geometry.size.width * 0.40)
+                        .opacity(0.38)
+                }
+                .allowsHitTesting(false)
+
                 LinearGradient(colors: [Color(red: 0.063, green: 0.067, blue: 0.078).opacity(0.48), .clear],
                                startPoint: .leading, endPoint: .trailing)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
         .accessibilityHidden(true)
+    }
+}
+
+// Original feathered-serpent artwork inspired by the Mexica tradition of Quetzalcóatl.
+private struct MexicaSerpentEmblem: View {
+    static let copper = Color(red: 0.82, green: 0.60, blue: 0.43)
+    private let jade = Color(red: 0.28, green: 0.63, blue: 0.52)
+    private let lightJade = Color(red: 0.58, green: 0.77, blue: 0.65)
+    private let ivory = Color(red: 0.97, green: 0.87, blue: 0.70)
+    private let dark = Color(red: 0.13, green: 0.10, blue: 0.15)
+
+    var body: some View {
+        Canvas { context, size in
+            var art = context
+            let scale = min(size.width, size.height) / 100
+            art.translateBy(x: (size.width - 100 * scale) / 2, y: (size.height - 100 * scale) / 2)
+            art.scaleBy(x: scale, y: scale)
+            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+            func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
+                Path(ellipseIn: CGRect(x: x, y: y, width: w, height: h))
+            }
+            func polygon(_ points: [CGPoint]) -> Path {
+                Path { path in
+                    guard let first = points.first else { return }
+                    path.move(to: first)
+                    for point in points.dropFirst() { path.addLine(to: point) }
+                    path.closeSubpath()
+                }
+            }
+            func fill(_ shape: Path, _ color: Color) { art.fill(shape, with: .color(color)) }
+            func stroke(_ shape: Path, _ color: Color, _ width: CGFloat) {
+                art.stroke(shape, with: .color(color),
+                           style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            }
+            stroke(oval(8, 8, 84, 84), Self.copper.opacity(0.40), 1)
+            for i in 0..<24 {
+                let angle = Double(i) * .pi / 12
+                let a = p(50 + cos(angle) * 39, 50 + sin(angle) * 39)
+                let b = p(50 + cos(angle) * 41, 50 + sin(angle) * 41)
+                stroke(Path { $0.move(to: a); $0.addLine(to: b) }, Self.copper.opacity(0.7), 1)
+            }
+
+            // Curved body and coiled tail.
+            let body = Path { path in
+                path.move(to: p(37, 39))
+                path.addCurve(to: p(72, 53), control1: p(62, 33), control2: p(78, 38))
+                path.addCurve(to: p(48, 77), control1: p(77, 67), control2: p(64, 81))
+                path.addCurve(to: p(31, 63), control1: p(34, 76), control2: p(27, 70))
+                path.addCurve(to: p(46, 60), control1: p(35, 57), control2: p(45, 54))
+                path.addQuadCurve(to: p(44, 66), control: p(49, 64))
+            }
+            stroke(body, dark, 13)
+            stroke(body, Self.copper, 10)
+            stroke(body, jade, 7.5)
+            let belly = Path { path in
+                path.move(to: p(52, 40))
+                path.addCurve(to: p(69, 52), control1: p(67, 39), control2: p(72, 44))
+                path.addCurve(to: p(53, 74), control1: p(72, 65), control2: p(65, 72))
+            }
+            stroke(belly, lightJade, 1.3)
+            for (x, y) in [(59.0, 40.0), (65, 44), (70, 50), (70, 57), (66, 64), (60, 70)] as [(CGFloat, CGFloat)] {
+                stroke(Path { path in
+                    path.move(to: p(x - 2, y - 2))
+                    path.addLine(to: p(x + 1, y))
+                    path.addLine(to: p(x - 1, y + 2))
+                }, dark.opacity(0.72), 1)
+            }
+
+            // Layered feathers rise from the serpent's head.
+            for i in 0..<7 {
+                let x = CGFloat(37 + i * 4)
+                let top = CGFloat(17 + abs(3 - i) * 3)
+                let feather = Path { path in
+                    path.move(to: p(36 + CGFloat(i) * 1.4, 39))
+                    path.addQuadCurve(to: p(x, top), control: p(x + 1, 29))
+                    path.addQuadCurve(to: p(40 + CGFloat(i) * 1.3, 39), control: p(x + 6, 28))
+                    path.closeSubpath()
+                }
+                fill(feather, i % 2 == 0 ? jade : lightJade)
+                stroke(feather, Self.copper, 1)
+            }
+            let head = polygon([p(21, 37), p(30, 34), p(40, 35), p(48, 40), p(44, 47),
+                                p(34, 50), p(25, 48), p(20, 44), p(26, 42)])
+            fill(head, jade)
+            stroke(head, Self.copper, 1.7)
+            fill(oval(30, 36, 7, 6), ivory)
+            fill(oval(31.5, 37, 3.5, 4), dark)
+            stroke(Path { path in
+                path.move(to: p(22, 43)); path.addLine(to: p(32, 45)); path.addLine(to: p(39, 43))
+            }, dark, 1.4)
+            fill(polygon([p(27, 45), p(30, 45), p(28, 49)]), ivory)
+            stroke(Path { path in
+                path.move(to: p(22, 44)); path.addLine(to: p(16, 46))
+                path.addLine(to: p(13, 44)); path.move(to: p(16, 46)); path.addLine(to: p(13, 49))
+            }, Self.copper, 1.5)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// Stepped geometric bands inspired by Mexica decorative motifs.
+private struct MexicaGlyphPattern: View {
+    var body: some View {
+        Canvas { context, size in
+            let step: CGFloat = 26
+            for row in 0..<Int(ceil(size.height / step) + 1) {
+                for column in 0..<Int(ceil(size.width / step) + 1) {
+                    let x = CGFloat(column) * step + (row.isMultiple(of: 2) ? 0 : step / 2)
+                    let y = CGFloat(row) * step
+                    let motif = Path { path in
+                        path.move(to: CGPoint(x: x, y: y + 12))
+                        for (dx, dy) in [(5.0, 12.0), (5, 7), (10, 7), (10, 2), (16, 2),
+                                         (16, 7), (21, 7), (21, 12), (26, 12)] as [(CGFloat, CGFloat)] {
+                            path.addLine(to: CGPoint(x: x + dx, y: y + dy))
+                        }
+                        path.move(to: CGPoint(x: x + 7, y: y + 18))
+                        path.addLine(to: CGPoint(x: x + 13, y: y + 22))
+                        path.addLine(to: CGPoint(x: x + 19, y: y + 18))
+                    }
+                    context.stroke(motif, with: .color(MexicaSerpentEmblem.copper.opacity(0.24)), lineWidth: 0.9)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
     }
 }
 
