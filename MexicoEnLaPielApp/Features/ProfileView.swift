@@ -435,6 +435,8 @@ struct ProfileTabView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     identityHeader
 
+                    publishButton
+
                     HStack(spacing: 0) {
                         identityStat(ownedPosts.count, title: "Publicaciones")
                         Rectangle().fill(AppColors.linea.opacity(0.65)).frame(width: 1, height: 34)
@@ -453,29 +455,14 @@ struct ProfileTabView: View {
                     }
                     .buttonStyle(.plain)
 
-                    HStack(spacing: 10) {
-                        Button(action: onEditProfile) {
-                            Label(name.isEmpty ? "Crear perfil" : "Editar perfil", systemImage: "person.crop.circle")
-                                .frame(maxWidth: .infinity)
+                    if #available(iOS 26.0, *) {
+                        GlassEffectContainer(spacing: 10) {
+                            profileActions
                         }
-                        .buttonStyle(.bordered)
-                        NavigationLink {
-                            CulturalDiaryView(posts: posts)
-                        } label: {
-                            Label("Mi diario", systemImage: "book.closed")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        Button(action: prepareProfileShare) {
-                            Image(systemName: "square.and.arrow.up")
-                                .frame(minWidth: 24)
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(name.isEmpty || ownerID.isEmpty)
-                        .accessibilityLabel("Compartir perfil")
+                        .buttonStyle(.glass)
+                    } else {
+                        profileActions.buttonStyle(.bordered)
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .tint(AppColors.verde)
 
                     sectionPicker
 
@@ -528,12 +515,6 @@ struct ProfileTabView: View {
                     }
                     .accessibilityLabel("Cuenta y notificaciones")
                 }
-                if #available(iOS 26.0, *) {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: onAdd) { Image(systemName: "plus") }
-                            .accessibilityLabel("Compartir una historia")
-                    }
-                }
             }
             .sheet(item: $sharingProfile) { profile in
                 ProfileShareSheet(profile: profile)
@@ -544,6 +525,44 @@ struct ProfileTabView: View {
             }
         }
         .tint(AppColors.verde)
+    }
+
+    @ViewBuilder private var publishButton: some View {
+        let button = Button(action: onAdd) {
+            Label("Compartir una historia", systemImage: "plus.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+        }
+        if #available(iOS 26.0, *) {
+            button.buttonStyle(.glassProminent).tint(AppColors.verde)
+        } else {
+            button.buttonStyle(.borderedProminent).tint(AppColors.verdeFondo)
+        }
+    }
+
+    private var profileActions: some View {
+                    HStack(spacing: 10) {
+                        Button(action: onEditProfile) {
+                            Label(name.isEmpty ? "Crear perfil" : "Editar perfil", systemImage: "person.crop.circle")
+                                .frame(maxWidth: .infinity)
+                        }
+                        NavigationLink {
+                            CulturalDiaryView(posts: posts)
+                        } label: {
+                            Label("Mi diario", systemImage: "book.closed")
+                                .frame(maxWidth: .infinity)
+                        }
+                        Button(action: prepareProfileShare) {
+                            Image(systemName: "square.and.arrow.up")
+                                .frame(minWidth: 24)
+                        }
+                        .disabled(name.isEmpty || ownerID.isEmpty)
+                        .accessibilityLabel("Compartir perfil")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .tint(AppColors.verde)
+
     }
 
     private var identityHeader: some View {
@@ -708,27 +727,49 @@ private struct ProfileFriendsHub: View {
 }
 
 struct ProfileBannerArtwork: View {
+    private let ink = Color(red: 0.79, green: 0.55, blue: 0.57)
+
     var body: some View {
-        ZStack {
-            LinearGradient(colors: [Color(red: 0.10, green: 0.10, blue: 0.13),
-                                    Color(red: 0.30, green: 0.12, blue: 0.20),
-                                    Color(red: 0.13, green: 0.10, blue: 0.14)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            Canvas { context, size in
-                let base = CGPoint(x: size.width * 0.81, y: size.height * 1.24)
-                for index in -5...5 {
-                    let tip = CGPoint(x: base.x + CGFloat(index) * 21, y: 8 + CGFloat(abs(index)) * 11)
-                    var leaf = Path()
-                    leaf.move(to: base)
-                    leaf.addQuadCurve(to: tip, control: CGPoint(x: base.x + CGFloat(index) * 9, y: size.height * 0.47))
-                    leaf.addQuadCurve(to: base, control: CGPoint(x: base.x + CGFloat(index) * 24 + 8, y: size.height * 0.7))
-                    context.stroke(leaf, with: .color(Color(red: 0.83, green: 0.59, blue: 0.52).opacity(0.28)), lineWidth: 0.9)
+        GeometryReader { geometry in
+            ZStack(alignment: .trailing) {
+                LinearGradient(colors: [Color(red: 0.09, green: 0.10, blue: 0.12),
+                                        Color(red: 0.29, green: 0.12, blue: 0.19),
+                                        Color(red: 0.18, green: 0.10, blue: 0.15)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Canvas { context, size in
+                    let center = CGPoint(x: size.width - 54, y: size.height * 0.55)
+                    for index in 0..<12 {
+                        let radius = CGFloat(18 + index * 12)
+                        let ring = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
+                                                          width: radius * 2, height: radius * 2))
+                        context.stroke(ring, with: .color(ink.opacity(index.isMultiple(of: 3) ? 0.27 : 0.12)), lineWidth: 0.8)
+                    }
+                    // Stepped fretwork inspired by the stone ornament at Mitla.
+                    let unit: CGFloat = 24
+                    for row in 0..<Int(ceil(size.height / unit)) {
+                        for column in 0..<Int(ceil(size.width / unit)) {
+                            let x = CGFloat(column) * unit + (row.isMultiple(of: 2) ? 0 : 12)
+                            let y = CGFloat(row) * unit
+                            let fret = Path { path in
+                                path.move(to: CGPoint(x: x, y: y + 13))
+                                path.addLine(to: CGPoint(x: x + 5, y: y + 13))
+                                path.addLine(to: CGPoint(x: x + 5, y: y + 8))
+                                path.addLine(to: CGPoint(x: x + 10, y: y + 8))
+                                path.addLine(to: CGPoint(x: x + 10, y: y + 3))
+                                path.addLine(to: CGPoint(x: x + 15, y: y + 3))
+                                path.addLine(to: CGPoint(x: x + 15, y: y + 8))
+                                path.addLine(to: CGPoint(x: x + 20, y: y + 8))
+                                path.addLine(to: CGPoint(x: x + 20, y: y + 13))
+                            }
+                            context.stroke(fret, with: .color(ink.opacity(0.13)), lineWidth: 0.8)
+                        }
+                    }
                 }
-                for index in 0..<5 {
-                    let r = CGFloat(24 + index * 13)
-                    let ring = Path(ellipseIn: CGRect(x: base.x - r, y: base.y - r, width: r * 2, height: r * 2))
-                    context.stroke(ring, with: .color(.white.opacity(0.06)), lineWidth: 1)
-                }
+                .mask(LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing))
+                AgaveEmblem()
+                    .frame(width: 91, height: 91)
+                    .padding(.trailing, max(20, geometry.size.width * 0.09))
+                    .shadow(color: AgaveEmblem.jade.opacity(0.16), radius: 12)
             }
         }
         .accessibilityHidden(true)

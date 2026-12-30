@@ -5,6 +5,7 @@ private enum MainTab: Hashable {
     case feed
     case map
     case popular
+    case contribute
     case profile
 }
 
@@ -218,7 +219,13 @@ struct ContentView: View {
     }
 
     private var tabs: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: Binding(
+            get: { selectedTab },
+            set: { tab in
+                if tab == .contribute { requestContribution() }
+                else { selectedTab = tab }
+            }
+        )) {
             FeedView(
                 posts: posts,
                 likedPostIDs: engagement.likedPostIDs,
@@ -237,6 +244,10 @@ struct ContentView: View {
             CultureMapView(posts: posts, memories: journalEntries, likeCounts: engagement.likeCounts, onRecordExperience: saveMemory, onAdd: requestContribution)
                 .tabItem { Label("Explorar", systemImage: "map") }
                 .tag(MainTab.map)
+
+            Color.clear
+                .tabItem { Label("Aportar", systemImage: "plus.circle.fill") }
+                .tag(MainTab.contribute)
 
             PopularView(posts: posts, likeCounts: engagement.likeCounts, onAdd: requestContribution)
                 .tabItem { Label("Popular", systemImage: "chart.bar.xaxis") }
