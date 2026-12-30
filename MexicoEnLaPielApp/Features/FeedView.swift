@@ -1117,10 +1117,11 @@ private struct HomeHeritageBackdrop: View {
 }
 
 // Original feathered-serpent artwork inspired by the Mexica tradition of Quetzalcóatl.
+// A ceremonial portrait of the feathered serpent, shown in profile.
 private struct MexicaSerpentEmblem: View {
     static let copper = Color(red: 0.82, green: 0.60, blue: 0.43)
-    private let jade = Color(red: 0.20, green: 0.55, blue: 0.43)
-    private let jadeLight = Color(red: 0.60, green: 0.80, blue: 0.61)
+    private let jade = Color(red: 0.18, green: 0.53, blue: 0.42)
+    private let jadeLight = Color(red: 0.55, green: 0.77, blue: 0.61)
     private let ivory = Color(red: 0.99, green: 0.87, blue: 0.65)
     private let dark = Color(red: 0.13, green: 0.08, blue: 0.14)
 
@@ -1144,7 +1145,7 @@ private struct MexicaSerpentEmblem: View {
             }
             func fill(_ shape: Path, _ color: Color) { art.fill(shape, with: .color(color)) }
             func metal(_ shape: Path, _ colors: [Color]) {
-                art.fill(shape, with: .linearGradient(Gradient(colors: colors), startPoint: p(15, 10), endPoint: p(82, 90)))
+                art.fill(shape, with: .linearGradient(Gradient(colors: colors), startPoint: p(12, 12), endPoint: p(85, 85)))
             }
             func stroke(_ shape: Path, _ color: Color, _ width: CGFloat) {
                 art.stroke(shape, with: .color(color),
@@ -1154,88 +1155,84 @@ private struct MexicaSerpentEmblem: View {
                 p(center.x + cos(angle) * radius, center.y + sin(angle) * radius)
             }
 
-            // A radiant, engraved disk behind the feathered serpent.
+            // Engraved disk and rays form a halo around the portrait.
             art.fill(oval(5, 5, 90, 90), with: .radialGradient(
-                Gradient(colors: [Self.copper.opacity(0.36), jade.opacity(0.15), dark.opacity(0.2)]),
-                center: p(50, 45), startRadius: 2, endRadius: 46))
-            stroke(oval(5, 5, 90, 90), Self.copper, 1.6)
-            stroke(oval(10, 10, 80, 80), Self.copper.opacity(0.65), 0.8)
+                Gradient(colors: [Self.copper.opacity(0.35), jade.opacity(0.12), dark.opacity(0.25)]),
+                center: p(46, 42), startRadius: 2, endRadius: 46))
+            stroke(oval(5, 5, 90, 90), Self.copper, 1.7)
+            stroke(oval(11, 11, 78, 78), Self.copper.opacity(0.65), 0.9)
             for i in 0..<32 {
                 let angle = CGFloat(i) * .pi / 16
-                let ray = polygon([radial(angle - 0.035, 41), radial(angle, i.isMultiple(of: 2) ? 45 : 43),
-                                   radial(angle + 0.035, 41)])
-                fill(ray, i.isMultiple(of: 2) ? ivory : Self.copper)
+                fill(polygon([radial(angle - 0.035, 40), radial(angle, i.isMultiple(of: 2) ? 45 : 43),
+                              radial(angle + 0.035, 40)]), i.isMultiple(of: 2) ? ivory : Self.copper)
             }
 
-            // Coiled serpent, with a bright carved edge and a jade inlay.
-            let body = Path { path in
-                path.move(to: p(42, 42))
-                path.addCurve(to: p(75, 52), control1: p(57, 34), control2: p(76, 35))
-                path.addCurve(to: p(58, 76), control1: p(82, 64), control2: p(71, 77))
-                path.addCurve(to: p(30, 65), control1: p(44, 80), control2: p(29, 76))
-                path.addCurve(to: p(43, 58), control1: p(29, 57), control2: p(38, 53))
-                path.addQuadCurve(to: p(44, 67), control: p(51, 61))
-            }
-            stroke(body, dark, 17)
-            stroke(body, Self.copper, 14)
-            stroke(body, jade, 10.5)
-            let highlight = Path { path in
-                path.move(to: p(49, 39))
-                path.addCurve(to: p(74, 52), control1: p(64, 34), control2: p(74, 39))
-                path.addCurve(to: p(59, 73), control1: p(78, 65), control2: p(70, 72))
-                path.addQuadCurve(to: p(35, 69), control: p(44, 78))
-            }
-            stroke(highlight, jadeLight, 1.6)
-            for (x, y) in [(56.0, 40.0), (64, 41), (71, 46), (75, 54), (74, 62),
-                           (68, 69), (59, 74), (50, 75), (41, 73)] as [(CGFloat, CGFloat)] {
-                stroke(Path { path in
-                    path.move(to: p(x - 2, y - 2)); path.addLine(to: p(x, y + 1))
-                    path.addLine(to: p(x + 2, y - 2))
-                }, dark.opacity(0.8), 1.2)
-            }
-
-            // A broad fan of individually carved quetzal feathers.
-            let base = p(44, 39)
+            // The fan sweeps back from the brow and stays within the medallion.
+            let base = p(49, 42)
             for i in 0..<11 {
-                let angle = CGFloat(-164 + i * 12) * .pi / 180
-                let length = CGFloat(24 + (5 - abs(5 - i)) * 2)
+                let angle = CGFloat(-160 + i * 12) * .pi / 180
+                let length = CGFloat(27 + (5 - abs(5 - i)) * 2)
                 let tip = radial(angle, length, center: base)
-                let left = radial(angle - 0.16, length * 0.68, center: base)
-                let right = radial(angle + 0.16, length * 0.68, center: base)
                 let feather = Path { path in
                     path.move(to: base)
-                    path.addQuadCurve(to: tip, control: left)
-                    path.addQuadCurve(to: base, control: right)
+                    path.addQuadCurve(to: tip, control: radial(angle - 0.22, length * 0.72, center: base))
+                    path.addQuadCurve(to: base, control: radial(angle + 0.22, length * 0.72, center: base))
                     path.closeSubpath()
                 }
                 metal(feather, [ivory, jadeLight, jade, Self.copper])
-                stroke(feather, dark.opacity(0.85), 1.8)
-                stroke(feather, Self.copper, 0.8)
-                stroke(Path { path in path.move(to: base); path.addLine(to: tip) }, dark.opacity(0.65), 0.85)
+                stroke(feather, dark.opacity(0.9), 1.8)
+                stroke(feather, Self.copper, 0.85)
+                stroke(Path { path in path.move(to: base); path.addLine(to: tip) }, dark.opacity(0.7), 0.8)
             }
-            // Ceremonial head, brow jewel, open jaws and tongue.
-            let head = polygon([p(14, 38), p(23, 33), p(34, 31), p(45, 32), p(54, 39),
-                                p(52, 48), p(43, 53), p(30, 54), p(22, 50), p(15, 49),
-                                p(20, 45), p(13, 43)])
-            metal(head, [jadeLight, jade, Color(red: 0.13, green: 0.36, blue: 0.30)])
-            stroke(head, dark, 3.2)
-            stroke(head, Self.copper, 1.8)
-            let brow = polygon([p(29, 35), p(36, 30), p(46, 34), p(42, 39), p(33, 40)])
-            metal(brow, [ivory, Self.copper])
-            stroke(brow, dark, 1)
-            fill(oval(33, 35, 7, 6), ivory)
-            fill(oval(34.5, 36, 3.5, 4), dark)
+
+            // The broad brow, long muzzle and carved lower jaw define the silhouette.
+            let silhouette = polygon([
+                p(12, 48), p(16, 42), p(26, 40), p(35, 33), p(45, 30),
+                p(55, 33), p(63, 40), p(67, 50), p(64, 59), p(70, 67),
+                p(78, 74), p(70, 79), p(58, 76), p(51, 65), p(42, 62),
+                p(32, 63), p(21, 60), p(14, 55), p(21, 53)
+            ])
+            metal(silhouette, [jadeLight, jade, Color(red: 0.10, green: 0.32, blue: 0.26)])
+            stroke(silhouette, dark, 3.2)
+            stroke(silhouette, Self.copper, 1.5)
+
+            let jaw = polygon([p(16, 54), p(29, 55), p(41, 52), p(49, 53), p(45, 60),
+                               p(34, 63), p(23, 60)])
+            metal(jaw, [ivory, Self.copper, jade])
+            stroke(jaw, dark, 1.3)
             stroke(Path { path in
-                path.move(to: p(16, 44)); path.addQuadCurve(to: p(40, 45), control: p(28, 50))
-            }, dark, 2.8)
-            fill(polygon([p(23, 46), p(28, 46), p(25, 52)]), ivory)
-            fill(polygon([p(34, 47), p(39, 46), p(36, 51)]), ivory)
+                path.move(to: p(15, 50)); path.addQuadCurve(to: p(47, 49), control: p(31, 56))
+            }, dark, 3)
+            fill(polygon([p(21, 51), p(27, 51), p(24, 57)]), ivory)
+            fill(polygon([p(34, 52), p(40, 50), p(37, 56)]), ivory)
+
+            let brow = polygon([p(28, 40), p(36, 33), p(46, 31), p(55, 35), p(52, 40), p(42, 37), p(34, 43)])
+            metal(brow, [ivory, Self.copper, jade])
+            stroke(brow, dark, 1.2)
+            let eye = polygon([p(33, 42), p(40, 37), p(49, 39), p(44, 44), p(37, 45)])
+            fill(eye, ivory)
+            stroke(eye, dark, 1.2)
+            fill(oval(39, 38.5, 4.5, 5.5), dark)
+            fill(oval(40, 39, 1.5, 1.5), ivory)
+            fill(oval(17, 44, 4.5, 3), dark)
             stroke(Path { path in
-                path.move(to: p(16, 46)); path.addLine(to: p(10, 48))
-                path.addLine(to: p(6, 45)); path.move(to: p(10, 48)); path.addLine(to: p(7, 51))
-            }, Self.copper, 1.8)
-            fill(oval(44, 42, 6, 6), Self.copper)
-            fill(oval(45.4, 43.4, 3.2, 3.2), jadeLight)
+                path.move(to: p(15, 52)); path.addLine(to: p(9, 54))
+                path.addLine(to: p(5, 51)); path.move(to: p(9, 54)); path.addLine(to: p(5, 57))
+            }, Self.copper, 1.7)
+
+            // Carved cheek plates and a jade ear ornament.
+            for (x, y) in [(49.0, 48.0), (55, 52), (50, 57), (57, 61), (62, 66)] as [(CGFloat, CGFloat)] {
+                let scalePlate = polygon([p(x, y - 2.5), p(x + 3, y), p(x, y + 3), p(x - 3, y)])
+                metal(scalePlate, [jadeLight, Self.copper])
+                stroke(scalePlate, dark.opacity(0.85), 0.9)
+            }
+            stroke(oval(52, 38, 13, 13), dark, 2.8)
+            metal(oval(53, 39, 11, 11), [ivory, Self.copper])
+            fill(oval(55.5, 41.5, 6, 6), jade)
+            stroke(oval(55.5, 41.5, 6, 6), dark, 0.8)
+            stroke(Path { path in
+                path.move(to: p(58, 71)); path.addLine(to: p(70, 73)); path.addLine(to: p(76, 70))
+            }, Self.copper, 2)
         }
         .accessibilityHidden(true)
     }
