@@ -60,7 +60,7 @@ struct CulturalKeyword: Identifiable, Hashable {
     var id: String { title }
 
     static let food: [Self] = [
-        .init(title: "Con chile", symbol: "flame"),
+        .init(title: "Picante", symbol: "flame"),
         .init(title: "Con carne", symbol: "fork.knife"),
         .init(title: "Puerco", symbol: "pawprint"),
         .init(title: "Pollo", symbol: "bird"),
@@ -106,10 +106,55 @@ struct CulturalKeyword: Identifiable, Hashable {
         }
     }
 
+    static func canonical(_ title: String) -> String {
+        title.compare("Con chile", options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame ? "Picante" : title
+    }
+
     static func symbol(for title: String) -> String {
         (food + drinks + places).first {
-            $0.title.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+            $0.title.compare(canonical(title), options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
         }?.symbol ?? "tag"
+    }
+
+    // Fill older posts only from explicit words in their descriptions.
+    static func displayTags(_ tags: [String], kind: ContributionKind, title: String, details: String) -> [String] {
+        var result: [String] = []
+        func append(_ value: String) {
+            let value = canonical(value)
+            if !result.contains(where: { $0.localizedCaseInsensitiveCompare(value) == .orderedSame }) {
+                result.append(value)
+            }
+        }
+        tags.forEach(append)
+        guard result.count < 3 else { return result }
+        let text = (title + " " + details).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_MX"))
+        let phrases: [String: [String]]
+        switch kind {
+        case .recipe:
+            phrases = ["Picante": ["picante", "con chile", "chiles"], "Con carne": ["carne", "cerdo", "puerco", "pollo", "res"],
+                       "Puerco": ["cerdo", "puerco", "cochinita"], "Pollo": ["pollo"], "Pescado": ["pescado"],
+                       "Mariscos": ["mariscos", "camarón"], "Vegetariano": ["vegetariano", "vegetariana"],
+                       "Dulce": ["dulce"], "Postre": ["postre"], "Maíz": ["maíz"], "Sin chile": ["sin chile"]]
+        case .drink:
+            phrases = ["Con alcohol": ["con alcohol"], "Sin alcohol": ["sin alcohol"], "Agua fresca": ["agua fresca"],
+                       "Caliente": ["caliente"], "Fría": ["fría"], "Dulce": ["dulce"], "Agave": ["agave"],
+                       "Cacao": ["cacao", "chocolate"]]
+        case .place:
+            phrases = ["Cultural": ["cultural", "culturales"], "Histórico": ["histórico", "histórica"],
+                       "Naturaleza": ["naturaleza", "laguna"], "Mercado": ["mercado", "mercados"],
+                       "Gastronómico": ["gastronómico", "cocinas"], "Museo": ["museo"],
+                       "Arqueológico": ["arqueológico"], "Arquitectura": ["arquitectura"]]
+        }
+        for choice in choices(for: kind) where result.count < 3 {
+            guard let words = phrases[choice.title] else { continue }
+            let found = words.contains { word in
+                let normalized = word.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_MX"))
+                let pattern = #"(?<![a-z0-9])"# + NSRegularExpression.escapedPattern(for: normalized) + #"(?![a-z0-9])"#
+                return text.range(of: pattern, options: .regularExpression) != nil
+            }
+            if found { append(choice.title) }
+        }
+        return result
     }
 }
 
@@ -182,12 +227,12 @@ struct CulturalEntry: Identifiable {
     var publishedAt: Date? = nil
 
     static let examples: [CulturalEntry] = [
-        .init(id: "mole-poblano", kind: .recipe, title: "Mole poblano", region: "Puebla", municipality: "Puebla", author: "Cocina de mi tierra", details: "Salsa de chiles, especias y semillas que acompaña platillos de celebración. Cada familia guarda su propia mezcla.", latitude: 19.0414, longitude: -98.2063, imageName: "RecipeCover", tags: ["Con chile", "Con carne"], additionalLocations: [CulturalPlace(id: "mole-poblano-oaxaca", municipality: "Oaxaca de Juárez", region: "Oaxaca", latitude: 17.0732, longitude: -96.7266)]),
-        .init(id: "cochinita-pibil", kind: .recipe, title: "Cochinita pibil", region: "Yucatán", municipality: "Mérida", author: "Sabores yucatecos", details: "Cerdo adobado con achiote y cocinado lentamente. Se suele acompañar con cebolla morada.", latitude: 20.9674, longitude: -89.5926, imageName: nil, tags: ["Con chile", "Con carne"]),
-        .init(id: "oaxaca", kind: .place, title: "Mercados de Oaxaca", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Rutas de Oaxaca", details: "Un recorrido por mercados, cocinas y oficios que cuentan historias de los Valles Centrales.", latitude: 17.0732, longitude: -96.7266, imageName: "PlaceCover"),
-        .init(id: "bacalar", kind: .place, title: "Bacalar", region: "Quintana Roo", municipality: "Bacalar", author: "México por descubrir", details: "Un pueblo junto a una laguna de agua dulce, con paisajes y experiencias de la región.", latitude: 18.6783, longitude: -88.3953, imageName: nil),
-        .init(id: "agua-jamaica", kind: .drink, title: "Agua de jamaica", region: "Veracruz", municipality: "Xalapa", author: "Recetas de familia", details: "Infusión de flor de jamaica, agua y azúcar al gusto. Una bebida presente en muchas mesas mexicanas.", latitude: 19.5438, longitude: -96.9102, imageName: "DrinkCover", tags: ["Sin alcohol", "Agua fresca"]),
-        .init(id: "chocolate-agua", kind: .drink, title: "Chocolate de agua", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Sabores de Oaxaca", details: "Chocolate preparado con agua y batido hasta formar espuma, compartido en reuniones y celebraciones.", latitude: 17.0732, longitude: -96.7266, imageName: nil, tags: ["Sin alcohol", "Caliente"])
+        .init(id: "mole-poblano", kind: .recipe, title: "Mole poblano", region: "Puebla", municipality: "Puebla", author: "Cocina de mi tierra", details: "Salsa de chiles, especias y semillas, servida con pollo en celebraciones. Cada familia guarda su propia mezcla.", latitude: 19.0414, longitude: -98.2063, imageName: "RecipeCover", tags: ["Picante", "Con carne", "Pollo", "Tradicional"], additionalLocations: [CulturalPlace(id: "mole-poblano-oaxaca", municipality: "Oaxaca de Juárez", region: "Oaxaca", latitude: 17.0732, longitude: -96.7266)]),
+        .init(id: "cochinita-pibil", kind: .recipe, title: "Cochinita pibil", region: "Yucatán", municipality: "Mérida", author: "Sabores yucatecos", details: "Cerdo adobado con achiote y cocinado lentamente. Se suele acompañar con cebolla morada.", latitude: 20.9674, longitude: -89.5926, imageName: nil, tags: ["Picante", "Con carne", "Puerco", "Tradicional"]),
+        .init(id: "oaxaca", kind: .place, title: "Mercados de Oaxaca", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Rutas de Oaxaca", details: "Un recorrido por mercados, cocinas y oficios que cuentan historias de los Valles Centrales.", latitude: 17.0732, longitude: -96.7266, imageName: "PlaceCover", tags: ["Mercado", "Cultural", "Gastronómico"]),
+        .init(id: "bacalar", kind: .place, title: "Bacalar", region: "Quintana Roo", municipality: "Bacalar", author: "México por descubrir", details: "Un pueblo junto a una laguna de agua dulce, con paisajes y experiencias de la región.", latitude: 18.6783, longitude: -88.3953, imageName: nil, tags: ["Naturaleza", "Aire libre", "Tradicional"]),
+        .init(id: "agua-jamaica", kind: .drink, title: "Agua de jamaica", region: "Veracruz", municipality: "Xalapa", author: "Recetas de familia", details: "Infusión de flor de jamaica, agua y azúcar al gusto. Una bebida presente en muchas mesas mexicanas.", latitude: 19.5438, longitude: -96.9102, imageName: "DrinkCover", tags: ["Sin alcohol", "Agua fresca", "Fría", "Dulce"]),
+        .init(id: "chocolate-agua", kind: .drink, title: "Chocolate de agua", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Sabores de Oaxaca", details: "Chocolate preparado con agua y batido hasta formar espuma, compartido en reuniones y celebraciones.", latitude: 17.0732, longitude: -96.7266, imageName: nil, tags: ["Sin alcohol", "Caliente", "Cacao", "Tradicional"])
     ]
 }
 
@@ -502,7 +547,7 @@ struct FeedPost: Identifiable {
         longitude = entry.longitude
         photoData = nil
         imageName = entry.imageName
-        tags = entry.tags
+        tags = CulturalKeyword.displayTags(entry.tags, kind: entry.kind, title: entry.title, details: entry.details)
         ownerID = nil
         isNationwide = false
         macroregions = []
@@ -530,7 +575,7 @@ struct FeedPost: Identifiable {
         longitude = contribution.longitude
         photoData = contribution.photoData
         imageName = nil
-        tags = contribution.tags
+        tags = CulturalKeyword.displayTags(contribution.tags, kind: contribution.kind, title: contribution.title, details: contribution.details)
         ownerID = contribution.ownerID
         publishedAt = contribution.createdAt
         isNationwide = contribution.kind == .place ? false : contribution.isNationwide
@@ -584,7 +629,7 @@ struct FeedPost: Identifiable {
     }
 
     func matchesSmartFilter(_ filter: String) -> Bool {
-        tags.contains { $0.localizedCaseInsensitiveCompare(filter) == .orderedSame }
+        tags.contains { CulturalKeyword.canonical($0).localizedCaseInsensitiveCompare(CulturalKeyword.canonical(filter)) == .orderedSame }
     }
 
     private static func normalized(_ value: String) -> String {
