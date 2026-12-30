@@ -187,7 +187,7 @@ struct ContentView: View {
             .tabItem { Label("Inicio", systemImage: "house") }
             .tag(MainTab.feed)
 
-            CultureMapView(posts: posts, memories: journalEntries, onRecordExperience: saveMemory, onAdd: requestContribution)
+            CultureMapView(posts: posts, memories: journalEntries, likeCounts: engagement.likeCounts, onRecordExperience: saveMemory, onAdd: requestContribution)
                 .tabItem { Label("Explorar", systemImage: "map") }
                 .tag(MainTab.map)
 

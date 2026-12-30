@@ -12,9 +12,16 @@ private enum ExplorePresentation {
     case map, list
 }
 
+private enum NearbyOrder: String, CaseIterable {
+    case likes = "Me gusta"
+    case stars = "Mi nota"
+    case distance = "Distancia"
+}
+
 struct CultureMapView: View {
     let posts: [FeedPost]
     let memories: [CulturalMemory]
+    let likeCounts: [String: Int]
     let onRecordExperience: (CulturalMemory) -> Void
     let onAdd: () -> Void
 
@@ -27,6 +34,16 @@ struct CultureMapView: View {
     @State private var detail: MapExperienceTarget?
     @State private var presentation: ExplorePresentation = .map
     @FocusState private var searchFocused: Bool
+    @StateObject private var locationService = NearbyLocationService()
+    @State private var nearbyEnabled = false
+    @State private var radius = 15.0
+    @State private var nearbyOrder: NearbyOrder = .likes
+    @State private var venues: [NearbyVenue] = []
+    @State private var venueDetail: NearbyVenue?
+    @State private var searchingVenues = false
+    @State private var venueSearchFailed = false
+    @State private var searchRevision = 0
+    @State private var locationAlert = false
 
     private static let mexicoRegion = MKCoordinateRegion(
         center: CLLocationCoordinate2D(latitude: 23.6345, longitude: -102.5528),
@@ -41,19 +58,59 @@ struct CultureMapView: View {
         }
     }
 
+    private func distance(to target: MapExperienceTarget) -> CLLocationDistance? {
+        guard nearbyEnabled, let location = locationService.location else { return nil }
+        let coordinate = target.location.coordinate
+        return location.distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
+    }
+
+    private func rating(for target: MapExperienceTarget) -> Int? {
+        memories.first { $0.postID == target.post.id && ($0.locationID == target.location.id || $0.locationID == nil) }?.rating
+    }
+
     private var targets: [MapExperienceTarget] {
-        posts.flatMap { post -> [MapExperienceTarget] in
+        let results = posts.flatMap { post -> [MapExperienceTarget] in
             guard selectedKind == nil || post.kind == selectedKind,
                   smartFilter == nil || post.matchesSmartFilter(smartFilter ?? "") else { return [] }
+            if nearbyEnabled && post.isNationwide { return [] }
             let matchesPost = DestinationSearch.matchesText(appliedQuery, in: [
                 post.title, post.details, post.author, post.tags.joined(separator: " ")
             ].joined(separator: " "))
             return post.mapLocations.compactMap { location in
                 guard appliedQuery.isEmpty || matchesPost ||
                         DestinationSearch.matches(appliedQuery, in: location.displayName) else { return nil }
-                return MapExperienceTarget(post: post, location: location)
+                let target = MapExperienceTarget(post: post, location: location)
+                if nearbyEnabled {
+                    guard let distance = distance(to: target), distance <= radius * 1000 else { return nil }
+                }
+                return target
             }
         }
+        guard nearbyEnabled else { return results }
+        return results.sorted { lhs, rhs in
+            let leftLikes = max(0, likeCounts[lhs.post.id, default: 0])
+            let rightLikes = max(0, likeCounts[rhs.post.id, default: 0])
+            let leftRating = rating(for: lhs) ?? 0
+            let rightRating = rating(for: rhs) ?? 0
+            if nearbyOrder == .stars && leftRating != rightRating { return leftRating > rightRating }
+            if nearbyOrder != .distance && leftLikes != rightLikes { return leftLikes > rightLikes }
+            if nearbyOrder != .distance && leftRating != rightRating { return leftRating > rightRating }
+            let leftDistance = distance(to: lhs) ?? .greatestFiniteMagnitude
+            let rightDistance = distance(to: rhs) ?? .greatestFiniteMagnitude
+            return leftDistance == rightDistance ? lhs.id < rhs.id : leftDistance < rightDistance
+        }
+    }
+
+    private var venueSearchKey: String {
+        guard nearbyEnabled, let location = locationService.location else { return "" }
+        return "\(location.timestamp.timeIntervalSince1970)|\(radius)|\(selectedKind?.rawValue ?? "all")|\(searchRevision)"
+    }
+
+    private func discoveryCard(_ target: MapExperienceTarget) -> some View {
+        MapDiscoveryCard(target: target,
+                         likes: nearbyEnabled ? max(0, likeCounts[target.post.id, default: 0]) : nil,
+                         rating: nearbyEnabled ? rating(for: target) : nil,
+                         distance: distance(to: target))
     }
 
     private var selectedTarget: MapExperienceTarget? {
@@ -99,6 +156,41 @@ struct CultureMapView: View {
             }
             .background { PremiumPageBackground() }
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: $venueDetail) { venue in NearbyVenueDetail(venue: venue) }
+            .alert("Ubicación", isPresented: $locationAlert) {
+                if locationService.status == .denied {
+                    Button("Abrir Configuración") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                } else {
+                    Button("Reintentar") { locationService.request() }
+                }
+                Button("Cancelar", role: .cancel) { stopNearby() }
+            } message: {
+                Text(locationService.message)
+            }
+            .onChange(of: locationService.status) { _, status in
+                if nearbyEnabled && (status == .denied || status == .failed) { locationAlert = true }
+            }
+            .onChange(of: locationService.location?.timestamp) { _, _ in
+                if nearbyEnabled { updateCamera() }
+            }
+            .task(id: venueSearchKey) {
+                guard !venueSearchKey.isEmpty, let location = locationService.location else {
+                    venues = []
+                    searchingVenues = false
+                    venueSearchFailed = false
+                    return
+                }
+                searchingVenues = true
+                venueSearchFailed = false
+                venues = []
+                let results = await NearbyVenueSearch.search(around: location, radius: radius, kind: selectedKind)
+                guard !Task.isCancelled else { return }
+                venues = results.venues
+                venueSearchFailed = results.failed
+                searchingVenues = false
+            }
             .sheet(item: $detail) { target in
                 MapDiscoveryDetail(target: target, memories: memories, onRecordExperience: onRecordExperience)
             }
@@ -136,6 +228,7 @@ struct CultureMapView: View {
             }
 
             searchBar
+            nearbyControls
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -184,6 +277,111 @@ struct CultureMapView: View {
         }
         .padding(.top, 4)
         .zIndex(2)
+    }
+
+    private var nearbyControls: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 10) {
+                Button {
+                    if nearbyEnabled { stopNearby() } else { startNearby() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: nearbyEnabled ? "location.fill" : "location")
+                            .font(.system(size: 14, weight: .semibold))
+                        Text(nearbyEnabled ? "Cerca de mí" : "Explorar cerca de mí")
+                            .font(.subheadline.weight(.semibold))
+                        if nearbyEnabled && (locationService.status == .locating || locationService.status == .requesting) {
+                            ProgressView().tint(AppColors.verde)
+                        }
+                    }
+                    .foregroundStyle(nearbyEnabled ? AppColors.crema : AppColors.verde)
+                    .padding(.horizontal, 13).padding(.vertical, 10)
+                    .background(nearbyEnabled ? AppColors.verdeFondo : AppColors.verde.opacity(0.10), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(nearbyEnabled ? "Desactiva la búsqueda cercana" : "Usa tu ubicación actual")
+                if nearbyEnabled {
+                    Menu {
+                        ForEach([5.0, 15.0, 50.0], id: \.self) { value in
+                            Button {
+                                radius = value
+                                updateCamera()
+                            } label: {
+                                if radius == value { Label("\(Int(value)) km", systemImage: "checkmark") }
+                                else { Text("\(Int(value)) km") }
+                            }
+                        }
+                    } label: {
+                        Label("\(Int(radius)) km", systemImage: "scope")
+                            .font(.caption.weight(.semibold)).foregroundStyle(AppColors.tinta)
+                    }
+                    Spacer(minLength: 0)
+                    Menu {
+                        ForEach(NearbyOrder.allCases, id: \.self) { order in
+                            Button { nearbyOrder = order } label: {
+                                if nearbyOrder == order { Label(order.rawValue, systemImage: "checkmark") }
+                                else { Text(order.rawValue) }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "arrow.up.arrow.down")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(AppColors.verde)
+                            .frame(width: 34, height: 34)
+                            .background(AppColors.verde.opacity(0.1), in: Circle())
+                    }
+                    .accessibilityLabel("Ordenar resultados")
+                }
+                Spacer(minLength: 0)
+            }
+            if nearbyEnabled && !locationService.locality.isEmpty {
+                Label(locationService.locality, systemImage: "mappin.and.ellipse")
+                    .font(.caption.weight(.semibold)).foregroundStyle(AppColors.tinta)
+            }
+            if nearbyEnabled {
+                Text("Ordenar por \(nearbyOrder.rawValue.lowercased()) · Las notas son las que registraste en este dispositivo.")
+                    .font(.caption2).foregroundStyle(AppColors.tinta.opacity(0.62))
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                .fill(LinearGradient(colors: [AppColors.verde.opacity(0.08), AppColors.superficie],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(alignment: .trailing) { NearbyFretwork().frame(width: 100).clipped() }
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var venueSearchNotice: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "wifi.exclamationmark").foregroundStyle(AppColors.oro)
+            Text("No se pudieron consultar los lugares de Apple Maps.")
+                .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.7))
+            Spacer(minLength: 0)
+            Button("Reintentar") { searchRevision += 1 }
+                .font(.caption.weight(.semibold)).foregroundStyle(AppColors.verde)
+        }
+        .padding(12)
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func startNearby() {
+        searchFocused = false
+        query = ""
+        appliedQuery = ""
+        selectedTargetID = nil
+        nearbyEnabled = true
+        locationService.request()
+    }
+
+    private func stopNearby() {
+        nearbyEnabled = false
+        locationService.stop()
+        venues = []
+        selectedTargetID = nil
+        updateCamera()
     }
 
     private var presentationToggle: some View {
@@ -288,6 +486,29 @@ struct CultureMapView: View {
 
     private var map: some View {
         Map(position: $position, selection: $selectedTargetID) {
+            if nearbyEnabled, let location = locationService.location {
+                Annotation("Tu ubicación", coordinate: location.coordinate) {
+                    ZStack {
+                        Circle().fill(AppColors.verde.opacity(0.22)).frame(width: 34, height: 34)
+                        Circle().fill(AppColors.verde).frame(width: 15, height: 15)
+                            .overlay(Circle().stroke(.white, lineWidth: 3))
+                    }
+                    .accessibilityLabel("Tu ubicación")
+                }
+                ForEach(venues) { venue in
+                    Annotation(venue.name, coordinate: venue.coordinate) {
+                        Button { venueDetail = venue } label: {
+                            Image(systemName: venue.kind.symbol)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 31, height: 31)
+                                .background(venue.kind.accentColor, in: Circle())
+                                .overlay(Circle().stroke(.white.opacity(0.8), lineWidth: 1.5))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
             ForEach(targets) { target in
                 Annotation(target.post.title, coordinate: target.location.coordinate, anchor: .bottom) {
                     MapPinBadge(kind: target.post.kind, selected: selectedTargetID == target.id)
@@ -322,7 +543,7 @@ struct CultureMapView: View {
     private var discoveryTray: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("\(targets.count) \(targets.count == 1 ? "hallazgo" : "hallazgos")", systemImage: "sparkle.magnifyingglass")
+                Label(nearbyEnabled ? "\(targets.count) historias · \(venues.count) lugares" : "\(targets.count) \(targets.count == 1 ? "hallazgo" : "hallazgos")", systemImage: "sparkle.magnifyingglass")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(AppColors.tinta)
                 Spacer()
@@ -342,7 +563,7 @@ struct CultureMapView: View {
                     .padding(.horizontal, 18)
             } else if let selectedTarget {
                 Button { detail = selectedTarget } label: {
-                    MapDiscoveryCard(target: selectedTarget)
+                    discoveryCard(selectedTarget)
                 }
                 .buttonStyle(.plain)
                 .padding(.horizontal, 16)
@@ -354,7 +575,7 @@ struct CultureMapView: View {
                                 selectedTargetID = target.id
                                 focus(on: target)
                             } label: {
-                                MapDiscoveryCard(target: target)
+                                discoveryCard(target)
                                     .frame(width: 285)
                             }
                             .buttonStyle(.plain)
@@ -362,6 +583,25 @@ struct CultureMapView: View {
                     }
                     .padding(.horizontal, 16)
                 }
+            }
+            if nearbyEnabled && !venues.isEmpty {
+                Text("También en Apple Maps · sin valoraciones de la app")
+                    .font(.caption2.weight(.semibold)).foregroundStyle(AppColors.tinta.opacity(0.6))
+                    .padding(.horizontal, 18)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(venues) { venue in
+                            Button { venueDetail = venue } label: { NearbyVenueCard(venue: venue).frame(width: 265) }
+                                .buttonStyle(.plain)
+                        }
+                    }.padding(.horizontal, 16)
+                }
+            }
+            if nearbyEnabled && venueSearchFailed {
+                venueSearchNotice.padding(.horizontal, 16)
+            }
+            if nearbyEnabled && searchingVenues {
+                ProgressView("Buscando lugares cercanos…").font(.caption).padding(.horizontal, 18)
             }
         }
         .padding(.vertical, 14)
@@ -379,12 +619,12 @@ struct CultureMapView: View {
                     .font(.title3.weight(.bold))
                     .foregroundStyle(AppColors.tinta)
                     .padding(.vertical, 5)
-                if targets.isEmpty {
+                if targets.isEmpty && (!nearbyEnabled || (venues.isEmpty && !searchingVenues && !venueSearchFailed)) {
                     ContentUnavailableView("Sin resultados", systemImage: "map", description: Text("Prueba otro destino o cambia los filtros."))
                 }
                 ForEach(targets) { target in
                     HStack(spacing: 8) {
-                        Button { detail = target } label: { MapDiscoveryCard(target: target) }
+                        Button { detail = target } label: { discoveryCard(target) }
                             .buttonStyle(.plain)
                         Button {
                             selectedTargetID = target.id
@@ -403,6 +643,18 @@ struct CultureMapView: View {
                     .padding(10)
                     .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
+                if nearbyEnabled && venueSearchFailed { venueSearchNotice }
+                if nearbyEnabled && searchingVenues { ProgressView("Buscando lugares cercanos…") }
+                if nearbyEnabled && !venues.isEmpty {
+                    Text("Lugares de Apple Maps")
+                        .font(.headline).foregroundStyle(AppColors.tinta).padding(.top, 8)
+                    Text("Sin likes ni notas de la app. Ordenados por distancia.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    ForEach(venues) { venue in
+                        Button { venueDetail = venue } label: { NearbyVenueCard(venue: venue) }
+                            .buttonStyle(.plain)
+                    }
+                }
             }
             .padding(16)
             .frame(maxWidth: 620)
@@ -416,6 +668,7 @@ struct CultureMapView: View {
     }
 
     private func applySearch(_ value: String) {
+        if nearbyEnabled { stopNearby() }
         let clean = value.trimmingCharacters(in: .whitespacesAndNewlines)
         query = clean
         appliedQuery = clean
@@ -432,6 +685,16 @@ struct CultureMapView: View {
 
     private func updateCamera() {
         selectedTargetID = nil
+        if nearbyEnabled {
+            guard let coordinate = locationService.location?.coordinate else { return }
+            let latitudeDelta = max(0.08, radius * 2.7 / 111)
+            let longitudeDelta = min(180, latitudeDelta / max(0.2, cos(coordinate.latitude * .pi / 180)))
+            withAnimation(.easeInOut(duration: 0.3)) {
+                position = .region(MKCoordinateRegion(center: coordinate,
+                    span: MKCoordinateSpan(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta)))
+            }
+            return
+        }
         let coordinates = targets.map { $0.location.coordinate }
         guard !coordinates.isEmpty else { return }
         let latitudes = coordinates.map(\.latitude)
@@ -475,6 +738,9 @@ private struct MapPinBadge: View {
 
 private struct MapDiscoveryCard: View {
     let target: MapExperienceTarget
+    var likes: Int? = nil
+    var rating: Int? = nil
+    var distance: CLLocationDistance? = nil
 
     var body: some View {
         HStack(spacing: 12) {
@@ -494,6 +760,19 @@ private struct MapDiscoveryCard: View {
                     .font(.caption)
                     .foregroundStyle(AppColors.tinta.opacity(0.63))
                     .lineLimit(1)
+                if let likes {
+                    HStack(spacing: 8) {
+                        Label("\(likes)", systemImage: "heart.fill").foregroundStyle(AppColors.chile)
+                        if let rating {
+                            Label("\(rating)/5 · tu nota", systemImage: "star.fill").foregroundStyle(AppColors.oro)
+                        } else {
+                            Label("Sin nota", systemImage: "star").foregroundStyle(.secondary)
+                        }
+                        if let distance {
+                            Text(nearbyDistanceLabel(distance)).foregroundStyle(.secondary)
+                        }
+                    }.font(.caption2.weight(.semibold))
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right")
