@@ -149,7 +149,7 @@ struct ContentView: View {
                 .tabItem { Label("Popular", systemImage: "chart.bar.xaxis") }
                 .tag(MainTab.popular)
 
-            ProfileTabView(posts: posts, savedPostIDs: savedPostIDs, onEditProfile: openProfile, onAdd: requestContribution)
+            ProfileTabView(posts: posts, savedPostIDs: savedPostIDs, onEditProfile: openProfile, onAdd: requestContribution, onRecordExperience: saveMemory)
                 .tabItem { Label("Perfil", systemImage: "person.crop.circle") }
                 .tag(MainTab.profile)
         }

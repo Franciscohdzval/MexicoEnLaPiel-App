@@ -32,7 +32,7 @@ enum CulturalJournalStore {
     }
 
     static func upserting(_ entry: CulturalMemory, into entries: [CulturalMemory]) -> [CulturalMemory] {
-        var updated = entries.filter { $0.postID != entry.postID || $0.locationID != entry.locationID }
+        var updated = entries.filter { $0.id != entry.id && ($0.postID != entry.postID || $0.locationID != entry.locationID) }
         updated.insert(entry, at: 0)
         return updated
     }
@@ -49,9 +49,26 @@ struct ExperienceRatingSheet: View {
 
     @State private var rating = 5
     @State private var note = ""
+    @State private var selectedState = ""
+    @State private var selectedLocationID = ""
 
     private var actionTitle: String { post.kind == .place ? "Lo visité" : "Lo probé" }
-    private var effectiveLocation: String { locationOverride ?? post.location }
+    private var chosenLocation: CulturalPlace? {
+        post.mapLocations.first { $0.id == selectedLocationID }
+    }
+
+    private var effectiveLocation: String {
+        if post.isNationwide { return selectedState }
+        return locationOverride ?? chosenLocation?.displayName ?? post.location
+    }
+
+    private var resolvedLocationID: String? {
+        if post.isNationwide {
+            return selectedState.isEmpty ? nil : "state:\(selectedState)"
+        }
+        if let locationID { return locationID }
+        return post.mapLocations.count > 1 ? selectedLocationID : nil
+    }
 
     var body: some View {
         NavigationStack {
@@ -72,6 +89,29 @@ struct ExperienceRatingSheet: View {
                             .foregroundStyle(AppColors.tinta.opacity(0.58))
                     }
                     .padding(.top, 14)
+
+                    if post.isNationwide {
+                        Picker("Estado de la experiencia", selection: $selectedState) {
+                            Text("Selecciona un estado").tag("")
+                            ForEach(MexicanStates.names, id: \.self) { state in
+                                Text(state).tag(state)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .padding(15)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16))
+                    } else if locationOverride == nil && post.mapLocations.count > 1 {
+                        Picker("Ubicación", selection: $selectedLocationID) {
+                            ForEach(post.mapLocations) { place in
+                                Text(place.displayName).tag(place.id)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .padding(15)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16))
+                    }
 
                     HStack(spacing: 13) {
                         Image(systemName: post.kind.symbol)
@@ -148,11 +188,14 @@ struct ExperienceRatingSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Guardar") { save() }
                         .fontWeight(.semibold)
+                        .disabled(post.isNationwide && selectedState.isEmpty)
                 }
             }
             .onAppear {
                 rating = existing?.rating ?? 5
                 note = existing?.note ?? ""
+                selectedLocationID = locationID ?? existing?.locationID ?? post.mapLocations.first?.id ?? ""
+                selectedState = MexicanStates.state(in: locationOverride ?? existing?.location ?? "") ?? ""
             }
         }
         .tint(AppColors.verde)
@@ -171,13 +214,21 @@ struct ExperienceRatingSheet: View {
     }
 
     private func save() {
+        let previousID = existing.flatMap { entry -> String? in
+            if entry.locationID == resolvedLocationID { return entry.id }
+            if entry.locationID == nil &&
+                MexicanStates.normalized(entry.location) == MexicanStates.normalized(effectiveLocation) {
+                return entry.id
+            }
+            return nil
+        }
         let memory = CulturalMemory(
-            id: existing?.id ?? UUID().uuidString,
+            id: previousID ?? UUID().uuidString,
             postID: post.id,
             title: post.title,
             kindRawValue: post.kind.rawValue,
             location: effectiveLocation,
-            locationID: locationID,
+            locationID: resolvedLocationID,
             rating: rating,
             note: note.trimmingCharacters(in: .whitespacesAndNewlines),
             loggedAt: .now
@@ -372,4 +423,89 @@ private enum DiaryFilter {
     case all
     case places
     case tasted
+}
+
+
+enum MexicanStates {
+    static let names = [
+        "Aguascalientes", "Baja California", "Baja California Sur", "Campeche",
+        "Chiapas", "Chihuahua", "Ciudad de México", "Coahuila", "Colima",
+        "Durango", "Estado de México", "Guanajuato", "Guerrero", "Hidalgo",
+        "Jalisco", "Michoacán", "Morelos", "Nayarit", "Nuevo León", "Oaxaca",
+        "Puebla", "Querétaro", "Quintana Roo", "San Luis Potosí", "Sinaloa",
+        "Sonora", "Tabasco", "Tamaulipas", "Tlaxcala", "Veracruz", "Yucatán", "Zacatecas"
+    ]
+
+    static func normalized(_ value: String) -> String {
+        value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "es_MX"))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func state(in value: String) -> String? {
+        let parts = value.components(separatedBy: CharacterSet(charactersIn: ",·|"))
+            .map(normalized)
+        let aliases = ["cdmx": "Ciudad de México", "df": "Ciudad de México",
+                       "edomex": "Estado de México", "coahuila de zaragoza": "Coahuila",
+                       "michoacan de ocampo": "Michoacán", "veracruz de ignacio de la llave": "Veracruz"]
+        for part in parts.reversed() {
+            if let alias = aliases[part] { return alias }
+            if let name = names.first(where: { normalized($0) == part }) { return name }
+        }
+        return nil
+    }
+}
+
+struct DiscoveryProgress {
+    let posts: [FeedPost]
+    let memories: [CulturalMemory]
+    let state: String?
+
+    private var uniquePosts: [FeedPost] {
+        var seen = Set<String>()
+        return posts.filter { seen.insert($0.id).inserted }
+    }
+
+    func available(_ kind: ContributionKind) -> [FeedPost] {
+        uniquePosts.filter { post in
+            guard post.kind == kind else { return false }
+            guard let state else { return true }
+            return post.isNationwide || post.mapLocations.contains { MexicanStates.state(in: $0.region) == state }
+                || MexicanStates.state(in: post.region) == state
+        }
+    }
+
+    func memory(for post: FeedPost) -> CulturalMemory? {
+        memories.first { memory in
+            guard memory.postID == post.id else { return false }
+            guard let state else { return true }
+            if let id = memory.locationID, let place = post.mapLocations.first(where: { $0.id == id }) {
+                return MexicanStates.state(in: place.region) == state
+            }
+            if let recordedState = MexicanStates.state(in: memory.location) {
+                return recordedState == state
+            }
+            return !post.isNationwide && memory.locationID == nil && MexicanStates.state(in: post.region) == state
+        }
+    }
+
+    func discovered(_ kind: ContributionKind) -> Int {
+        available(kind).filter { memory(for: $0) != nil }.count
+    }
+
+    func fraction(_ kind: ContributionKind) -> Double {
+        let count = available(kind).count
+        return count == 0 ? 0 : Double(discovered(kind)) / Double(count)
+    }
+
+    var total: Int { ContributionKind.allCases.reduce(0) { $0 + available($1).count } }
+    var completed: Int { ContributionKind.allCases.reduce(0) { $0 + discovered($1) } }
+    var fraction: Double { total == 0 ? 0 : Double(completed) / Double(total) }
+
+    func location(for post: FeedPost) -> CulturalPlace? {
+        guard !post.isNationwide else { return nil }
+        if let state {
+            return post.mapLocations.first { MexicanStates.state(in: $0.region) == state }
+        }
+        return post.mapLocations.first
+    }
 }
