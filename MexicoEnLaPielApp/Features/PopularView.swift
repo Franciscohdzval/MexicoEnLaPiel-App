@@ -1,12 +1,20 @@
-import Charts
 import SwiftUI
 import UIKit
 
 private struct RankedPost: Identifiable {
     let post: FeedPost
-    let likeCount: Int
-
+    let likes: Int
     var id: String { post.id }
+}
+
+private enum PopularPalette {
+    static func color(for kind: ContributionKind) -> Color {
+        switch kind {
+        case .recipe: return Color(red: 0.96, green: 0.48, blue: 0.37)
+        case .place: return Color(red: 0.20, green: 0.78, blue: 0.56)
+        case .drink: return Color(red: 0.91, green: 0.65, blue: 0.25)
+        }
+    }
 }
 
 struct PopularView: View {
@@ -14,70 +22,56 @@ struct PopularView: View {
     let likeCounts: [String: Int]
 
     @State private var selectedKind: ContributionKind?
+    @State private var selectedPost: RankedPost?
 
-    private var rankedPosts: [RankedPost] {
-        posts
-            .filter { selectedKind == nil || $0.kind == selectedKind }
-            .map { RankedPost(post: $0, likeCount: likeCounts[$0.id, default: 0]) }
-            .filter { $0.likeCount > 0 }
-            .sorted {
-                if $0.likeCount == $1.likeCount { return $0.post.title < $1.post.title }
-                return $0.likeCount > $1.likeCount
-            }
-            .prefix(7)
-            .map { $0 }
+    private var likedPosts: [RankedPost] {
+        posts.compactMap { post in
+            let count = max(0, likeCounts[post.id, default: 0])
+            return count > 0 ? RankedPost(post: post, likes: count) : nil
+        }
+        .sorted {
+            if $0.likes != $1.likes { return $0.likes > $1.likes }
+            if $0.post.title != $1.post.title { return $0.post.title < $1.post.title }
+            return $0.id < $1.id
+        }
     }
 
-    private var totalLikes: Int {
-        posts
-            .filter { selectedKind == nil || $0.kind == selectedKind }
-            .reduce(0) { $0 + likeCounts[$1.id, default: 0] }
+    private var filteredPosts: [RankedPost] {
+        likedPosts.filter { selectedKind == nil || $0.post.kind == selectedKind }
     }
 
-    private var peakLikes: Int { max(rankedPosts.first?.likeCount ?? 0, 1) }
+    private var totalLikes: Int { likedPosts.reduce(0) { $0 + $1.likes } }
+
+    private func likes(for kind: ContributionKind) -> Int {
+        likedPosts.filter { $0.post.kind == kind }.reduce(0) { $0 + $1.likes }
+    }
 
     var body: some View {
         NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 25) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("PULSO DE LA COMUNIDAD")
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(1.7)
-                            .foregroundStyle(AppColors.oro)
-                        Text("Lo que más\nnos gusta.")
-                            .font(.system(size: 35, weight: .semibold, design: .serif))
-                            .tracking(-1)
-                            .foregroundStyle(AppColors.tinta)
-                        Text("Descubre las historias que están conquistando a la comunidad.")
-                            .font(.subheadline)
-                            .lineSpacing(3)
-                            .foregroundStyle(AppColors.tinta.opacity(0.62))
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 20)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    heading
+                    overview
+                    filters
 
-                    HStack(spacing: 12) {
-                        statCard(title: "ME GUSTA", value: "\(totalLikes)", symbol: "heart.fill", tint: AppColors.chile)
-                        statCard(title: "EN EL RANKING", value: "\(rankedPosts.count)", symbol: "chart.bar.fill", tint: AppColors.verde)
-                    }
-                    .padding(.horizontal, 18)
-
-                    categoryFilters
-
-                    if rankedPosts.isEmpty {
+                    if filteredPosts.isEmpty {
                         emptyState
                     } else {
-                        chartCard
+                        rankingChart
                         rankingList
                     }
 
-                    Label("Conteo personal guardado en este dispositivo.", systemImage: "lock.shield")
-                        .font(.caption)
-                        .foregroundStyle(AppColors.tinta.opacity(0.52))
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 24)
+                    if totalLikes > 0 {
+                        distribution
+                    }
+
+                    Label("Los me gusta se guardan en este dispositivo.", systemImage: "lock.shield")
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.tinta.opacity(0.58))
+                        .padding(.bottom, 12)
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
                 .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)
             }
@@ -86,218 +80,292 @@ struct PopularView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(AppColors.crema, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
+            .sheet(item: $selectedPost) { item in
+                postDetail(item)
+            }
         }
     }
 
-    private var categoryFilters: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                categoryChip("Todo", kind: nil)
-                ForEach(ContributionKind.allCases) { kind in
-                    categoryChip(kind.title, kind: kind)
-                }
-            }
-            .padding(.horizontal, 18)
-        }
-    }
-
-    private var chartCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Ranking por likes")
-                    .font(.system(size: 20, weight: .semibold, design: .serif))
-                    .foregroundStyle(AppColors.tinta)
-                Spacer()
-                Label("ME GUSTA", systemImage: "heart.fill")
-                    .font(.system(size: 9, weight: .bold))
-                    .tracking(0.8)
-                    .foregroundStyle(AppColors.chile)
-            }
-
-            if selectedKind == nil {
-                HStack(spacing: 12) {
-                    ForEach(ContributionKind.allCases) { kind in
-                        HStack(spacing: 5) {
-                            Circle().fill(kind.accentColor).frame(width: 7, height: 7)
-                            Text(kind.title)
-                                .font(.system(size: 9, weight: .medium))
-                                .foregroundStyle(AppColors.tinta.opacity(0.58))
-                                .lineLimit(1)
-                        }
-                    }
-                }
-                .padding(.top, 1)
-            }
-
-            Chart(rankedPosts) { item in
-                BarMark(
-                    x: .value("Me gusta", item.likeCount),
-                    y: .value("Publicación", item.post.title)
-                )
-                .foregroundStyle(item.post.kind.accentColor.gradient)
-                .cornerRadius(6)
-                .annotation(position: .trailing, alignment: .center) {
-                    Text("\(item.likeCount)")
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(AppColors.tinta.opacity(0.7))
-                }
-            }
-            .chartXScale(domain: 0...peakLikes)
-            .chartLegend(.hidden)
-            .chartXAxis {
-                AxisMarks(position: .bottom, values: .automatic(desiredCount: 4)) { _ in
-                    AxisGridLine().foregroundStyle(AppColors.linea.opacity(0.7))
-                    AxisValueLabel().foregroundStyle(AppColors.tinta.opacity(0.55))
-                }
-            }
-            .chartYAxis {
-                AxisMarks { _ in
-                    AxisValueLabel().foregroundStyle(AppColors.tinta)
-                }
-            }
-            .chartPlotStyle { plot in
-                plot.padding(.leading, 5).padding(.trailing, 18)
-            }
-            .frame(height: CGFloat(max(rankedPosts.count, 1) * 48))
-            .accessibilityLabel("Gráfico de publicaciones ordenadas por me gusta")
-        }
-        .padding(18)
-        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(AppColors.linea.opacity(0.52), lineWidth: 1))
-        .shadow(color: AppColors.tinta.opacity(0.045), radius: 15, y: 7)
-        .padding(.horizontal, 16)
-    }
-
-    private var rankingList: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Favoritos de la comunidad")
-                    .font(.system(size: 21, weight: .semibold, design: .serif))
-                    .foregroundStyle(AppColors.tinta)
-                Spacer()
-                Image(systemName: "sparkles")
-                    .foregroundStyle(AppColors.oro)
-            }
-            .padding(.horizontal, 20)
-
-            LazyVStack(spacing: 12) {
-                ForEach(Array(rankedPosts.enumerated()), id: \.element.id) { index, item in
-                    rankingRow(item, position: index + 1)
-                }
-            }
-            .padding(.horizontal, 16)
-        }
-    }
-
-    private var emptyState: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: "heart.text.square")
-                .font(.system(size: 26, weight: .light))
-                .foregroundStyle(AppColors.chile)
-                .frame(width: 56, height: 56)
-                .background(AppColors.chile.opacity(0.09), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            Text("El ranking empieza contigo.")
-                .font(.system(size: 21, weight: .semibold, design: .serif))
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Label("TENDENCIAS", systemImage: "waveform.path")
+                .font(.caption.weight(.bold))
+                .tracking(1.6)
+                .foregroundStyle(AppColors.verde)
+            Text("Lo más gustado")
+                .font(.system(.largeTitle, design: .default, weight: .bold))
+                .tracking(-1.3)
                 .foregroundStyle(AppColors.tinta)
-            Text("Cuando marques una historia con Me gusta, aparecerá aquí con su conteo.")
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Explora los favoritos y cómo se reparten los me gusta.")
                 .font(.subheadline)
+                .foregroundStyle(AppColors.tinta.opacity(0.65))
                 .lineSpacing(3)
-                .foregroundStyle(AppColors.tinta.opacity(0.62))
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(AppColors.linea.opacity(0.55), lineWidth: 1))
-        .padding(.horizontal, 18)
     }
 
-    private func statCard(title: String, value: String, symbol: String, tint: Color) -> some View {
+    private var overview: some View {
+        HStack(spacing: 12) {
+            metric("Me gusta", value: totalLikes, symbol: "heart.fill", color: PopularPalette.color(for: .recipe))
+            metric("Publicaciones", value: likedPosts.count, symbol: "chart.bar.xaxis", color: AppColors.verde)
+        }
+    }
+
+    private func metric(_ title: String, value: Int, symbol: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 34, height: 34)
-                .background(tint.opacity(0.11), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            Text(value)
-                .font(.system(size: 28, weight: .semibold, design: .rounded))
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(color)
+                .frame(width: 38, height: 38)
+                .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 13))
+            Text(value.formatted())
+                .font(.system(.largeTitle, design: .rounded, weight: .semibold))
                 .foregroundStyle(AppColors.tinta)
+                .contentTransition(.numericText())
             Text(title)
-                .font(.system(size: 9, weight: .bold))
-                .tracking(1.1)
-                .foregroundStyle(AppColors.tinta.opacity(0.55))
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(AppColors.tinta.opacity(0.65))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(15)
-        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(AppColors.linea.opacity(0.5), lineWidth: 1))
+        .padding(16)
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(AppColors.linea.opacity(0.55), lineWidth: 1))
+        .accessibilityElement(children: .combine)
     }
 
-    private func categoryChip(_ title: String, kind: ContributionKind?) -> some View {
-        let isSelected = selectedKind == kind
+    private var filters: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                filterButton("Todo", kind: nil)
+                ForEach(ContributionKind.allCases) { kind in
+                    filterButton(kind.title, kind: kind)
+                }
+            }
+        }
+        .contentMargins(.trailing, 4)
+    }
+
+    private func filterButton(_ title: String, kind: ContributionKind?) -> some View {
+        let active = selectedKind == kind
         return Button {
-            withAnimation(.snappy(duration: 0.22)) { selectedKind = kind }
+            withAnimation(.easeInOut(duration: 0.2)) { selectedKind = kind }
         } label: {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isSelected ? .white : AppColors.tinta.opacity(0.7))
-                .padding(.horizontal, 15)
-                .padding(.vertical, 9)
-                .background(isSelected ? AppColors.verdeFondo : AppColors.superficie, in: Capsule())
-                .overlay(Capsule().stroke(isSelected ? .clear : AppColors.linea.opacity(0.65), lineWidth: 1))
+                .foregroundStyle(active ? AppColors.crema : AppColors.tinta.opacity(0.75))
+                .padding(.horizontal, 17)
+                .padding(.vertical, 11)
+                .background(active ? AppColors.tinta : AppColors.superficie, in: Capsule())
+                .overlay(Capsule().stroke(active ? .clear : AppColors.linea.opacity(0.65), lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
-    @ViewBuilder
-    private func rankingRow(_ item: RankedPost, position: Int) -> some View {
-        HStack(spacing: 12) {
-            Text(String(format: "%02d", position))
-                .font(.system(size: 12, weight: .bold, design: .rounded))
-                .foregroundStyle(position == 1 ? AppColors.oro : AppColors.tinta.opacity(0.48))
-                .frame(width: 25)
-
-            thumbnail(for: item.post)
-
+    private var rankingChart: some View {
+        let items = Array(filteredPosts.prefix(5))
+        let maximum = max(items.first?.likes ?? 0, 1)
+        return VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.post.title)
-                    .font(.subheadline.weight(.semibold))
+                Text("Ranking por me gusta")
+                    .font(.title3.weight(.bold))
                     .foregroundStyle(AppColors.tinta)
-                    .lineLimit(1)
-                Label(item.post.location.isEmpty ? item.post.kind.title : item.post.location, systemImage: item.post.kind.symbol)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(AppColors.tinta.opacity(0.56))
-                    .lineLimit(1)
+                Text("Las cinco publicaciones con más votos.")
+                    .font(.footnote)
+                    .foregroundStyle(AppColors.tinta.opacity(0.58))
             }
-            Spacer(minLength: 4)
-            Label("\(item.likeCount)", systemImage: "heart.fill")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(AppColors.chile)
+            VStack(spacing: 16) {
+                ForEach(items) { item in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Circle()
+                                .fill(PopularPalette.color(for: item.post.kind))
+                                .frame(width: 8, height: 8)
+                            Text(item.post.title)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppColors.tinta)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
+                            Text(item.likes.formatted())
+                                .font(.subheadline.weight(.bold).monospacedDigit())
+                                .foregroundStyle(AppColors.tinta)
+                        }
+                        GeometryReader { geometry in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(AppColors.linea.opacity(0.55))
+                                Capsule()
+                                    .fill(LinearGradient(
+                                        colors: [PopularPalette.color(for: item.post.kind), PopularPalette.color(for: item.post.kind).opacity(0.72)],
+                                        startPoint: .leading, endPoint: .trailing
+                                    ))
+                                    .frame(width: geometry.size.width * CGFloat(item.likes) / CGFloat(maximum))
+                            }
+                        }
+                        .frame(height: 9)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(item.post.title), \(item.likes) me gusta")
+                }
+            }
         }
-        .padding(12)
-        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(AppColors.linea.opacity(0.42), lineWidth: 1))
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 24))
+        .overlay(RoundedRectangle(cornerRadius: 24).stroke(AppColors.linea.opacity(0.55), lineWidth: 1))
     }
 
-    @ViewBuilder
-    private func thumbnail(for post: FeedPost) -> some View {
-        if let photoData = post.photoData, let image = UIImage(data: photoData) {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 48, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-        } else if let imageName = post.imageName {
-            Image(imageName)
-                .resizable()
-                .scaledToFill()
-                .frame(width: 48, height: 48)
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-        } else {
-            Image(systemName: post.kind.symbol)
-                .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(post.kind.accentColor)
-                .frame(width: 48, height: 48)
-                .background(post.kind.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+    private var rankingList: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Favoritos")
+                .font(.title2.weight(.bold))
+                .foregroundStyle(AppColors.tinta)
+            ForEach(Array(filteredPosts.prefix(7).enumerated()), id: \.element.id) { index, item in
+                Button {
+                    selectedPost = item
+                } label: {
+                    HStack(spacing: 12) {
+                        Text(String(format: "%02d", index + 1))
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(index == 0 ? AppColors.oro : AppColors.tinta.opacity(0.5))
+                            .frame(width: 23)
+                        PopularThumbnail(post: item.post)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.post.title)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppColors.tinta)
+                                .lineLimit(2)
+                            Text(item.post.location.isEmpty ? item.post.kind.title : item.post.location)
+                                .font(.caption)
+                                .foregroundStyle(AppColors.tinta.opacity(0.6))
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: 2)
+                        Label(item.likes.formatted(), systemImage: "heart.fill")
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(PopularPalette.color(for: .recipe))
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 19))
+                    .overlay(RoundedRectangle(cornerRadius: 19).stroke(AppColors.linea.opacity(0.5), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
         }
+    }
+
+    private var distribution: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Distribución de me gusta")
+                .font(.title3.weight(.bold))
+                .foregroundStyle(AppColors.tinta)
+            Text("Todas las categorías")
+                .font(.footnote)
+                .foregroundStyle(AppColors.tinta.opacity(0.6))
+            GeometryReader { geometry in
+                HStack(spacing: 0) {
+                    ForEach(ContributionKind.allCases) { kind in
+                        if likes(for: kind) > 0 {
+                            Rectangle()
+                                .fill(PopularPalette.color(for: kind))
+                                .frame(width: geometry.size.width * CGFloat(likes(for: kind)) / CGFloat(totalLikes))
+                        }
+                    }
+                }
+                .clipShape(Capsule())
+            }
+            .frame(height: 14)
+            .accessibilityHidden(true)
+
+            ForEach(ContributionKind.allCases) { kind in
+                let count = likes(for: kind)
+                let percent = Double(count) / Double(totalLikes)
+                HStack(spacing: 9) {
+                    Circle().fill(PopularPalette.color(for: kind)).frame(width: 10, height: 10)
+                    Text(kind.title)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppColors.tinta)
+                    Spacer()
+                    Text("\(count) · \(percent.formatted(.percent.precision(.fractionLength(0))))")
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(AppColors.tinta.opacity(0.68))
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 24))
+        .overlay(RoundedRectangle(cornerRadius: 24).stroke(AppColors.linea.opacity(0.55), lineWidth: 1))
+    }
+
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: "heart.text.square")
+                .font(.title2)
+                .foregroundStyle(AppColors.verde)
+            Text("Todavía no hay favoritos")
+                .font(.title3.weight(.bold))
+                .foregroundStyle(AppColors.tinta)
+            Text("Marca una publicación con Me gusta para verla en el ranking.")
+                .font(.subheadline)
+                .foregroundStyle(AppColors.tinta.opacity(0.65))
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
+    }
+
+    private func postDetail(_ item: RankedPost) -> some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(item.post.title)
+                        .font(.largeTitle.bold())
+                    Label(item.post.location, systemImage: "mappin.and.ellipse")
+                        .font(.subheadline)
+                    Text(item.post.details)
+                        .font(.body)
+                    Label("\(item.likes) me gusta", systemImage: "heart.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(PopularPalette.color(for: .recipe))
+                }
+                .foregroundStyle(AppColors.tinta)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+            }
+            .background { PremiumPageBackground() }
+            .navigationTitle("Publicación")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Cerrar") { selectedPost = nil }
+                }
+            }
+        }
+    }
+}
+
+private struct PopularThumbnail: View {
+    let post: FeedPost
+
+    var body: some View {
+        Group {
+            if let data = post.photoData, let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else if let name = post.imageName {
+                Image(name).resizable().scaledToFill()
+            } else {
+                Image(systemName: post.kind.symbol)
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(PopularPalette.color(for: post.kind))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(PopularPalette.color(for: post.kind).opacity(0.13))
+            }
+        }
+        .frame(width: 50, height: 50)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .accessibilityHidden(true)
     }
 }
