@@ -888,6 +888,7 @@ private struct FeaturedStoryCard: View {
     let onOpenDetail: () -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
         ZStack(alignment: .bottomLeading) {
             cover
                 .contentShape(Rectangle())
@@ -908,9 +909,6 @@ private struct FeaturedStoryCard: View {
                 }.buttonStyle(.plain)
                 Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
                     .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.88))
-                if !post.tags.isEmpty {
-                    KeywordStrip(tags: post.tags, onImage: true)
-                }
                 Button(action: onOpenAuthor) {
                     Label(post.author, systemImage: "person.crop.circle")
                         .font(.caption.weight(.semibold)).foregroundStyle(.white)
@@ -963,7 +961,15 @@ private struct FeaturedStoryCard: View {
             }
             .padding(14)
         }
-        .frame(height: 320).clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
+        .frame(height: 320).clipped()
+        if !post.tags.isEmpty {
+            KeywordStrip(tags: post.tags)
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppColors.superficie)
+        }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 27, style: .continuous).stroke(.white.opacity(0.55), lineWidth: 1))
         .shadow(color: AppColors.verde.opacity(0.14), radius: 22, y: 12)
     }
@@ -980,24 +986,67 @@ private struct FeaturedStoryCard: View {
     }
 }
 
+// Wrap classifiers so every label remains visible on narrow screens.
+private struct KeywordWrapLayout: Layout {
+    var spacing: CGFloat = 6
+
+    private func arrange(subviews: Subviews, width: CGFloat) -> (CGSize, [CGPoint]) {
+        var positions: [CGPoint] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var usedWidth: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0 && x + size.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            positions.append(CGPoint(x: x, y: y))
+            usedWidth = max(usedWidth, x + size.width)
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return (CGSize(width: usedWidth, height: y + rowHeight), positions)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(subviews: subviews, width: proposal.width ?? .greatestFiniteMagnitude).0
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let positions = arrange(subviews: subviews, width: bounds.width).1
+        for (index, subview) in subviews.enumerated() {
+            let point = positions[index]
+            subview.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y),
+                          anchor: .topLeading, proposal: .unspecified)
+        }
+    }
+}
+
 private struct KeywordStrip: View {
     let tags: [String]
-    var onImage = false
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 7) {
+            Text("CLASIFICADORES")
+                .font(.system(size: 9, weight: .bold))
+                .tracking(1.1)
+                .foregroundStyle(AppColors.tinta.opacity(0.55))
+            KeywordWrapLayout {
                 ForEach(tags, id: \.self) { tag in
                     Label(tag, systemImage: CulturalKeyword.symbol(for: tag))
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(onImage ? .white : AppColors.tinta.opacity(0.82))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .background(onImage ? Color.black.opacity(0.55) : AppColors.superficieElevada, in: Capsule())
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppColors.tinta.opacity(0.88))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(AppColors.superficieElevada, in: Capsule())
+                        .overlay(Capsule().strokeBorder(AppColors.linea.opacity(0.45), lineWidth: 1))
                 }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .contain)
     }
 }
 
