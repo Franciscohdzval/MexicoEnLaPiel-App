@@ -6,7 +6,7 @@ Aplicación iOS en SwiftUI para descubrir y compartir platillos, bebidas y desti
 
 La primera beta comunitaria está conectada a [México en la Piel en Alwaysdata](https://mexicoenlapiel.alwaysdata.net/health). El servicio HTTPS utiliza PostgreSQL para cuentas, publicaciones e interacciones compartidas. Las publicaciones nuevas pasan por revisión antes de aparecer para toda la comunidad.
 
-En una compilación Debug para iPhone, la dirección de Alwaysdata está configurada por defecto. En Perfil → Cuenta comunitaria puedes comprobar la conexión. Los moderadores autorizados acceden a Perfil → ⚙️ → Administración → Revisar publicaciones.
+En una compilación Debug para iPhone, la dirección de Alwaysdata está configurada por defecto. En Perfil → Cuenta comunitaria puedes comprobar la conexión. Los moderadores autorizados acceden a Perfil → ⚙️ → Administración → Revisar publicaciones. La cuenta de moderación inicial es `@fhzv`.
 
 La beta requiere conexión a internet para las funciones comunitarias. La recuperación por correo necesita configurar SMTP. Antes de un lanzamiento comercial, revisa las condiciones del plan de alojamiento y la [guía de lanzamiento](docs/production-readiness.md).
 
