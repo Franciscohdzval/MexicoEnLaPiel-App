@@ -7,13 +7,10 @@ Aplicación iOS en SwiftUI para descubrir y compartir platillos, bebidas y desti
 Desde la raíz del repositorio, con Python 3 instalado
 
 ~~~sh
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements.txt
-python -m backend.server
+bash scripts/start-community-dev.sh
 ~~~
 
-Deja esa terminal abierta. Abre `MexicoEnLaPielApp.xcodeproj` en Xcode, selecciona un simulador iPhone y pulsa Run con la configuración Debug. El simulador usa `http://127.0.0.1:8080` por defecto. En Perfil puedes crear dos cuentas sucesivamente para comprobar publicaciones, comentarios y favoritos. Las publicaciones nuevas esperan aprobación.
+Deja esa terminal abierta. El script prepara el entorno e inicia el servicio local. Abre `MexicoEnLaPielApp.xcodeproj` en Xcode, selecciona un simulador iPhone y pulsa Run con la configuración Debug. En Perfil → Cuenta comunitaria verás el estado de conexión. En un iPhone físico se necesita una dirección HTTPS accesible desde el teléfono. Debug permite configurarla en Cuenta comunitaria. Las publicaciones nuevas esperan aprobación.
 
 En otra terminal, desde la raíz y con el mismo entorno virtual
 

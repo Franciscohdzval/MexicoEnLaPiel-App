@@ -139,8 +139,8 @@ final class RemoteCommunity: ObservableObject {
         let configured = Bundle.main.object(forInfoDictionaryKey: "CommunityAPIBaseURL") as? String ?? ""
         let saved = UserDefaults.standard.string(forKey: "community.apiURL") ?? configured
         baseURL = Self.validURL(saved)
-        #if DEBUG
-        if baseURL == nil { baseURL = URL(string: "http://127.0.0.1:8080") }
+        #if DEBUG && targetEnvironment(simulator)
+        if baseURL == nil { baseURL = URL(string: "http://localhost:8080") }
         #endif
     }
 
@@ -168,7 +168,7 @@ final class RemoteCommunity: ObservableObject {
         NSError(domain: "MexicoCommunity", code: 1, userInfo: [NSLocalizedDescriptionKey: text])
     }
 
-    private func request(_ path: String, method: String = "GET", body: [String: Any]? = nil, query: [URLQueryItem] = []) async throws -> Data {
+    private func request(_ path: String, method: String = "GET", body: [String: Any]? = nil, query: [URLQueryItem] = [], timeout: TimeInterval = 20) async throws -> Data {
         guard let baseURL else { throw failure("Configura la dirección HTTPS del servicio comunitario.") }
         let endpoint = baseURL.appendingPathComponent(String(path.drop(while: { $0 == "/" })))
         var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false)!
@@ -176,13 +176,24 @@ final class RemoteCommunity: ObservableObject {
         guard let url = components.url else { throw failure("Dirección inválida.") }
         var req = URLRequest(url: url)
         req.httpMethod = method
-        req.timeoutInterval = 30
+        req.timeoutInterval = timeout
         if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
         if let body {
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await URLSession.shared.data(for: req)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: req)
+        } catch let error as URLError {
+            switch error.code {
+            case .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .timedOut, .notConnectedToInternet:
+                throw failure("No se pudo conectar al servidor comunitario. Comprueba que esté iniciado y que la dirección sea correcta.")
+            default:
+                throw failure("No se pudo establecer una conexión segura con el servidor. " + error.localizedDescription)
+            }
+        }
         guard let http = response as? HTTPURLResponse else { throw failure("Respuesta inválida.") }
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSONDecoder().decode(APIErrorResponse.self, from: data).error) ?? "No se pudo completar la solicitud."
@@ -194,6 +205,14 @@ final class RemoteCommunity: ObservableObject {
     private func json<T: Decodable>(_ type: T.Type, _ path: String, method: String = "GET",
                                     body: [String: Any]? = nil) async throws -> T {
         try JSONDecoder().decode(type, from: await request(path, method: method, body: body))
+    }
+
+    func checkConnection() async throws {
+        struct Health: Decodable { let ok: Bool }
+        let data = try await request("/health", timeout: 5)
+        guard (try? JSONDecoder().decode(Health.self, from: data).ok) == true else {
+            throw failure("La dirección no corresponde al servicio de México en la Piel.")
+        }
     }
 
     func start() async {
@@ -260,7 +279,7 @@ final class RemoteCommunity: ObservableObject {
         let remoteSaved = (try? JSONDecoder().decode(Set<String>.self, from: Data(base64Encoded: response.state?["saved"] ?? "") ?? Data())) ?? []
         defaults.set((try? JSONEncoder().encode(localSaved.union(remoteSaved))) ?? Data(), forKey: "saved.postIDs.v1")
         schedulePrivateState()
-        await refresh()
+        Task { await refresh() }
     }
 
     func restoreProfile() {
@@ -436,11 +455,33 @@ struct RemoteAccountView: View {
     @State private var registering = false
     @State private var busy = false
     @State private var message = ""
+    @State private var connectionStatus = "Comprobando conexión…"
+    @State private var connectionAvailable = false
+    @State private var checkingConnection = false
     @State private var confirmingDelete = false
     var onAuthenticated: (() -> Void)? = nil
 
     var body: some View {
         Form {
+            Section {
+                HStack(spacing: 10) {
+                    if checkingConnection { ProgressView() }
+                    else { Image(systemName: connectionAvailable ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(connectionAvailable ? .green : .orange) }
+                    Text(connectionStatus).font(.footnote)
+                }
+                if !connectionAvailable {
+                    Button("Reintentar conexión") { Task { await checkConnection() } }
+                        .disabled(checkingConnection || busy)
+                    #if DEBUG && targetEnvironment(simulator)
+                    Text("En el Mac, inicia el servicio con bash scripts/start-community-dev.sh. Mantén abierta la terminal.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    #else
+                    Text("Se necesita un servidor HTTPS configurado para usar las cuentas.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    #endif
+                }
+            } header: { Text("Conexión comunitaria") }
             if let user = service.user {
                 Section("Cuenta comunitaria") {
                     Text(user.name)
@@ -464,8 +505,13 @@ struct RemoteAccountView: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("Contraseña", text: $password)
                         .textContentType(registering ? .newPassword : .password)
-                    Button(registering ? "Crear cuenta" : "Entrar") { authenticate() }
-                        .disabled(busy || email.isEmpty || password.count < 8 || (registering && (name.isEmpty || handle.isEmpty)))
+                    Button { authenticate() } label: {
+                        HStack {
+                            if busy { ProgressView().padding(.trailing, 4) }
+                            Text(busy ? "Conectando…" : (registering ? "Crear cuenta" : "Entrar"))
+                        }
+                    }
+                    .disabled(busy || email.isEmpty || password.count < 8 || (registering && (name.isEmpty || handle.isEmpty)))
                     if !registering {
                         NavigationLink("Recuperar contraseña") { CommunityPasswordView(mode: .reset) }
                     }
@@ -480,7 +526,11 @@ struct RemoteAccountView: View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                 Button("Guardar y conectar") {
                     Task {
-                        do { try service.setURL(endpoint); await service.start(); message = service.connectionMessage.isEmpty ? "Conectado." : service.connectionMessage }
+                        do {
+                            try service.setURL(endpoint)
+                            await checkConnection()
+                            if connectionAvailable { await service.start() }
+                        }
                         catch { message = error.localizedDescription }
                     }
                 }
@@ -488,13 +538,30 @@ struct RemoteAccountView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             #endif
-            if !message.isEmpty { Section { Text(message).foregroundStyle(.secondary) } }
         }
         .navigationTitle("Cuenta comunitaria")
         .onAppear { endpoint = service.baseURL?.absoluteString ?? "" }
+        .task { await checkConnection() }
+        .alert("Cuenta comunitaria", isPresented: Binding(get: { !message.isEmpty }, set: { if !$0 { message = "" } })) {
+            Button("Aceptar", role: .cancel) { message = "" }
+        } message: { Text(message) }
         .confirmationDialog("¿Eliminar definitivamente tu cuenta y contenido?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Eliminar cuenta", role: .destructive) { performSignOut(delete: true) }
             Button("Cancelar", role: .cancel) {}
+        }
+    }
+
+    @MainActor
+    private func checkConnection() async {
+        checkingConnection = true
+        defer { checkingConnection = false }
+        do {
+            try await service.checkConnection()
+            connectionAvailable = true
+            connectionStatus = "Servidor comunitario conectado."
+        } catch {
+            connectionAvailable = false
+            connectionStatus = error.localizedDescription
         }
     }
 
@@ -503,10 +570,16 @@ struct RemoteAccountView: View {
         Task {
             defer { busy = false }
             do {
-                try await service.authenticate(email: email, password: password,
-                                               name: registering ? name : nil, handle: registering ? handle : nil)
+                await checkConnection()
+                guard connectionAvailable else { message = connectionStatus; return }
+                let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+                let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let cleanHandle = handle.trimmingCharacters(in: .whitespacesAndNewlines)
+                try await service.authenticate(email: cleanEmail, password: password,
+                                               name: registering ? cleanName : nil, handle: registering ? cleanHandle : nil)
                 password = ""
-                onAuthenticated?()
+                if let onAuthenticated { onAuthenticated() }
+                else { message = registering ? "Cuenta creada correctamente." : "Sesión iniciada." }
             } catch { message = error.localizedDescription }
         }
     }
