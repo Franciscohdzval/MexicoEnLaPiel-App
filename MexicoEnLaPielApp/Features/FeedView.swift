@@ -768,7 +768,7 @@ struct FeedView: View {
             }
         } label: {
             HStack(spacing: 7) {
-                CulturalCategoryIcon(kind: kind, size: 19)
+                CulturalCategoryIllustration(kind: kind, size: 27)
                 Text(title).font(.subheadline.weight(.semibold))
             }
                 .foregroundStyle(isSelected ? .white : AppColors.tinta.opacity(0.78))

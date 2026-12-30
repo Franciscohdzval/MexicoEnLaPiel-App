@@ -464,7 +464,7 @@ struct CultureMapView: View {
         } label: {
             HStack(spacing: 7) {
                 if let kind {
-                    CulturalCategoryIcon(kind: kind, size: 19)
+                    CulturalCategoryIllustration(kind: kind, size: 27)
                 } else {
                     Image(systemName: symbol)
                 }
