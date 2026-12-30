@@ -34,6 +34,7 @@ private struct NearbyFeedMatch: Identifiable {
 
 struct FeedView: View {
     let posts: [FeedPost]
+    let pendingPosts: [FeedPost]
     let likedPostIDs: Set<String>
     let likeCounts: [String: Int]
     let onToggleLike: (String) -> Void
@@ -132,6 +133,10 @@ struct FeedView: View {
         return CulturalKeyword.choices(for: selectedKind).map(\.title)
     }
 
+    private var visiblePendingPosts: [FeedPost] {
+        pendingPosts.filter { selectedKind == nil || $0.kind == selectedKind }
+    }
+
     private var featuredPost: FeedPost? {
         guard let first = visiblePosts.first, first.kind != .place else { return nil }
         return first
@@ -205,6 +210,20 @@ struct FeedView: View {
                         if nearbyEnabled {
                             nearbyHomeResults
                         } else {
+                            if !visiblePendingPosts.isEmpty {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    Label("Tus historias en revisión", systemImage: "clock")
+                                        .font(.headline)
+                                        .foregroundStyle(AppColors.tinta)
+                                    Text("Solo tú puedes verlas aquí. La comunidad las verá cuando se aprueben.")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    ForEach(visiblePendingPosts) { post in
+                                        PendingPublicationPreview(post: post, onOpenProfile: onOpenProfile)
+                                    }
+                                }
+                                .padding(.horizontal, 18)
+                            }
                             if let featuredPost {
                                 FeaturedStoryCard(
                                     post: featuredPost,
@@ -1048,6 +1067,42 @@ private struct KeywordStrip: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+}
+
+private struct PendingPublicationPreview: View {
+    let post: FeedPost
+    let onOpenProfile: () -> Void
+
+    var body: some View {
+        Button(action: onOpenProfile) {
+            HStack(spacing: 14) {
+                if let data = post.photoData, let image = UIImage(data: data) {
+                    Image(uiImage: image)
+                        .resizable().scaledToFill()
+                        .frame(width: 76, height: 76).clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                } else {
+                    CulturalCategoryIcon(kind: post.kind, size: 32)
+                        .frame(width: 76, height: 76)
+                        .background(AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 14))
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(post.title).font(.headline).foregroundStyle(AppColors.tinta)
+                    Label("Pendiente de revisión", systemImage: "clock")
+                        .font(.caption.weight(.semibold)).foregroundStyle(AppColors.oro)
+                    Text("Ver en mi perfil").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Abre tu perfil para ver esta publicación pendiente")
     }
 }
 

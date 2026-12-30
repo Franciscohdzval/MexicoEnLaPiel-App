@@ -54,6 +54,11 @@ struct ContentView: View {
         posts.filter { $0.publicationStatus == "published" }
     }
 
+    private var ownPendingPosts: [FeedPost] {
+        guard let userID = community.user?.id else { return [] }
+        return community.posts.filter { $0.ownerID == userID && $0.publicationStatus == "pending" }
+    }
+
     private var engagement: EngagementSnapshot {
         var snapshot = (try? JSONDecoder().decode(EngagementSnapshot.self, from: engagementData)) ?? EngagementSnapshot()
         snapshot.likeCounts = snapshot.likeCounts.filter { $0.key.hasPrefix("local-") }
@@ -182,7 +187,7 @@ struct ContentView: View {
         .sheet(isPresented: $showingContributionForm) {
             ContributionForm(defaultAuthorName: profileName, defaultOwnerID: profileID) { contribution in
                 try await community.publish(contribution)
-                selectedTab = .profile
+                selectedTab = .feed
             }
         }
         .sheet(isPresented: $showingCommunityAccount, onDismiss: {
@@ -279,6 +284,7 @@ struct ContentView: View {
         )) {
             FeedView(
                 posts: publicPosts,
+                pendingPosts: ownPendingPosts,
                 likedPostIDs: engagement.likedPostIDs,
                 likeCounts: engagement.likeCounts,
                 onToggleLike: toggleLike,

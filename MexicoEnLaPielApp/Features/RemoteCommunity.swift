@@ -341,7 +341,10 @@ final class RemoteCommunity: ObservableObject {
             "tags": contribution.tags, "locations": locationJSON, "nationwide": contribution.isNationwide,
             "macroregions": (contribution.macroregionsRawValue ?? "").split(separator: "|").map(String.init),
             "photo": photo.base64EncodedString()]
-        _ = try await json(PostResponse.self, "/v1/posts", method: "POST", body: body)
+        let response = try await json(PostResponse.self, "/v1/posts", method: "POST", body: body)
+        images[response.post.id] = photo
+        posts.removeAll { $0.id == response.post.id }
+        posts.insert(FeedPost(remote: response.post, image: photo), at: 0)
         await refresh()
     }
 
