@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PhotosUI
 
 struct ProfileView: View {
     let posts: [FeedPost]
@@ -8,18 +9,40 @@ struct ProfileView: View {
     @AppStorage("userProfile.id") private var savedOwnerID = ""
     @AppStorage("userProfile.handle") private var savedHandle = ""
     @AppStorage("userProfile.bio") private var savedBio = ""
+    @AppStorage("userProfile.city") private var savedCity = ""
+    @AppStorage("userProfile.website") private var savedWebsite = ""
+    @AppStorage("userProfile.email") private var savedEmail = ""
+    @AppStorage("userProfile.avatar") private var savedAvatar = Data()
     @AppStorage("appearance.darkMode") private var isDarkAppearance = true
     @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
 
     @State private var name = ""
     @State private var handle = ""
     @State private var bio = ""
+    @State private var city = ""
+    @State private var website = ""
+    @State private var email = ""
+    @State private var avatar = Data()
+    @State private var photoItem: PhotosPickerItem?
+    @State private var photoLoading = false
+    @State private var loadedDraft = false
 
     let onSave: () -> Void
     let onCancel: () -> Void
 
     private var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        (normalizedHandle.isEmpty || normalizedHandle.range(of: #"^[a-zA-Z0-9._]{3,30}$"#, options: .regularExpression) != nil) &&
+        (website.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || Self.validWebsite(website) != nil) &&
+        (email.isEmpty || (email.contains("@") && email.contains("."))) && !photoLoading
+    }
+
+    private static func validWebsite(_ value: String) -> String? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let candidate = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        guard let url = URL(string: candidate), url.scheme?.lowercased() == "https",
+              let host = url.host, host.contains(".") else { return nil }
+        return url.absoluteString
     }
 
     private var ownedPosts: [FeedPost] {
@@ -52,12 +75,17 @@ struct ProfileView: View {
                     .padding(.top, 14)
 
                     HStack(spacing: 15) {
-                        ZStack {
-                            Circle().fill(AppColors.verdeFondo).frame(width: 68, height: 68)
-                            Text(name.trimmingCharacters(in: .whitespacesAndNewlines).first.map { String($0).uppercased() } ?? "✦")
-                                .font(.system(size: 25, weight: .medium, design: .serif))
-                                .foregroundStyle(.white)
+                        PhotosPicker(selection: $photoItem, matching: .images) {
+                            ProfileAvatar(name: name, data: avatar)
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: "camera.fill")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(6).background(AppColors.verde, in: Circle())
+                                }
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Cambiar foto de perfil")
                         VStack(alignment: .leading, spacing: 4) {
                             Text(name.isEmpty ? "Tu nombre" : name)
                                 .font(.headline)
@@ -71,6 +99,35 @@ struct ProfileView: View {
                     .padding(18)
                     .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(AppColors.linea.opacity(0.6), lineWidth: 1))
+                    if !avatar.isEmpty {
+                        Button("Quitar foto") {
+                            photoItem = nil
+                            avatar = Data()
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppColors.verde)
+                    }
+
+                    NavigationLink {
+                        LocalPasswordSettings()
+                    } label: {
+                        HStack(spacing: 13) {
+                            Image(systemName: "lock.shield")
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(AppColors.verde)
+                                .frame(width: 42, height: 42)
+                                .background(AppColors.verde.opacity(0.11), in: RoundedRectangle(cornerRadius: 14))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Cuenta y contraseña").font(.subheadline.weight(.semibold))
+                                Text("Protección en este dispositivo").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                        }
+                        .foregroundStyle(AppColors.tinta)
+                        .padding(14).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20))
+                    }
+                    .buttonStyle(.plain)
 
                     NavigationLink {
                         CulturalDiaryView(posts: posts)
@@ -82,10 +139,10 @@ struct ProfileView: View {
                                 .frame(width: 42, height: 42)
                                 .background(AppColors.oro.opacity(0.11), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("Mi diario cultural")
+                                Text("Mis experiencias")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(AppColors.tinta)
-                                Text("\(diaryCount) recuerdos · visitas y sabores")
+                                Text("\(diaryCount) experiencias registradas")
                                     .font(.caption)
                                     .foregroundStyle(AppColors.tinta.opacity(0.56))
                             }
@@ -164,6 +221,28 @@ struct ProfileView: View {
                             .padding(16)
                             .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
 
+                        if !normalizedHandle.isEmpty && normalizedHandle.range(of: #"^[a-zA-Z0-9._]{3,30}$"#, options: .regularExpression) == nil {
+                            Text("Usa de 3 a 30 letras, números, puntos o guiones bajos.")
+                                .font(.caption).foregroundStyle(.red)
+                        }
+                        fieldLabel("Ciudad", note: "Visible al compartir")
+                        TextField("Por ejemplo, Oaxaca", text: $city)
+                            .textContentType(.addressCity)
+                            .padding(16).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17))
+                        fieldLabel("Sitio web", note: "Opcional")
+                        TextField("https://", text: $website)
+                            .textContentType(.URL).keyboardType(.URL)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .padding(16).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17))
+                        if !website.isEmpty && Self.validWebsite(website) == nil {
+                            Text("Introduce una dirección web HTTPS válida.").font(.caption).foregroundStyle(.red)
+                        }
+                        fieldLabel("Correo privado", note: "Solo en este dispositivo")
+                        TextField("tu@ejemplo.com", text: $email)
+                            .textContentType(.emailAddress).keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .padding(16).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17))
+
                         fieldLabel("Sobre ti", note: "Opcional")
                         TextField("¿Qué tradición te gustaría compartir?", text: $bio, axis: .vertical)
                             .lineLimit(3...5)
@@ -196,9 +275,24 @@ struct ProfileView: View {
                 }
             }
             .onAppear {
+                guard !loadedDraft else { return }
+                loadedDraft = true
                 name = savedName
                 handle = savedHandle
                 bio = savedBio
+                city = savedCity
+                website = savedWebsite
+                email = savedEmail
+                avatar = savedAvatar
+            }
+            .task(id: photoItem) {
+                guard let photoItem else { return }
+                photoLoading = true
+                defer { photoLoading = false }
+                if let data = try? await photoItem.loadTransferable(type: Data.self),
+                   let resized = ProfileAvatar.resized(data), !Task.isCancelled {
+                    avatar = resized
+                }
             }
         }
         .tint(AppColors.verde)
@@ -228,6 +322,10 @@ struct ProfileView: View {
         }
         savedHandle = normalizedHandle
         savedBio = bio.trimmingCharacters(in: .whitespacesAndNewlines)
+        savedCity = city.trimmingCharacters(in: .whitespacesAndNewlines)
+        savedWebsite = Self.validWebsite(website) ?? ""
+        savedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        savedAvatar = avatar
         onSave()
     }
 
@@ -257,9 +355,18 @@ struct ProfileView: View {
     }
 }
 
-private enum ProfileCollection: String {
-    case posts
-    case saved
+private enum ProfileSection: String, CaseIterable {
+    case posts = "Publicaciones"
+    case discovery = "Descubrimiento"
+    case saved = "Guardados"
+
+    var symbol: String {
+        switch self {
+        case .posts: return "square.grid.3x3"
+        case .discovery: return "chart.donut"
+        case .saved: return "bookmark"
+        }
+    }
 }
 
 struct ProfileTabView: View {
@@ -267,139 +374,172 @@ struct ProfileTabView: View {
     let savedPostIDs: Set<String>
     let onEditProfile: () -> Void
     let onAdd: () -> Void
+    let onRecordExperience: (CulturalMemory) -> Void
 
     @AppStorage("userProfile.name") private var name = ""
     @AppStorage("userProfile.handle") private var handle = ""
     @AppStorage("userProfile.bio") private var bio = ""
+    @AppStorage("userProfile.city") private var city = ""
+    @AppStorage("userProfile.website") private var website = ""
+    @AppStorage("userProfile.avatar") private var avatar = Data()
     @AppStorage("userProfile.id") private var ownerID = ""
     @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
-    @State private var selectedCollection: ProfileCollection = .posts
+    @State private var section: ProfileSection = .posts
+    @AppStorage("profile.discovery.state") private var state = "Todo México"
+    @State private var selectedPost: FeedPost?
+    @State private var sharingProfile: SharedCultureProfile?
+    @State private var invitingProfile: SharedCultureProfile?
 
+    private var memories: [CulturalMemory] { CulturalJournalStore.entries(from: journalData) }
+    private var progress: DiscoveryProgress {
+        DiscoveryProgress(posts: posts, memories: memories, state: state == "Todo México" ? nil : state)
+    }
     private var ownedPosts: [FeedPost] {
         posts.filter { post in
             if let postOwnerID = post.ownerID, !ownerID.isEmpty {
                 return postOwnerID == ownerID
             }
-            return post.author.localizedCaseInsensitiveCompare(name) == .orderedSame
+            return !name.isEmpty && post.author.localizedCaseInsensitiveCompare(name) == .orderedSame
         }
     }
-
-    private var memoriesCount: Int {
-        CulturalJournalStore.entries(from: journalData).count
+    private var overallProgress: DiscoveryProgress {
+        DiscoveryProgress(posts: posts, memories: memories, state: nil)
     }
 
-    private var savedPosts: [FeedPost] {
-        posts.filter { savedPostIDs.contains($0.id) }
+    private func makeSharedProfile() -> SharedCultureProfile {
+        var profile = SharedCultureProfile(
+            id: ownerID, name: name, handle: handle, bio: bio,
+            posts: ownedPosts.map(SharedCulturePost.init),
+            level: CulturalLevel.current(fraction: overallProgress.fraction).id,
+            completion: overallProgress.fraction
+        )
+        profile.avatar = avatar.isEmpty ? nil : avatar
+        profile.city = city.isEmpty ? nil : city
+        profile.website = website.isEmpty ? nil : website
+        return profile
     }
 
-    private var galleryPosts: [FeedPost] {
-        selectedCollection == .posts ? ownedPosts : savedPosts
-    }
+    private func prepareProfileShare() { sharingProfile = makeSharedProfile() }
 
-    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+    private var savedPosts: [FeedPost] { posts.filter { savedPostIDs.contains($0.id) } }
+    private var gallery: [FeedPost] { section == .saved ? savedPosts : ownedPosts }
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 5), count: 3)
 
     var body: some View {
         NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 22) {
-                    HStack(alignment: .top, spacing: 15) {
-                        ZStack {
-                            Circle().fill(AppColors.verdeFondo).frame(width: 76, height: 76)
-                            Text(name.first.map { String($0).uppercased() } ?? "✦")
-                                .font(.system(size: 28, weight: .medium, design: .serif))
-                                .foregroundStyle(AppColors.crema)
-                        }
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(name.isEmpty ? "Tu perfil cultural" : name)
-                                .font(.system(size: 25, weight: .semibold, design: .serif))
-                                .foregroundStyle(AppColors.tinta)
-                            if !handle.isEmpty {
-                                Text("@\(handle)").font(.caption).foregroundStyle(AppColors.tinta.opacity(0.55))
-                            }
-                            if !bio.isEmpty {
-                                Text(bio).font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.68)).lineLimit(3)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.top, 20)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    identityHeader
 
                     HStack(spacing: 0) {
-                        profileStat("\(ownedPosts.count)", label: "PUBLICACIONES")
-                        profileStat("\(savedPosts.count)", label: "GUARDADOS")
-                        profileStat("\(memoriesCount)", label: "RECUERDOS")
+                        identityStat(ownedPosts.count, title: "Publicaciones")
+                        Rectangle().fill(AppColors.linea.opacity(0.65)).frame(width: 1, height: 34)
+                        identityStat(savedPosts.count, title: "Guardados")
+                        Rectangle().fill(AppColors.linea.opacity(0.65)).frame(width: 1, height: 34)
+                        identityStat(memories.count, title: "Experiencias")
                     }
-                    .padding(.vertical, 15)
-                    .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                    .padding(.vertical, 12)
+                    .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
+                    NavigationLink {
+                        CulturalLevelsView(fraction: overallProgress.fraction)
+                    } label: {
+                        CulturalLevelCard(fraction: overallProgress.fraction,
+                                          completed: overallProgress.completed, total: overallProgress.total)
+                    }
+                    .buttonStyle(.plain)
 
                     HStack(spacing: 10) {
                         Button(action: onEditProfile) {
                             Label(name.isEmpty ? "Crear perfil" : "Editar perfil", systemImage: "person.crop.circle")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(AppColors.tinta)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         }
-                        .buttonStyle(.plain)
-
+                        .buttonStyle(.bordered)
                         NavigationLink {
                             CulturalDiaryView(posts: posts)
                         } label: {
-                            Label("Mi diario", systemImage: "sparkles.rectangle.stack")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(AppColors.crema)
+                            Label("Experiencias", systemImage: "sparkles.rectangle.stack")
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .background(AppColors.verdeFondo, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                        .buttonStyle(.bordered)
+                        Button(action: prepareProfileShare) {
+                            Image(systemName: "square.and.arrow.up")
+                                .frame(minWidth: 24)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(name.isEmpty || ownerID.isEmpty)
+                        .accessibilityLabel("Compartir perfil")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .tint(AppColors.verde)
+
+                    Button {
+                        invitingProfile = makeSharedProfile()
+                    } label: {
+                        HStack(spacing: 11) {
+                            Image(systemName: "person.badge.plus")
+                                .font(.system(size: 17, weight: .semibold))
+                                .frame(width: 36, height: 36)
+                                .background(AppColors.verde.opacity(0.12), in: Circle())
+                            Text("Invitar amigos").font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(AppColors.verde)
+                        .padding(13).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 19))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(name.isEmpty || ownerID.isEmpty)
+
+                    NavigationLink {
+                        SharedProfilesDirectory()
+                    } label: {
+                        HStack(spacing: 10) {
+                            Label("Perfiles de amigos", systemImage: "person.2")
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppColors.tinta)
+                        .padding(14)
+                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+
+                    sectionPicker
+
+                    if section == .discovery {
+                        ProfileDiscoveryDashboard(progress: progress, state: $state)
+                        NavigationLink {
+                            DiscoveryCatalogView(posts: posts, state: $state, onRecordExperience: onRecordExperience)
+                        } label: {
+                            HStack {
+                                Label("Explorar mi progreso", systemImage: "map")
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                            }
+                            .font(.headline)
+                            .foregroundStyle(AppColors.tinta)
+                            .padding(16)
+                            .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
                         .buttonStyle(.plain)
-                    }
-
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(selectedCollection == .posts ? "Mis publicaciones" : "Guardados")
-                            .font(.system(size: 23, weight: .semibold, design: .serif))
-                            .foregroundStyle(AppColors.tinta)
-                        Spacer()
-                        Text("\(galleryPosts.count)")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(AppColors.tinta.opacity(0.5))
-                    }
-                    .padding(.top, 3)
-
-                    HStack(spacing: 8) {
-                        collectionButton(.posts, title: "Publicaciones", count: ownedPosts.count, symbol: "square.grid.2x2")
-                        collectionButton(.saved, title: "Guardados", count: savedPosts.count, symbol: "bookmark")
-                    }
-
-                    if galleryPosts.isEmpty {
-                        VStack(alignment: .leading, spacing: 9) {
-                            Image(systemName: selectedCollection == .posts ? "square.grid.2x2" : "bookmark")
-                                .font(.system(size: 23))
-                                .foregroundStyle(AppColors.oro)
-                            Text(selectedCollection == .posts ? "Tu galería empieza aquí" : "Guarda historias para volver a ellas")
-                                .font(.system(size: 21, weight: .semibold, design: .serif))
-                                .foregroundStyle(AppColors.tinta)
-                            Text(selectedCollection == .posts
-                                 ? "Comparte un platillo, una bebida o un lugar y aparecerá en tu perfil, Inicio y Explorar."
-                                 : "Toca el marcador de una publicación para conservarla en tu perfil.")
-                                .font(.subheadline)
-                                .foregroundStyle(AppColors.tinta.opacity(0.6))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(18)
-                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     } else {
-                        LazyVGrid(columns: columns, spacing: 14) {
-                            ForEach(galleryPosts) { post in
-                                profilePostTile(post)
+                        if section == .posts {
+                            Button {
+                                withAnimation(.snappy) { section = .discovery }
+                            } label: {
+                                DiscoveryPreview(progress: progress, state: state)
                             }
+                            .buttonStyle(.plain)
                         }
+                        galleryView
                     }
                 }
                 .padding(.horizontal, 18)
-                .padding(.bottom, 30)
-                .frame(maxWidth: 640)
+                .padding(.top, 12)
+                .padding(.bottom, 28)
+                .frame(maxWidth: 650)
                 .frame(maxWidth: .infinity)
             }
             .background { PremiumPageBackground() }
@@ -414,61 +554,533 @@ struct ProfileTabView: View {
                     }
                 }
             }
+            .sheet(item: $invitingProfile) { profile in
+                InviteFriendsSheet(profile: profile)
+            }
+            .sheet(item: $sharingProfile) { profile in
+                ProfileShareSheet(profile: profile)
+            }
+            .sheet(item: $selectedPost) { post in
+                ProfilePublicationDetail(post: post, existing: memories.first { $0.postID == post.id },
+                                         onRecordExperience: onRecordExperience)
+            }
         }
         .tint(AppColors.verde)
     }
 
-    private func profileStat(_ value: String, label: String) -> some View {
+    private var identityHeader: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack(alignment: .bottomLeading) {
+                ProfileBannerArtwork()
+                    .frame(height: 116)
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                Group {
+                    if name.isEmpty {
+                        Image("BrandEmblem").resizable().scaledToFill()
+                            .frame(width: 68, height: 68).clipShape(Circle())
+                    } else {
+                        ProfileAvatar(name: name, data: avatar)
+                    }
+                }
+                .overlay(Circle().stroke(AppColors.crema, lineWidth: 3))
+                .padding(.leading, 14)
+                .offset(y: 24)
+            }
+            .padding(.bottom, 26)
+
+            Text(name.isEmpty ? "Tu perfil cultural" : name)
+                .font(.system(.title, design: .rounded, weight: .bold))
+                .tracking(-0.7)
+                .foregroundStyle(AppColors.tinta)
+                .accessibilityAddTraits(.isHeader)
+            if !handle.isEmpty {
+                Text("@\(handle)")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(AppColors.verde)
+            }
+            if !city.isEmpty {
+                Label(city, systemImage: "mappin.and.ellipse")
+                    .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.6))
+            }
+            if !bio.isEmpty {
+                Text(bio)
+                    .font(.subheadline)
+                    .foregroundStyle(AppColors.tinta.opacity(0.7))
+                    .lineSpacing(3)
+            }
+        }
+    }
+
+    private var sectionPicker: some View {
+        HStack(spacing: 4) {
+            ForEach(ProfileSection.allCases, id: \.self) { item in
+                Button {
+                    withAnimation(.snappy(duration: 0.25)) { section = item }
+                } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: item.symbol)
+                            .font(.system(size: 17, weight: section == item ? .semibold : .regular))
+                        Text(item.rawValue)
+                            .font(.caption2.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .foregroundStyle(section == item ? AppColors.verde : AppColors.tinta.opacity(0.55))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background(section == item ? AppColors.verde.opacity(0.10) : .clear,
+                                in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(section == item ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func identityStat(_ count: Int, title: String) -> some View {
         VStack(spacing: 4) {
-            Text(value).font(.system(size: 20, weight: .semibold, design: .serif)).foregroundStyle(AppColors.tinta)
-            Text(label).font(.system(size: 9, weight: .bold)).tracking(1).foregroundStyle(AppColors.tinta.opacity(0.5))
+            Text(count.formatted())
+                .font(.system(.title2, design: .rounded, weight: .bold).monospacedDigit())
+                .foregroundStyle(AppColors.tinta)
+            Text(title)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(AppColors.tinta.opacity(0.62))
         }
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
-    private func collectionButton(_ collection: ProfileCollection, title: String, count: Int, symbol: String) -> some View {
-        let isSelected = selectedCollection == collection
-        return Button {
-            withAnimation(.snappy(duration: 0.2)) { selectedCollection = collection }
-        } label: {
-            Label("\(title) · \(count)", systemImage: symbol)
+    private var galleryView: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(section == .saved ? "Historias guardadas" : "Mis publicaciones")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(AppColors.tinta)
+                Spacer()
+                Text(gallery.count.formatted())
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(AppColors.tinta.opacity(0.55))
+            }
+            if gallery.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Image(systemName: section == .saved ? "bookmark" : "square.grid.3x3")
+                        .font(.title2)
+                        .foregroundStyle(AppColors.verde)
+                    Text(section == .saved ? "Aún no tienes historias guardadas" : "Tu galería empieza aquí")
+                        .font(.headline)
+                        .foregroundStyle(AppColors.tinta)
+                    Text(section == .saved ? "Guarda publicaciones desde Inicio para verlas aquí."
+                         : "Comparte un platillo, una bebida o un lugar con tu comunidad.")
+                        .font(.subheadline)
+                        .foregroundStyle(AppColors.tinta.opacity(0.65))
+                    if section == .posts {
+                        Button("Crear publicación", action: onAdd)
+                            .buttonStyle(.borderedProminent)
+                            .tint(AppColors.verdeFondo)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+                .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            } else {
+                LazyVGrid(columns: columns, spacing: 5) {
+                    ForEach(gallery) { post in
+                        Button { selectedPost = post } label: {
+                            ProfilePostImage(post: post)
+                                .aspectRatio(1, contentMode: .fit)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(post.title), \(post.kind.title)")
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct ProfileBannerArtwork: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.10, green: 0.10, blue: 0.13),
+                                    Color(red: 0.30, green: 0.12, blue: 0.20),
+                                    Color(red: 0.13, green: 0.10, blue: 0.14)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            Canvas { context, size in
+                let base = CGPoint(x: size.width * 0.81, y: size.height * 1.24)
+                for index in -5...5 {
+                    let tip = CGPoint(x: base.x + CGFloat(index) * 21, y: 8 + CGFloat(abs(index)) * 11)
+                    var leaf = Path()
+                    leaf.move(to: base)
+                    leaf.addQuadCurve(to: tip, control: CGPoint(x: base.x + CGFloat(index) * 9, y: size.height * 0.47))
+                    leaf.addQuadCurve(to: base, control: CGPoint(x: base.x + CGFloat(index) * 24 + 8, y: size.height * 0.7))
+                    context.stroke(leaf, with: .color(Color(red: 0.83, green: 0.59, blue: 0.52).opacity(0.28)), lineWidth: 0.9)
+                }
+                for index in 0..<5 {
+                    let r = CGFloat(24 + index * 13)
+                    let ring = Path(ellipseIn: CGRect(x: base.x - r, y: base.y - r, width: r * 2, height: r * 2))
+                    context.stroke(ring, with: .color(.white.opacity(0.06)), lineWidth: 1)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private enum DiscoveryColors {
+    static func color(_ kind: ContributionKind) -> Color {
+        switch kind {
+        case .recipe: return Color(red: 0.82, green: 0.38, blue: 0.51)
+        case .place: return AppColors.jade
+        case .drink: return Color(red: 0.79, green: 0.64, blue: 0.40)
+        }
+    }
+}
+
+private struct DiscoveryPreview: View {
+    let progress: DiscoveryProgress
+    let state: String
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle().stroke(AppColors.linea.opacity(0.55), lineWidth: 6)
+                if progress.fraction > 0 {
+                    Circle().trim(from: 0, to: progress.fraction)
+                        .stroke(AppColors.verde, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                Text(progress.total == 0 ? "—" : progress.fraction.formatted(.percent.precision(.fractionLength(0))))
+                    .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(AppColors.tinta)
+            }
+            .frame(width: 58, height: 58)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Mi descubrimiento")
+                    .font(.headline)
+                    .foregroundStyle(AppColors.tinta)
+                Text("\(progress.completed) de \(progress.total) · \(state)")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.tinta.opacity(0.65))
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(isSelected ? AppColors.crema : AppColors.tinta.opacity(0.65))
+                .foregroundStyle(AppColors.verde)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(AppColors.linea.opacity(0.55), lineWidth: 1))
+    }
+}
+
+private struct ProfileDiscoveryDashboard: View {
+    let progress: DiscoveryProgress
+    @Binding var state: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("MI MAPA CULTURAL")
+                        .font(.caption2.weight(.bold))
+                        .tracking(1.5)
+                        .foregroundStyle(AppColors.verde)
+                    Text("Descubrimiento")
+                        .font(.title2.weight(.bold))
+                        .tracking(-0.5)
+                        .foregroundStyle(AppColors.tinta)
+                }
+                Spacer(minLength: 4)
+                Menu {
+                    Picker("Estado", selection: $state) {
+                        Text("Todo México").tag("Todo México")
+                        ForEach(MexicanStates.names, id: \.self) { Text($0).tag($0) }
+                    }
+                } label: {
+                    Label(state, systemImage: "mappin.and.ellipse")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppColors.tinta)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .background(AppColors.superficieElevada, in: Capsule())
+                }
+                .accessibilityLabel("Estado seleccionado, \(state)")
+            }
+
+            DiscoveryRings(progress: progress)
+                .frame(width: 178, height: 178)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(isSelected ? AppColors.verde : AppColors.superficie, in: Capsule())
+                .padding(.vertical, 8)
+                .accessibilityHidden(true)
+
+            VStack(spacing: 15) {
+                ForEach(ContributionKind.allCases) { kind in
+                    let count = progress.discovered(kind)
+                    let total = progress.available(kind).count
+                    let fraction = progress.fraction(kind)
+                    VStack(spacing: 7) {
+                        HStack(spacing: 9) {
+                            CulturalCategoryIcon(kind: kind, size: 19)
+                                .foregroundStyle(DiscoveryColors.color(kind))
+                            Text(kind.title)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AppColors.tinta)
+                            Spacer()
+                            Text("\(count) / \(total)")
+                                .font(.caption.weight(.medium).monospacedDigit())
+                                .foregroundStyle(AppColors.tinta.opacity(0.58))
+                            Text(total == 0 ? "—" : fraction.formatted(.percent.precision(.fractionLength(0))))
+                                .font(.subheadline.weight(.bold).monospacedDigit())
+                                .foregroundStyle(AppColors.tinta)
+                                .frame(minWidth: 40, alignment: .trailing)
+                        }
+                        GeometryReader { geometry in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(AppColors.linea.opacity(0.5))
+                                Capsule().fill(DiscoveryColors.color(kind).gradient)
+                                    .frame(width: geometry.size.width * fraction)
+                            }
+                        }
+                        .frame(height: 6)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(kind.title), \(count) de \(total), \(total == 0 ? "sin datos" : fraction.formatted(.percent.precision(.fractionLength(0))))")
+                }
+            }
+            Text("El progreso se calcula sobre las publicaciones disponibles en la app para el estado seleccionado.")
+                .font(.footnote)
+                .foregroundStyle(AppColors.tinta.opacity(0.60))
+                .lineSpacing(2)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 27, style: .continuous)
+                .fill(LinearGradient(colors: [AppColors.superficieElevada, AppColors.superficie],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 27, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [AppColors.verde.opacity(0.4), AppColors.linea.opacity(0.5)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+private struct DiscoveryRings: View {
+    let progress: DiscoveryProgress
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [AppColors.verde.opacity(0.16), .clear],
+                                     center: .center, startRadius: 10, endRadius: 89))
+            ForEach(Array(ContributionKind.allCases.enumerated()), id: \.element.id) { index, kind in
+                let inset = CGFloat(index) * 15 + 5
+                Circle()
+                    .stroke(DiscoveryColors.color(kind).opacity(0.15), lineWidth: 10)
+                    .padding(inset)
+                if progress.fraction(kind) > 0 {
+                    Circle()
+                        .trim(from: 0, to: progress.fraction(kind))
+                        .stroke(DiscoveryColors.color(kind).gradient,
+                                style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .padding(inset)
+                }
+            }
+            VStack(spacing: 3) {
+                Text(progress.total == 0 ? "—" : progress.fraction.formatted(.percent.precision(.fractionLength(0))))
+                    .font(.system(size: 27, weight: .bold, design: .rounded).monospacedDigit())
+                    .tracking(-0.8)
+                    .foregroundStyle(AppColors.tinta)
+                Text("Total")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(AppColors.tinta.opacity(0.60))
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: progress.fraction)
+    }
+}
+
+private struct DiscoveryCatalogView: View {
+    let posts: [FeedPost]
+    @Binding var state: String
+    let onRecordExperience: (CulturalMemory) -> Void
+    @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
+    @State private var kind: ContributionKind?
+    @State private var showCompleted = false
+    @State private var selectedPost: FeedPost?
+
+    private var progress: DiscoveryProgress {
+        DiscoveryProgress(posts: posts, memories: CulturalJournalStore.entries(from: journalData),
+                          state: state == "Todo México" ? nil : state)
+    }
+    private var results: [FeedPost] {
+        ContributionKind.allCases.filter { kind == nil || $0 == kind }
+            .flatMap { progress.available($0) }
+            .filter { (progress.memory(for: $0) != nil) == showCompleted }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Picker("Estado", selection: $state) {
+                    Text("Todo México").tag("Todo México")
+                    ForEach(MexicanStates.names, id: \.self) { Text($0).tag($0) }
+                }
+                .pickerStyle(.menu)
+                Picker("Progreso", selection: $showCompleted) {
+                    Text("Por descubrir").tag(false)
+                    Text("Descubiertos").tag(true)
+                }
+                .pickerStyle(.segmented)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        catalogFilter("Todo", value: nil)
+                        ForEach(ContributionKind.allCases) { item in
+                            catalogFilter(item.title, value: item)
+                        }
+                    }
+                }
+                if results.isEmpty {
+                    ContentUnavailableView(showCompleted ? "Sin experiencias registradas" : "No hay pendientes",
+                                           systemImage: showCompleted ? "book.closed" : "checkmark.circle",
+                                           description: Text("Cambia el estado o la categoría para ver más opciones."))
+                }
+                ForEach(results) { post in
+                    Button { selectedPost = post } label: {
+                        HStack(spacing: 12) {
+                            ProfilePostImage(post: post)
+                                .frame(width: 60, height: 60)
+                                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(post.title).font(.subheadline.weight(.semibold)).foregroundStyle(AppColors.tinta)
+                                Text(progress.location(for: post)?.displayName ?? (post.isNationwide ? state : post.location))
+                                    .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.6))
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: showCompleted ? "checkmark.circle.fill" : "plus.circle")
+                                .foregroundStyle(AppColors.verde)
+                        }
+                        .padding(10)
+                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: 650)
+            .frame(maxWidth: .infinity)
+        }
+        .background { PremiumPageBackground() }
+        .navigationTitle("Mi recorrido")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $selectedPost) { post in
+            let place = progress.location(for: post)
+            ExperienceRatingSheet(post: post,
+                                  locationOverride: post.isNationwide ? progress.state : place?.displayName,
+                                  locationID: place?.id,
+                                  existing: progress.memory(for: post),
+                                  onSave: onRecordExperience)
+        }
+    }
+
+    private func catalogFilter(_ title: String, value: ContributionKind?) -> some View {
+        Button { kind = value } label: {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(kind == value ? .white : AppColors.tinta.opacity(0.72))
+                .padding(.horizontal, 13)
+                .padding(.vertical, 8)
+                .culturalControlGlass(selected: kind == value)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(kind == value ? .isSelected : [])
     }
+}
 
-    private func profilePostTile(_ post: FeedPost) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+private struct ProfilePostImage: View {
+    let post: FeedPost
+
+    var body: some View {
+        GeometryReader { geometry in
             Group {
                 if let data = post.photoData, let image = UIImage(data: data) {
                     Image(uiImage: image).resizable().scaledToFill()
-                } else if let imageName = post.imageName {
-                    Image(imageName).resizable().scaledToFill()
+                } else if let name = post.imageName {
+                    Image(name).resizable().scaledToFill()
                 } else {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(post.kind.accentColor.opacity(0.14))
-                        .overlay(Image(systemName: post.kind.symbol).font(.system(size: 25)).foregroundStyle(post.kind.accentColor))
+                    ZStack {
+                        Rectangle().fill(post.kind.accentColor.gradient)
+                        CulturalCategoryIcon(kind: post.kind, size: 32).foregroundStyle(.white.opacity(0.9))
+                    }
                 }
             }
-            .frame(height: 155)
-            .frame(maxWidth: .infinity)
+            .frame(width: geometry.size.width, height: geometry.size.height)
             .clipped()
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-
-            Text(post.title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(AppColors.tinta)
-                .lineLimit(1)
-            Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
-                .font(.caption2)
-                .foregroundStyle(AppColors.tinta.opacity(0.54))
-                .lineLimit(1)
         }
-        .padding(8)
-        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+private struct ProfilePublicationDetail: View {
+    let post: FeedPost
+    let existing: CulturalMemory?
+    let onRecordExperience: (CulturalMemory) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var recording = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    ProfilePostImage(post: post)
+                        .frame(height: 260)
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    Text(post.kind.title.uppercased())
+                        .font(.caption.weight(.bold))
+                        .tracking(1.4)
+                        .foregroundStyle(AppColors.verde)
+                    Text(post.title).font(.largeTitle.weight(.bold)).foregroundStyle(AppColors.tinta)
+                    if !post.location.isEmpty {
+                        Label(post.location, systemImage: "mappin.and.ellipse")
+                            .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.65))
+                    }
+                    Text(post.details).font(.body).foregroundStyle(AppColors.tinta).lineSpacing(3)
+                    Text("Por \(post.author)").font(.footnote).foregroundStyle(AppColors.tinta.opacity(0.6))
+                    HStack {
+                        Button { recording = true } label: {
+                            Label(existing == nil ? "Registrar experiencia" : "Actualizar experiencia", systemImage: "star")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(AppColors.verdeFondo)
+                        ShareLink(item: "\(post.title) · \(post.location)\n\(post.details)") {
+                            Label("Compartir", systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                }
+                .padding(20)
+                .frame(maxWidth: 650)
+                .frame(maxWidth: .infinity)
+            }
+            .background { PremiumPageBackground() }
+            .navigationTitle("Publicación")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Cerrar") { dismiss() } }
+            }
+            .sheet(isPresented: $recording) {
+                ExperienceRatingSheet(post: post, existing: existing, onSave: onRecordExperience)
+            }
+        }
     }
 }

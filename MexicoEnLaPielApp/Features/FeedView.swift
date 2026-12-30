@@ -40,6 +40,7 @@ struct FeedView: View {
     @State private var feedOrder: FeedOrder = .forYou
     @State private var destinationQuery = ""
     @State private var selectedExperiencePost: FeedPost?
+    @State private var selectedAuthor: SharedCultureProfile?
     @FocusState private var destinationSearchFocused: Bool
 
     private var visiblePosts: [FeedPost] {
@@ -153,7 +154,8 @@ struct FeedView: View {
                                 onLike: { onToggleLike(featuredPost.id) },
                                 isInJournal: memories.contains { $0.postID == featuredPost.id },
                                 onRecord: { selectedExperiencePost = featuredPost },
-                                onOpenMap: onOpenMap
+                                onOpenMap: onOpenMap,
+                                onOpenAuthor: { selectedAuthor = .author(of: featuredPost, in: posts) }
                             )
                                 .padding(.horizontal, 18)
                         }
@@ -185,7 +187,8 @@ struct FeedView: View {
                                         isInJournal: memories.contains { $0.postID == post.id },
                                         onLike: { onToggleLike(post.id) },
                                         onSave: { toggle(post.id, in: &savedPostIDs) },
-                                        onRecord: { selectedExperiencePost = post }
+                                        onRecord: { selectedExperiencePost = post },
+                                        onOpenAuthor: { selectedAuthor = .author(of: post, in: posts) }
                                     )
                                 }
                             }
@@ -202,6 +205,16 @@ struct FeedView: View {
             .background { PremiumPageBackground() }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: $selectedAuthor) { profile in
+                NavigationStack {
+                    PublicCultureProfileView(profile: profile)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Cerrar") { selectedAuthor = nil }
+                            }
+                        }
+                }
+            }
             .sheet(item: $selectedExperiencePost) { post in
                 ExperienceRatingSheet(
                     post: post,
@@ -348,7 +361,8 @@ struct FeedView: View {
                             isInJournal: memories.contains { $0.postID == post.id },
                             onLike: { onToggleLike(post.id) },
                             onSave: { toggle(post.id, in: &savedPostIDs) },
-                            onRecord: { selectedExperiencePost = post }
+                            onRecord: { selectedExperiencePost = post },
+                            onOpenAuthor: { selectedAuthor = .author(of: post, in: posts) }
                         )
                     }
                 }
@@ -536,6 +550,7 @@ private struct FeaturedStoryCard: View {
     let isInJournal: Bool
     let onRecord: () -> Void
     let onOpenMap: () -> Void
+    let onOpenAuthor: () -> Void
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -551,6 +566,11 @@ private struct FeaturedStoryCard: View {
                     .foregroundStyle(.white).lineLimit(2)
                 Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
                     .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.88))
+                Button(action: onOpenAuthor) {
+                    Label(post.author, systemImage: "person.crop.circle")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
             }
             .padding(20)
             VStack {
@@ -574,7 +594,7 @@ private struct FeaturedStoryCard: View {
                             .background(AppColors.superficie.opacity(0.94), in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(isInJournal ? "Editar registro del diario" : (post.kind == .place ? "Registrar visita" : "Registrar que lo probé"))
+                    .accessibilityLabel(isInJournal ? "Editar experiencia registrada" : (post.kind == .place ? "Registrar visita" : "Registrar que lo probé"))
                     Button(action: onOpenMap) {
                         Image(systemName: "arrow.up.right")
                             .font(.system(size: 13, weight: .semibold))
@@ -615,6 +635,7 @@ private struct FeedPostCard: View {
     let onLike: () -> Void
     let onSave: () -> Void
     let onRecord: () -> Void
+    let onOpenAuthor: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -629,9 +650,15 @@ private struct FeedPostCard: View {
             .frame(height: 220).clipped()
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
-                    Text(String(post.author.prefix(1)).uppercased()).font(.caption.weight(.bold)).foregroundStyle(AppColors.verde)
-                        .frame(width: 29, height: 29).background(AppColors.verde.opacity(0.08), in: Circle())
-                    Text(post.author).font(.caption.weight(.semibold)).foregroundStyle(AppColors.tinta)
+                    Button(action: onOpenAuthor) {
+                        HStack(spacing: 8) {
+                            Text(String(post.author.prefix(1)).uppercased()).font(.caption.weight(.bold)).foregroundStyle(AppColors.verde)
+                                .frame(width: 29, height: 29).background(AppColors.verde.opacity(0.08), in: Circle())
+                            Text(post.author).font(.caption.weight(.semibold)).foregroundStyle(AppColors.tinta)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Ver perfil de \(post.author)")
                     Spacer()
                 Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
                     .font(.caption2.weight(.medium)).foregroundStyle(AppColors.tinta.opacity(0.54))
@@ -647,11 +674,11 @@ private struct FeedPostCard: View {
                     .accessibilityLabel(isLiked ? "Quitar me gusta. \(likeCount) me gusta" : "Me gusta. \(likeCount) me gusta")
                     Button(action: onSave) { Label(isSaved ? "Guardado" : "Guardar", systemImage: isSaved ? "bookmark.fill" : "bookmark").foregroundStyle(isSaved ? AppColors.chile : AppColors.tinta.opacity(0.68)) }.buttonStyle(.plain)
                     Button(action: onRecord) {
-                        Label(isInJournal ? "En mi diario" : "Registrar", systemImage: isInJournal ? "checkmark.circle.fill" : "star.circle")
+                        Label(isInJournal ? "Registrado" : "Registrar", systemImage: isInJournal ? "checkmark.circle.fill" : "star.circle")
                             .foregroundStyle(isInJournal ? AppColors.verde : AppColors.tinta.opacity(0.68))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(isInJournal ? "Editar registro en mi diario" : (post.kind == .place ? "Registrar visita" : "Registrar que lo probé"))
+                    .accessibilityLabel(isInJournal ? "Editar experiencia registrada" : (post.kind == .place ? "Registrar visita" : "Registrar que lo probé"))
                     Spacer()
                     if post.coordinate != nil { Image(systemName: "location.fill").font(.caption).foregroundStyle(AppColors.oro) }
                 }.font(.caption.weight(.semibold))
