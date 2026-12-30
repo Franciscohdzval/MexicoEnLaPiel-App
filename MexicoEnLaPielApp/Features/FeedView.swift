@@ -769,8 +769,8 @@ struct FeedView: View {
                             Color(red: 0.13, green: 0.23, blue: 0.21),
                             Color(red: 0.07, green: 0.12, blue: 0.12)
                         ], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    Circle().strokeBorder(MexicaSerpentEmblem.jade.opacity(0.45), lineWidth: 1)
-                    MexicaSerpentEmblem()
+                    Circle().strokeBorder(AgaveEmblem.jade.opacity(0.45), lineWidth: 1)
+                    AgaveEmblem()
                         .padding(7)
                 }
                 .frame(width: 104, height: 104)
@@ -792,7 +792,7 @@ struct FeedView: View {
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(LinearGradient(colors: [MexicaSerpentEmblem.jade.opacity(0.5), .white.opacity(0.08)],
+                    .strokeBorder(LinearGradient(colors: [AgaveEmblem.jade.opacity(0.5), .white.opacity(0.08)],
                                                  startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
                     .allowsHitTesting(false)
             }
@@ -1132,9 +1132,10 @@ private struct HomeHeritageBackdrop: View {
 
 // Original feathered-serpent artwork inspired by the Mexica tradition of Quetzalcóatl.
 // A ceremonial portrait of the feathered serpent, shown in profile.
-// A single-ink, side-profile feathered serpent.
-private struct MexicaSerpentEmblem: View {
+// A sculpted blue-agave rosette, drawn as a single-ink botanical mark.
+private struct AgaveEmblem: View {
     static let jade = Color(red: 0.53, green: 0.87, blue: 0.72)
+    private static let shadow = Color(red: 0.09, green: 0.18, blue: 0.16)
 
     var body: some View {
         Canvas { context, size in
@@ -1142,88 +1143,54 @@ private struct MexicaSerpentEmblem: View {
             let scale = min(size.width, size.height) / 100
             art.translateBy(x: (size.width - 100 * scale) / 2, y: (size.height - 100 * scale) / 2)
             art.scaleBy(x: scale, y: scale)
-            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-            func ink(_ path: Path, evenOdd: Bool = false) {
-                art.fill(path, with: .color(Self.jade), style: FillStyle(eoFill: evenOdd))
-            }
-            func triangle(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint) -> Path {
-                Path { path in
-                    path.move(to: a); path.addLine(to: b); path.addLine(to: c); path.closeSubpath()
+
+            func leaf(base: CGPoint, tip: CGPoint, width: CGFloat, bend: CGFloat, tone: Double) {
+                let dx = tip.x - base.x
+                let dy = tip.y - base.y
+                let length = max(1, hypot(dx, dy))
+                let nx = -dy / length
+                let ny = dx / length
+                func point(_ t: CGFloat, _ offset: CGFloat) -> CGPoint {
+                    CGPoint(x: base.x + dx * t + nx * offset, y: base.y + dy * t + ny * offset)
                 }
-            }
-
-            // The brow and coiled crest share one silhouette. The eye is cut out.
-            var brow = Path { path in
-                path.move(to: p(5, 39))
-                path.addQuadCurve(to: p(12, 27), control: p(6, 30))
-                path.addQuadCurve(to: p(34, 29), control: p(23, 24))
-                path.addQuadCurve(to: p(48, 23), control: p(40, 23))
-                path.addQuadCurve(to: p(63, 13), control: p(53, 12))
-                path.addQuadCurve(to: p(76, 29), control: p(78, 13))
-                path.addQuadCurve(to: p(62, 43), control: p(76, 42))
-                path.addQuadCurve(to: p(45, 37), control: p(51, 45))
-                path.addQuadCurve(to: p(32, 44), control: p(42, 44))
-                path.addLine(to: p(5, 39)); path.closeSubpath()
-            }
-            brow.addEllipse(in: CGRect(x: 24, y: 29, width: 15, height: 15))
-            ink(Path(ellipseIn: CGRect(x: 29, y: 34, width: 5, height: 5)))
-
-            // A curved cut in the crest gives the spiral room to read at small sizes.
-            let crest = Path { path in
-                path.move(to: p(48, 26))
-                path.addQuadCurve(to: p(64, 18), control: p(52, 16))
-                path.addQuadCurve(to: p(68, 32), control: p(73, 24))
-                path.addQuadCurve(to: p(56, 32), control: p(62, 40))
-                path.addQuadCurve(to: p(60, 25), control: p(53, 26))
-                path.addQuadCurve(to: p(65, 29), control: p(65, 24))
-                path.addQuadCurve(to: p(61, 29), control: p(64, 31))
-                path.addQuadCurve(to: p(60, 31), control: p(59, 29))
-                path.addQuadCurve(to: p(66, 30), control: p(63, 35))
-                path.addQuadCurve(to: p(63, 22), control: p(69, 24))
-                path.addQuadCurve(to: p(51, 28), control: p(56, 20))
-                path.closeSubpath()
-            }
-            // Cut the spiral from the solid crest.
-            var cutBrow = brow
-            cutBrow.addPath(crest)
-            ink(cutBrow, evenOdd: true)
-
-            // Long, rounded jaw and the open mouth.
-            ink(Path { path in
-                path.move(to: p(5, 43))
-                path.addLine(to: p(58, 46))
-                path.addQuadCurve(to: p(72, 59), control: p(72, 46))
-                path.addQuadCurve(to: p(58, 74), control: p(72, 73))
-                path.addLine(to: p(9, 74))
-                path.addQuadCurve(to: p(5, 68), control: p(4, 73))
-                path.addLine(to: p(57, 68))
-                path.addQuadCurve(to: p(66, 59), control: p(66, 68))
-                path.addQuadCurve(to: p(57, 51), control: p(66, 51))
-                path.addLine(to: p(5, 48)); path.closeSubpath()
-            })
-            for i in 0..<4 {
-                let x = CGFloat(11 + i * 12)
-                ink(triangle(p(x, 51), p(x + 10, 52), p(x + 5, 63)))
-            }
-            ink(Path { path in
-                path.move(to: p(6, 78)); path.addLine(to: p(58, 78))
-                path.addQuadCurve(to: p(72, 70), control: p(67, 78))
-                path.addQuadCurve(to: p(59, 84), control: p(71, 84))
-                path.addLine(to: p(11, 84))
-                path.addQuadCurve(to: p(6, 78), control: p(6, 84))
-                path.closeSubpath()
-            })
-
-            // Five broad feathers make a clean, recognizable crest.
-            for i in 0..<5 {
-                let y = CGFloat(13 + i * 15)
-                let x = CGFloat(78 + (2 - abs(2 - i)) * 2)
-                ink(Path { path in
-                    path.move(to: p(x, y + 11))
-                    path.addQuadCurve(to: p(96, y + 1), control: p(x + 4, y - 1))
-                    path.addQuadCurve(to: p(x + 2, y + 15), control: p(93, y + 11))
+                let blade = Path { path in
+                    path.move(to: base)
+                    path.addCurve(to: tip, control1: point(0.20, width + bend),
+                                  control2: point(0.64, width * 0.65 + bend))
+                    path.addCurve(to: base, control1: point(0.66, -width * 0.65 + bend),
+                                  control2: point(0.22, -width + bend))
                     path.closeSubpath()
-                })
+                }
+                // A dark edge separates overlapping leaves at small sizes.
+                art.stroke(blade, with: .color(Self.shadow),
+                           style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                art.fill(blade, with: .color(Self.jade.opacity(tone)))
+                let vein = Path { path in
+                    path.move(to: point(0.12, 0))
+                    path.addQuadCurve(to: point(0.88, 0), control: point(0.52, bend * 0.8))
+                    path.addQuadCurve(to: point(0.12, 0), control: point(0.50, bend * 0.8 + 1.8))
+                    path.closeSubpath()
+                }
+                art.fill(vein, with: .color(Self.shadow.opacity(0.85)))
+            }
+
+            let base = CGPoint(x: 50, y: 87)
+            let back: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+                (5, 48, 10, -3), (95, 48, 10, 3),
+                (15, 27, 11, -3), (85, 27, 11, 3),
+                (31, 12, 11, -2), (69, 12, 11, 2),
+                (50, 5, 11, 0)
+            ]
+            for (x, y, width, bend) in back {
+                leaf(base: base, tip: CGPoint(x: x, y: y), width: width, bend: bend, tone: 0.72)
+            }
+            let front: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+                (12, 64, 10, -2), (88, 64, 10, 2),
+                (28, 43, 11, -2), (72, 43, 11, 2),
+                (50, 29, 10, 0)
+            ]
+            for (x, y, width, bend) in front {
+                leaf(base: base, tip: CGPoint(x: x, y: y), width: width, bend: bend, tone: 1)
             }
         }
         .accessibilityHidden(true)
@@ -1249,7 +1216,7 @@ private struct MexicaGlyphPattern: View {
                         path.addLine(to: CGPoint(x: x + 13, y: y + 22))
                         path.addLine(to: CGPoint(x: x + 19, y: y + 18))
                     }
-                    context.stroke(motif, with: .color(MexicaSerpentEmblem.jade.opacity(0.22)), lineWidth: 0.9)
+                    context.stroke(motif, with: .color(AgaveEmblem.jade.opacity(0.22)), lineWidth: 0.9)
                 }
             }
         }
