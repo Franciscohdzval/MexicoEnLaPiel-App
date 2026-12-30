@@ -54,6 +54,29 @@ class CommunityTests(unittest.TestCase):
                 "macroregions": [], "nationwide": False,
                 "photo": base64.b64encode(image.getvalue()).decode()}
 
+
+    def test_moderator_permissions(self):
+        admin, admin_id = self.register(1)
+        author, _ = self.register(2)
+        _, data = self.call("POST", "/v1/posts", self.post_body(), author)
+        post_id = data["post"]["id"]
+        root = "/v1/moderation/posts"
+        self.assertEqual(self.call("GET", root)[0], 401)
+        self.assertEqual(self.call("GET", root, token=author)[0], 403)
+        self.assertEqual(self.call("GET", root + f"/{post_id}/image", token=author)[0], 403)
+        self.assertEqual(self.call("POST", root + f"/{post_id}/decision", {"decision": "approve"}, author)[0], 403)
+        with closing(server.connect()) as db, db:
+            db.execute("INSERT INTO moderators(user_id) VALUES(?)", (admin_id,))
+        self.assertTrue(self.call("GET", "/v1/me", token=admin)[1]["user"]["is_moderator"])
+        self.assertEqual(len(self.call("GET", root, token=admin)[1]["posts"]), 1)
+        self.assertEqual(self.call("GET", root + f"/{post_id}/image", token=admin)[0], 200)
+        self.assertEqual(self.call("POST", root + f"/{post_id}/decision", {"decision": "approve"}, admin)[0], 200)
+        self.assertEqual(self.call("POST", root + f"/{post_id}/decision", {"decision": "reject"}, admin)[0], 409)
+        self.assertEqual(len(self.call("GET", "/v1/posts", token=author)[1]["posts"]), 1)
+        with closing(server.connect()) as db, db:
+            db.execute("DELETE FROM moderators WHERE user_id=?", (admin_id,))
+        self.assertEqual(self.call("GET", root, token=admin)[0], 403)
+
     def test_auth_and_private_state(self):
         token, _ = self.register(1)
         self.assertEqual(self.call("GET", "/v1/me")[0], 401)

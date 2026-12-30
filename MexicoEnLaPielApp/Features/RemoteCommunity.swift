@@ -34,6 +34,7 @@ struct RemoteUser: Codable {
     let bio: String
     let city: String
     let website: String
+    let is_moderator: Bool?
 }
 
 struct RemotePost: Decodable {
@@ -207,6 +208,25 @@ final class RemoteCommunity: ObservableObject {
     private func json<T: Decodable>(_ type: T.Type, _ path: String, method: String = "GET",
                                     body: [String: Any]? = nil) async throws -> T {
         try JSONDecoder().decode(type, from: await request(path, method: method, body: body))
+    }
+
+    func refreshAccountPermissions() async {
+        guard token != nil else { return }
+        if let response = try? await json(MeResponse.self, "/v1/me") { user = response.user }
+    }
+
+    func moderationQueue() async throws -> [RemotePost] {
+        try await json(PostsResponse.self, "/v1/moderation/posts").posts
+    }
+
+    func moderationImage(_ id: String) async throws -> Data {
+        try await request("/v1/moderation/posts/\(id)/image")
+    }
+
+    func moderate(_ id: String, approve: Bool) async throws {
+        _ = try await request("/v1/moderation/posts/\(id)/decision", method: "POST",
+                              body: ["decision": approve ? "approve" : "reject"])
+        await refresh()
     }
 
     func checkConnection() async throws {

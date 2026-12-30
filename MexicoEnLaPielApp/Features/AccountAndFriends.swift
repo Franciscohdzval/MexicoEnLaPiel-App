@@ -207,6 +207,15 @@ struct AccountPreferencesView: View {
             } footer: {
                 Text("La cuenta comunitaria sincroniza tu perfil y experiencias con el servicio conectado.")
             }
+            if community.user?.is_moderator == true {
+                Section("Administración") {
+                    NavigationLink {
+                        ModerationQueueView()
+                    } label: {
+                        Label("Revisar publicaciones", systemImage: "checkmark.shield")
+                    }
+                }
+            }
             Section("Información") { CommunityLegalLinks() }
         }
         .navigationTitle("Cuenta y avisos")
@@ -223,7 +232,7 @@ struct AccountPreferencesView: View {
                     }
             }
         }
-        .task { await alerts.refreshPermissions() }
+        .task { await alerts.refreshPermissions(); await community.refreshAccountPermissions() }
         .onAppear { passwordConfigured = LocalPasswordStore.isConfigured }
         .confirmationDialog("¿Cerrar sesión en este dispositivo?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
             Button("Cerrar sesión", role: .destructive, action: onSignOut)
@@ -398,5 +407,132 @@ struct ProfileAvatar: View {
         return UIGraphicsImageRenderer(size: size, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: size))
         }.jpegData(compressionQuality: 0.8)
+    }
+}
+
+
+private struct ModerationQueueView: View {
+    @ObservedObject private var community = RemoteCommunity.shared
+    @State private var posts: [RemotePost] = []
+    @State private var loading = false
+    @State private var error: String?
+
+    private func load() async {
+        loading = true
+        defer { loading = false }
+        do {
+            posts = try await community.moderationQueue()
+            error = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
+    var body: some View {
+        List {
+            if loading && posts.isEmpty { ProgressView("Cargando publicaciones…") }
+            if let error {
+                Section {
+                    Text(error).foregroundStyle(.red)
+                    Button("Reintentar") { Task { await load() } }
+                }
+            }
+            if posts.isEmpty && !loading && error == nil {
+                ContentUnavailableView("Sin pendientes", systemImage: "checkmark.shield",
+                                       description: Text("Las nuevas publicaciones aparecerán aquí."))
+            }
+            ForEach(posts, id: \.id) { post in
+                NavigationLink {
+                    ModerationReviewView(post: post) { await load() }
+                } label: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(post.title).font(.headline)
+                        Text("\(post.author) · \(post.municipality), \(post.region)")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+        .navigationTitle("Publicaciones pendientes")
+        .task { await load() }
+        .refreshable { await load() }
+    }
+}
+
+private struct ModerationReviewView: View {
+    let post: RemotePost
+    let onReviewed: () async -> Void
+    @ObservedObject private var community = RemoteCommunity.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var image: UIImage?
+    @State private var error: String?
+    @State private var working = false
+    @State private var confirmingReject = false
+    @State private var confirmingApprove = false
+
+    private func loadImage() async {
+        do {
+            let data = try await community.moderationImage(post.id)
+            guard let decoded = UIImage(data: data) else {
+                error = "No se pudo leer la foto."
+                return
+            }
+            image = decoded
+            error = nil
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func decide(approve: Bool) async {
+        working = true
+        defer { working = false }
+        do {
+            try await community.moderate(post.id, approve: approve)
+            await onReviewed()
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+
+    var body: some View {
+        Form {
+            Section("Foto enviada") {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 16))
+                } else {
+                    ProgressView("Cargando foto…")
+                    if error != nil { Button("Reintentar foto") { Task { await loadImage() } } }
+                }
+            }
+            Section("Publicación") {
+                Text(post.title).font(.headline)
+                LabeledContent("Autor", value: post.author)
+                LabeledContent("Ubicación", value: [post.municipality, post.region].filter { !$0.isEmpty }.joined(separator: ", "))
+                Text(post.tags.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
+                Text(post.details).textSelection(.enabled)
+                if let preparation = post.preparation, !preparation.isEmpty {
+                    Text("Preparación").font(.headline)
+                    Text(preparation).textSelection(.enabled)
+                }
+            }
+            Section {
+                Button("Aprobar publicación") { confirmingApprove = true }
+                    .disabled(image == nil || working)
+                Button("Rechazar publicación", role: .destructive) { confirmingReject = true }
+                    .disabled(working)
+                if let error { Text(error).foregroundStyle(.red) }
+            } footer: {
+                Text("Al aprobar, la publicación será visible para la comunidad.")
+            }
+        }
+        .navigationTitle("Revisar historia")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await loadImage() }
+        .confirmationDialog("¿Aprobar esta publicación?", isPresented: $confirmingApprove, titleVisibility: .visible) {
+            Button("Aprobar") { Task { await decide(approve: true) } }
+            Button("Cancelar", role: .cancel) {}
+        }
+        .confirmationDialog("¿Rechazar esta publicación?", isPresented: $confirmingReject, titleVisibility: .visible) {
+            Button("Rechazar", role: .destructive) { Task { await decide(approve: false) } }
+            Button("Cancelar", role: .cancel) {}
+        }
     }
 }

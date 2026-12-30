@@ -7,7 +7,7 @@ import json
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["queue", "show", "approve", "reject", "reports", "sponsor", "unsponsor", "remove-comment"])
+    parser.add_argument("action", choices=["queue", "show", "approve", "reject", "reports", "sponsor", "unsponsor", "remove-comment", "grant-moderator", "revoke-moderator"])
     parser.add_argument("post_id", nargs="?")
     parser.add_argument("--url", default="")
     parser.add_argument("--image-out", help="Export the submitted JPEG for human review")
@@ -20,6 +20,17 @@ def main():
             for table in ("reports", "comment_reports"):
                 for row in db.execute("SELECT * FROM " + table + " ORDER BY created"):
                     print(table, dict(row))
+        elif args.action in ("grant-moderator", "revoke-moderator"):
+            if not args.post_id:
+                parser.error("Indica el seudónimo exacto de la cuenta verificada.")
+            user = db.execute("SELECT id,handle,email FROM users WHERE lower(handle)=lower(?)", (args.post_id,)).fetchone()
+            if not user:
+                parser.error("Cuenta no encontrada.")
+            if args.action == "grant-moderator":
+                db.execute("INSERT INTO moderators(user_id) VALUES(?) ON CONFLICT DO NOTHING", (user["id"],))
+            else:
+                db.execute("DELETE FROM moderators WHERE user_id=?", (user["id"],))
+            print("Permiso actualizado para:", user["handle"], user["id"])
         elif args.action == "remove-comment":
             if not args.post_id:
                 parser.error("Indica el ID del comentario.")

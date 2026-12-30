@@ -107,6 +107,21 @@ def public_user(row):
     return {k: row[k] for k in ("id", "email", "name", "handle", "bio", "city", "website")}
 
 
+def is_moderator(db, user_id):
+    return bool(db.execute("SELECT 1 FROM moderators WHERE user_id=?", (user_id,)).fetchone())
+
+
+def account_user(db, row):
+    return dict(public_user(row), is_moderator=is_moderator(db, row["id"]))
+
+
+def moderator(db, env):
+    user = authenticated(db, env)
+    if not is_moderator(db, user["id"]):
+        raise APIError(403, "No tienes permiso para moderar.")
+    return user
+
+
 def session(db, user_id):
     token = secrets.token_urlsafe(32)
     db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), user_id, int(time.time()) + 30*86400))
@@ -283,7 +298,7 @@ def route(env, db):
                 raise APIError(401, "Correo o contraseña incorrectos.")
             user_id = row["id"]
         row = db.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
-        return 200, {"token": session(db, user_id), "user": public_user(row), "state": json.loads(row["state"])}
+        return 200, {"token": session(db, user_id), "user": account_user(db, row), "state": json.loads(row["state"])}
     viewer = authenticated(db, env, required=False)
     if path == "/v1/auth/logout" and method == "POST":
         authenticated(db, env)
@@ -292,7 +307,7 @@ def route(env, db):
     if path == "/v1/me":
         user = authenticated(db, env)
         if method == "GET":
-            return 200, {"user": public_user(user), "state": json.loads(user["state"])}
+            return 200, {"user": account_user(db, user), "state": json.loads(user["state"])}
         if method == "DELETE":
             db.execute("DELETE FROM users WHERE id=?", (user["id"],))
             return 200, {"ok": True}
@@ -312,7 +327,7 @@ def route(env, db):
             except IntegrityError:
                 raise APIError(409, "Ese seudónimo ya está en uso.")
             row = db.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
-            return 200, {"user": public_user(row)}
+            return 200, {"user": account_user(db, row)}
     if path == "/v1/me/password" and method == "POST":
         user = authenticated(db, env)
         limit(db, "password:" + user["id"], 10, 600)
@@ -367,6 +382,34 @@ def route(env, db):
         else:
             db.execute("DELETE FROM follows WHERE follower_id=? AND followed_id=?", (user["id"], target))
         return 200, {"ok": True}
+    if path == "/v1/moderation/posts" and method == "GET":
+        reviewer = moderator(db, env)
+        rows = db.execute("SELECT * FROM posts WHERE status='pending' AND builtin=0 ORDER BY created ASC LIMIT 100").fetchall()
+        return 200, {"posts": [post_json(db, row, reviewer) for row in rows]}
+    match = re.fullmatch(r"/v1/moderation/posts/([^/]+)/(image|decision)", path)
+    if match:
+        reviewer = moderator(db, env)
+        post_id, action = match.groups()
+        row = db.execute("SELECT * FROM posts WHERE id=? AND builtin=0", (post_id,)).fetchone()
+        if not row:
+            raise APIError(404, "Publicación no disponible.")
+        if action == "image" and method == "GET":
+            if not row["image"]:
+                raise APIError(404, "Imagen no disponible.")
+            return 200, ("image/jpeg", row["image"])
+        if action == "decision" and method == "POST":
+            decision = body.get("decision")
+            if decision not in ("approve", "reject"):
+                raise APIError(400, "Decisión inválida.")
+            status = "published" if decision == "approve" else "rejected"
+            # Conditional update prevents conflicting reviews from overwriting one another.
+            changed = db.execute("UPDATE posts SET status=? WHERE id=? AND status='pending' RETURNING id",
+                                 (status, post_id)).fetchone()
+            if not changed:
+                raise APIError(409, "Esta publicación ya fue revisada.")
+            db.execute("INSERT INTO moderation_decisions VALUES(?,?,?,?,?)",
+                       (uid(), post_id, reviewer["id"], decision, int(time.time())))
+            return 200, {"ok": True}
     if path == "/v1/posts" and method == "GET":
         rows = db.execute("SELECT * FROM posts WHERE builtin=0 AND (status='published' OR user_id=?) "
                           "ORDER BY created DESC LIMIT 300", (viewer["id"] if viewer else "",)).fetchall()
