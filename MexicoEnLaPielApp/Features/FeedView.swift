@@ -111,7 +111,7 @@ struct FeedView: View {
         NavigationStack {
             GeometryReader { geometry in
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 25) {
+                VStack(alignment: .leading, spacing: 18) {
                     masthead
 
                     destinationSearch
@@ -359,51 +359,83 @@ struct FeedView: View {
     }
 
     private var masthead: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 19) {
+            HStack(spacing: 9) {
                 Image("BrandEmblem")
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 27, height: 27)
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(AppColors.oro.opacity(0.42), lineWidth: 0.8))
+                    .frame(width: 36, height: 36)
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(.white.opacity(0.18), lineWidth: 1))
                     .accessibilityHidden(true)
-                Text("MÉXICO EN LA PIEL").font(.system(size: 10, weight: .bold)).tracking(2.2).foregroundStyle(AppColors.verde)
-                Spacer()
-                HStack(spacing: 9) {
-                    Button(action: onOpenProfile) {
-                        Group {
-                            if let initial = profileName.trimmingCharacters(in: .whitespacesAndNewlines).first {
-                                Text(String(initial).uppercased())
-                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                            } else {
-                                Image(systemName: "person.crop.circle")
-                                    .font(.system(size: 19, weight: .regular))
-                            }
+                Text("MÉXICO EN LA PIEL")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.5)
+                    .foregroundStyle(HomeHeritageBackdrop.champagne)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Spacer(minLength: 4)
+                Button(action: onOpenProfile) {
+                    Group {
+                        if let initial = profileName.trimmingCharacters(in: .whitespacesAndNewlines).first {
+                            Text(String(initial).uppercased())
+                                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        } else {
+                            Image(systemName: "person.crop.circle")
+                                .font(.system(size: 20, weight: .medium))
                         }
-                        .foregroundStyle(AppColors.verde)
-                        .frame(width: 38, height: 38)
-                        .background(AppColors.superficie, in: Circle())
-                        .overlay(Circle().stroke(AppColors.linea.opacity(0.8), lineWidth: 1))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(profileName.isEmpty ? "Crear perfil" : "Mi perfil")
-
-                    Button(action: onAdd) {
-                        Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                            .frame(width: 38, height: 38).background(AppColors.verdeFondo, in: Circle())
-                    }
-                    .buttonStyle(.plain).accessibilityLabel("Compartir una historia")
+                    .foregroundStyle(.white.opacity(0.9))
+                    .frame(width: 42, height: 42)
+                    .background(.white.opacity(0.08), in: Circle())
+                    .overlay(Circle().stroke(.white.opacity(0.15), lineWidth: 1))
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(profileName.isEmpty ? "Crear perfil" : "Mi perfil")
+
+                Button(action: onAdd) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.10, green: 0.16, blue: 0.13))
+                        .frame(width: 42, height: 42)
+                        .background(
+                            LinearGradient(colors: [Color(red: 0.95, green: 0.81, blue: 0.56), HomeHeritageBackdrop.champagne],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: Circle()
+                        )
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Compartir una historia")
             }
-            Text("México,\nhecho de historias.")
-                .font(.system(size: 36, weight: .semibold, design: .serif)).tracking(-1.3).lineSpacing(-1)
-                .foregroundStyle(AppColors.tinta).fixedSize(horizontal: false, vertical: true)
-            Text("Sabores, lugares y tradiciones que viven en quienes los comparten.")
-                .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.62)).lineSpacing(3)
-                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(alignment: .leading, spacing: 9) {
+                Text("México,\nhecho de historias.")
+                    .font(.system(size: 35, weight: .semibold, design: .serif))
+                    .tracking(-1.2)
+                    .lineSpacing(-1)
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Sabores, lugares y tradiciones que viven en quienes los comparten.")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.78))
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .padding(.horizontal, 20).padding(.top, 16)
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { HomeHeritageBackdrop() }
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [HomeHeritageBackdrop.champagne.opacity(0.55), .white.opacity(0.06)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: Color(red: 0.02, green: 0.09, blue: 0.06).opacity(0.22), radius: 18, y: 8)
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
     }
 
     private var mapInvitation: some View {
@@ -455,8 +487,11 @@ struct FeedView: View {
                 selectedSmartFilter = nil
             }
         } label: {
-            Text(title).font(.subheadline.weight(.semibold))
-                .foregroundStyle(isSelected ? .white : AppColors.tinta.opacity(0.72))
+            HStack(spacing: 7) {
+                CulturalCategoryIcon(kind: kind, size: 19)
+                Text(title).font(.subheadline.weight(.semibold))
+            }
+                .foregroundStyle(isSelected ? .white : AppColors.tinta.opacity(0.78))
                 .padding(.horizontal, 16).padding(.vertical, 10)
                 .background(isSelected ? AppColors.verdeFondo : AppColors.superficie, in: Capsule())
                 .overlay(Capsule().stroke(isSelected ? .clear : AppColors.linea.opacity(0.65), lineWidth: 1))
@@ -518,8 +553,11 @@ private struct FeaturedStoryCard: View {
             cover
             LinearGradient(colors: [.clear, .black.opacity(0.07), .black.opacity(0.69)], startPoint: .top, endPoint: .bottom)
             VStack(alignment: .leading, spacing: 9) {
-                Label("HISTORIA DESTACADA", systemImage: post.kind.symbol)
-                    .font(.system(size: 9, weight: .bold)).tracking(1.3).foregroundStyle(.white.opacity(0.9))
+                HStack(spacing: 6) {
+                    CulturalCategoryIcon(kind: post.kind, size: 16)
+                    Text("HISTORIA DESTACADA").font(.system(size: 9, weight: .bold)).tracking(1.3)
+                }
+                .foregroundStyle(.white.opacity(0.9))
                 Text(post.title).font(.system(size: 31, weight: .semibold, design: .serif)).tracking(-0.8)
                     .foregroundStyle(.white).lineLimit(2)
                 Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
@@ -574,7 +612,7 @@ private struct FeaturedStoryCard: View {
             Image(imageName).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 320).clipped()
         } else {
             LinearGradient(colors: [post.kind.accentColor, AppColors.verde], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .overlay(Image(systemName: post.kind.symbol).font(.system(size: 82, weight: .ultraLight)).foregroundStyle(.white.opacity(0.16)))
+                .overlay(CulturalCategoryIcon(kind: post.kind, size: 92).foregroundStyle(.white.opacity(0.30)))
         }
     }
 }
@@ -645,7 +683,60 @@ private struct FeedPostCard: View {
         } else {
             let colors: [Color] = post.kind == .place ? [AppColors.verde, Color(red: 0.46, green: 0.62, blue: 0.44)] : [AppColors.chile, Color(red: 0.84, green: 0.46, blue: 0.25)]
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                .overlay(Image(systemName: post.kind.symbol).font(.system(size: 54, weight: .ultraLight)).foregroundStyle(.white.opacity(0.76)))
+                .overlay(CulturalCategoryIcon(kind: post.kind, size: 60).foregroundStyle(.white.opacity(0.76)))
         }
+    }
+}
+
+
+// Fine geometric lines inspired by the stone fretwork at Mitla.
+private struct HomeHeritageBackdrop: View {
+    static let champagne = Color(red: 0.83, green: 0.69, blue: 0.45)
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                LinearGradient(
+                    colors: [Color(red: 0.04, green: 0.12, blue: 0.09),
+                             Color(red: 0.07, green: 0.23, blue: 0.17),
+                             Color(red: 0.04, green: 0.14, blue: 0.11)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                )
+                RadialGradient(colors: [Color(red: 0.25, green: 0.48, blue: 0.34).opacity(0.50), .clear],
+                               center: .topTrailing, startRadius: 4, endRadius: 230)
+
+                Canvas { context, size in
+                    let origin = CGPoint(x: size.width + 4, y: size.height * 0.63)
+                    for index in 0..<12 {
+                        let radius = CGFloat(24 + index * 13)
+                        let d = radius * 2
+                        let arc = Path(ellipseIn: CGRect(x: origin.x - radius, y: origin.y - radius,
+                                                         width: d, height: d))
+                        context.stroke(arc, with: .color(Self.champagne.opacity(0.16)), lineWidth: 0.8)
+                    }
+                    for row in 0..<5 {
+                        let y = size.height - CGFloat(row * 12) - 5
+                        var fret = Path()
+                        fret.move(to: CGPoint(x: size.width * 0.54, y: y))
+                        for step in 0..<5 {
+                            let x = size.width * 0.54 + CGFloat(step) * 22
+                            fret.addLine(to: CGPoint(x: x + 7, y: y))
+                            fret.addLine(to: CGPoint(x: x + 7, y: y - 5))
+                            fret.addLine(to: CGPoint(x: x + 15, y: y - 5))
+                            fret.addLine(to: CGPoint(x: x + 15, y: y))
+                            fret.addLine(to: CGPoint(x: x + 22, y: y))
+                        }
+                        context.stroke(fret, with: .color(Self.champagne.opacity(0.20)), lineWidth: 1)
+                    }
+                }
+                .mask {
+                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                }
+                LinearGradient(colors: [Color(red: 0.04, green: 0.12, blue: 0.09).opacity(0.48), .clear],
+                               startPoint: .leading, endPoint: .trailing)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .accessibilityHidden(true)
     }
 }

@@ -276,7 +276,14 @@ struct CultureMapView: View {
             smartFilter = nil
             searchFocused = false
         } label: {
-            Label(title, systemImage: symbol)
+            HStack(spacing: 7) {
+                if let kind {
+                    CulturalCategoryIcon(kind: kind, size: 19)
+                } else {
+                    Image(systemName: symbol)
+                }
+                Text(title)
+            }
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(active ? .white : AppColors.tinta.opacity(0.78))
                 .padding(.horizontal, 14).padding(.vertical, 9)
@@ -459,8 +466,7 @@ private struct MapPinBadge: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Image(systemName: kind.symbol)
-                .font(.system(size: selected ? 18 : 15, weight: .semibold))
+            CulturalCategoryIcon(kind: kind, size: selected ? 23 : 19)
                 .foregroundStyle(.white)
                 .frame(width: selected ? 44 : 36, height: selected ? 44 : 36)
                 .background(kind.accentColor.gradient, in: RoundedRectangle(cornerRadius: selected ? 16 : 13, style: .continuous))
@@ -521,8 +527,7 @@ private struct MapDiscoveryImage: View {
                 } else {
                     ZStack {
                         Rectangle().fill(post.kind.accentColor.gradient)
-                        Image(systemName: post.kind.symbol)
-                            .font(.title2.weight(.medium))
+                        CulturalCategoryIcon(kind: post.kind, size: 32)
                             .foregroundStyle(.white.opacity(0.9))
                     }
                 }

@@ -352,8 +352,7 @@ struct PopularView: View {
                     let share = Double(count) / Double(totalLikes)
                     VStack(spacing: 8) {
                         HStack(spacing: 10) {
-                            Image(systemName: kind.symbol)
-                                .font(.system(size: 13, weight: .semibold))
+                            CulturalCategoryIcon(kind: kind, size: 18)
                                 .foregroundStyle(PopularPalette.color(for: kind))
                                 .frame(width: 30, height: 30)
                                 .background(PopularPalette.color(for: kind).opacity(0.12), in: RoundedRectangle(cornerRadius: 9))

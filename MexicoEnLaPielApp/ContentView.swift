@@ -99,12 +99,18 @@ struct ContentView: View {
             .padding(.top, 8)
             .padding(.bottom, 6)
             .background {
-                UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22)
-                    .fill(.regularMaterial)
+                UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                    .fill(AppColors.superficie)
                     .overlay(alignment: .top) {
-                        Capsule().fill(AppColors.tinta.opacity(0.10)).frame(width: 34, height: 4).padding(.top, 6)
+                        UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24)
+                            .strokeBorder(
+                                LinearGradient(colors: [AppColors.oro.opacity(0.32), AppColors.linea.opacity(0.7)],
+                                               startPoint: .leading, endPoint: .trailing),
+                                lineWidth: 1
+                            )
                     }
                     .ignoresSafeArea(edges: .bottom)
+                    .shadow(color: .black.opacity(0.10), radius: 12, y: -3)
             }
         }
         .tint(AppColors.verde)
