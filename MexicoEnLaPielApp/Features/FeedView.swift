@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct FeedView: View {
     let posts: [FeedPost]
@@ -88,6 +89,8 @@ struct FeedView: View {
             .background(AppColors.crema.ignoresSafeArea())
             .navigationTitle("Inicio")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(AppColors.crema, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(action: onAdd) {
@@ -164,11 +167,13 @@ private struct FeedPostCard: View {
             .padding(14)
 
             ZStack(alignment: .bottomLeading) {
-                if let imageName = post.imageName {
-                    Image(imageName)
+                if let photoData = post.photoData, let image = UIImage(data: photoData) {
+                    Image(uiImage: image)
                         .resizable()
                         .scaledToFill()
-                        .accessibilityLabel("\(post.kind.singularTitle): \(post.title)")
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 190)
+                        .clipped()
                 } else {
                     LinearGradient(colors: coverColors, startPoint: .topLeading, endPoint: .bottomTrailing)
                     Circle()
@@ -180,18 +185,13 @@ private struct FeedPostCard: View {
                         .foregroundStyle(.white.opacity(0.92))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                LinearGradient(
-                    colors: [.clear, .black.opacity(0.52)],
-                    startPoint: .center,
-                    endPoint: .bottom
-                )
+                LinearGradient(colors: [.clear, .black.opacity(0.40)], startPoint: .center, endPoint: .bottom)
                 Text(post.title)
                     .font(.system(size: 24, weight: .bold, design: .serif))
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
                     .padding(16)
             }
-            .frame(maxWidth: .infinity)
             .frame(height: 190)
             .clipped()
 

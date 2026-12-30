@@ -46,6 +46,8 @@ struct ContentView: View {
             .tag(MainTab.community)
         }
         .tint(AppColors.chile)
+        .toolbarBackground(AppColors.crema, for: .tabBar)
+        .toolbarBackground(.visible, for: .tabBar)
         .sheet(isPresented: $showingContributionForm) {
             ContributionForm { contribution in
                 modelContext.insert(contribution)

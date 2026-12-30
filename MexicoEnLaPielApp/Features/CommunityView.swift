@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct CommunityView: View {
     let contributions: [CommunityContribution]
@@ -19,6 +20,15 @@ struct CommunityView: View {
                 } else {
                     List(contributions) { contribution in
                         VStack(alignment: .leading, spacing: 9) {
+                            if let photoData = contribution.photoData, let image = UIImage(data: photoData) {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(height: 180)
+                                    .frame(maxWidth: .infinity)
+                                    .clipped()
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                            }
                             HStack {
                                 Label(contribution.kind.title, systemImage: contribution.kind.symbol)
                                     .font(.caption.weight(.bold))
