@@ -463,7 +463,11 @@ struct RemoteAccountView: View {
     @State private var connectionAvailable = false
     @State private var checkingConnection = false
     @State private var confirmingDelete = false
+    #if DEBUG && targetEnvironment(simulator)
+    @State private var showingPassword = true
+    #else
     @State private var showingPassword = false
+    #endif
     var onAuthenticated: (() -> Void)? = nil
 
     var body: some View {
@@ -525,7 +529,11 @@ struct RemoteAccountView: View {
             .onChange(of: registering) { _, _ in
                 focusedField = nil
                 validationMessage = ""
+                #if DEBUG && targetEnvironment(simulator)
+                showingPassword = true
+                #else
                 showingPassword = false
+                #endif
             }
 
             if registering {
@@ -557,18 +565,21 @@ struct RemoteAccountView: View {
 
             field("Contraseña", id: .password) {
                 HStack {
-                    Group {
-                        if showingPassword {
-                            TextField("Contraseña", text: $password)
-                        } else {
-                            SecureField("Contraseña", text: $password)
-                        }
+                    if showingPassword {
+                        TextField("Escribe tu contraseña", text: $password)
+                            .textContentType(passwordContentType)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .focused($focusedField, equals: .password)
+                            .submitLabel(.go)
+                            .onSubmit { authenticate() }
+                    } else {
+                        SecureField("Escribe tu contraseña", text: $password)
+                            .textContentType(passwordContentType)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .focused($focusedField, equals: .password)
+                            .submitLabel(.go)
+                            .onSubmit { authenticate() }
                     }
-                    .textContentType(registering ? .newPassword : .password)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .focused($focusedField, equals: .password)
-                    .submitLabel(.go)
-                    .onSubmit { authenticate() }
 
                     Button {
                         showingPassword.toggle()
@@ -582,6 +593,13 @@ struct RemoteAccountView: View {
                     .accessibilityLabel(showingPassword ? "Ocultar contraseña" : "Mostrar contraseña")
                 }
             }
+
+            #if DEBUG && targetEnvironment(simulator)
+            if showingPassword {
+                Label("En el simulador, la contraseña se muestra al escribir. Pulsa el ojo para ocultarla.", systemImage: "eye")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            #endif
 
             Text("Usa al menos 8 caracteres.")
                 .font(.footnote).foregroundStyle(.secondary)
@@ -612,6 +630,15 @@ struct RemoteAccountView: View {
                     .font(.subheadline.weight(.semibold))
             }
         }
+    }
+
+    private var passwordContentType: UITextContentType? {
+        #if DEBUG && targetEnvironment(simulator)
+        // Avoid the simulator's password AutoFill popover while typing manually.
+        return nil
+        #else
+        return registering ? .newPassword : .password
+        #endif
     }
 
     private func field<Content: View>(_ title: String, id: Field, @ViewBuilder content: () -> Content) -> some View {
