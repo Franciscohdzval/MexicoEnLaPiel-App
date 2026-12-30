@@ -759,9 +759,8 @@ struct FeedView: View {
                 }
                 Spacer(minLength: 0)
                 MexicaSerpentEmblem()
-                    .frame(width: 96, height: 96)
-                    .background(Color(red: 0.13, green: 0.10, blue: 0.14).opacity(0.55), in: Circle())
-                    .shadow(color: MexicaSerpentEmblem.copper.opacity(0.28), radius: 12)
+                    .frame(width: 82, height: 82)
+                    .background(.white.opacity(0.045), in: Circle())
             }
             .padding(17)
             .background {
@@ -1118,12 +1117,11 @@ private struct HomeHeritageBackdrop: View {
 
 // Original feathered-serpent artwork inspired by the Mexica tradition of Quetzalcóatl.
 // A ceremonial portrait of the feathered serpent, shown in profile.
+// A simplified feathered-serpent mark, drawn for clarity at icon size.
 private struct MexicaSerpentEmblem: View {
     static let copper = Color(red: 0.82, green: 0.60, blue: 0.43)
-    private let jade = Color(red: 0.18, green: 0.53, blue: 0.42)
-    private let jadeLight = Color(red: 0.55, green: 0.77, blue: 0.61)
-    private let ivory = Color(red: 0.99, green: 0.87, blue: 0.65)
-    private let dark = Color(red: 0.13, green: 0.08, blue: 0.14)
+    private let jade = Color(red: 0.40, green: 0.70, blue: 0.57)
+    private let light = Color(red: 0.73, green: 0.86, blue: 0.74)
 
     var body: some View {
         Canvas { context, size in
@@ -1132,10 +1130,8 @@ private struct MexicaSerpentEmblem: View {
             art.translateBy(x: (size.width - 100 * scale) / 2, y: (size.height - 100 * scale) / 2)
             art.scaleBy(x: scale, y: scale)
             func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-            func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
-                Path(ellipseIn: CGRect(x: x, y: y, width: w, height: h))
-            }
-            func polygon(_ points: [CGPoint]) -> Path {
+            func fill(_ shape: Path, _ color: Color) { art.fill(shape, with: .color(color)) }
+            func shape(_ points: [CGPoint]) -> Path {
                 Path { path in
                     guard let first = points.first else { return }
                     path.move(to: first)
@@ -1143,96 +1139,47 @@ private struct MexicaSerpentEmblem: View {
                     path.closeSubpath()
                 }
             }
-            func fill(_ shape: Path, _ color: Color) { art.fill(shape, with: .color(color)) }
-            func metal(_ shape: Path, _ colors: [Color]) {
-                art.fill(shape, with: .linearGradient(Gradient(colors: colors), startPoint: p(12, 12), endPoint: p(85, 85)))
-            }
-            func stroke(_ shape: Path, _ color: Color, _ width: CGFloat) {
-                art.stroke(shape, with: .color(color),
-                           style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
-            }
-            func radial(_ angle: CGFloat, _ radius: CGFloat, center: CGPoint = CGPoint(x: 50, y: 50)) -> CGPoint {
-                p(center.x + cos(angle) * radius, center.y + sin(angle) * radius)
-            }
 
-            // Engraved disk and rays form a halo around the portrait.
-            art.fill(oval(5, 5, 90, 90), with: .radialGradient(
-                Gradient(colors: [Self.copper.opacity(0.35), jade.opacity(0.12), dark.opacity(0.25)]),
-                center: p(46, 42), startRadius: 2, endRadius: 46))
-            stroke(oval(5, 5, 90, 90), Self.copper, 1.7)
-            stroke(oval(11, 11, 78, 78), Self.copper.opacity(0.65), 0.9)
-            for i in 0..<32 {
-                let angle = CGFloat(i) * .pi / 16
-                fill(polygon([radial(angle - 0.035, 40), radial(angle, i.isMultiple(of: 2) ? 45 : 43),
-                              radial(angle + 0.035, 40)]), i.isMultiple(of: 2) ? ivory : Self.copper)
-            }
-
-            // The fan sweeps back from the brow and stays within the medallion.
+            // Five flowing feathers form the crown.
             let base = p(49, 42)
-            for i in 0..<11 {
-                let angle = CGFloat(-160 + i * 12) * .pi / 180
-                let length = CGFloat(27 + (5 - abs(5 - i)) * 2)
-                let tip = radial(angle, length, center: base)
+            let tips: [CGPoint] = [p(25, 16), p(39, 8), p(56, 6), p(72, 12), p(85, 25)]
+            for (index, tip) in tips.enumerated() {
+                let offset = CGFloat(index - 2) * 2
                 let feather = Path { path in
                     path.move(to: base)
-                    path.addQuadCurve(to: tip, control: radial(angle - 0.22, length * 0.72, center: base))
-                    path.addQuadCurve(to: base, control: radial(angle + 0.22, length * 0.72, center: base))
+                    path.addQuadCurve(to: tip, control: p((base.x + tip.x) / 2 - 7, (base.y + tip.y) / 2 + offset))
+                    path.addQuadCurve(to: base, control: p((base.x + tip.x) / 2 + 8, (base.y + tip.y) / 2 - offset))
                     path.closeSubpath()
                 }
-                metal(feather, [ivory, jadeLight, jade, Self.copper])
-                stroke(feather, dark.opacity(0.9), 1.8)
-                stroke(feather, Self.copper, 0.85)
-                stroke(Path { path in path.move(to: base); path.addLine(to: tip) }, dark.opacity(0.7), 0.8)
+                fill(feather, index.isMultiple(of: 2) ? jade : light)
             }
 
-            // The broad brow, long muzzle and carved lower jaw define the silhouette.
-            let silhouette = polygon([
-                p(12, 48), p(16, 42), p(26, 40), p(35, 33), p(45, 30),
-                p(55, 33), p(63, 40), p(67, 50), p(64, 59), p(70, 67),
-                p(78, 74), p(70, 79), p(58, 76), p(51, 65), p(42, 62),
-                p(32, 63), p(21, 60), p(14, 55), p(21, 53)
-            ])
-            metal(silhouette, [jadeLight, jade, Color(red: 0.10, green: 0.32, blue: 0.26)])
-            stroke(silhouette, dark, 3.2)
-            stroke(silhouette, Self.copper, 1.5)
-
-            let jaw = polygon([p(16, 54), p(29, 55), p(41, 52), p(49, 53), p(45, 60),
-                               p(34, 63), p(23, 60)])
-            metal(jaw, [ivory, Self.copper, jade])
-            stroke(jaw, dark, 1.3)
-            stroke(Path { path in
-                path.move(to: p(15, 50)); path.addQuadCurve(to: p(47, 49), control: p(31, 56))
-            }, dark, 3)
-            fill(polygon([p(21, 51), p(27, 51), p(24, 57)]), ivory)
-            fill(polygon([p(34, 52), p(40, 50), p(37, 56)]), ivory)
-
-            let brow = polygon([p(28, 40), p(36, 33), p(46, 31), p(55, 35), p(52, 40), p(42, 37), p(34, 43)])
-            metal(brow, [ivory, Self.copper, jade])
-            stroke(brow, dark, 1.2)
-            let eye = polygon([p(33, 42), p(40, 37), p(49, 39), p(44, 44), p(37, 45)])
-            fill(eye, ivory)
-            stroke(eye, dark, 1.2)
-            fill(oval(39, 38.5, 4.5, 5.5), dark)
-            fill(oval(40, 39, 1.5, 1.5), ivory)
-            fill(oval(17, 44, 4.5, 3), dark)
-            stroke(Path { path in
-                path.move(to: p(15, 52)); path.addLine(to: p(9, 54))
-                path.addLine(to: p(5, 51)); path.move(to: p(9, 54)); path.addLine(to: p(5, 57))
-            }, Self.copper, 1.7)
-
-            // Carved cheek plates and a jade ear ornament.
-            for (x, y) in [(49.0, 48.0), (55, 52), (50, 57), (57, 61), (62, 66)] as [(CGFloat, CGFloat)] {
-                let scalePlate = polygon([p(x, y - 2.5), p(x + 3, y), p(x, y + 3), p(x - 3, y)])
-                metal(scalePlate, [jadeLight, Self.copper])
-                stroke(scalePlate, dark.opacity(0.85), 0.9)
+            // A single sculpted profile with an open jaw.
+            let head = Path { path in
+                path.move(to: p(12, 47))
+                path.addQuadCurve(to: p(32, 38), control: p(18, 39))
+                path.addQuadCurve(to: p(50, 33), control: p(41, 30))
+                path.addQuadCurve(to: p(68, 49), control: p(65, 34))
+                path.addQuadCurve(to: p(70, 65), control: p(65, 58))
+                path.addLine(to: p(78, 73))
+                path.addQuadCurve(to: p(56, 72), control: p(67, 79))
+                path.addLine(to: p(45, 59))
+                path.addQuadCurve(to: p(22, 62), control: p(35, 66))
+                path.addLine(to: p(14, 56))
+                path.addLine(to: p(30, 55))
+                path.addQuadCurve(to: p(44, 51), control: p(38, 55))
+                path.addQuadCurve(to: p(13, 51), control: p(27, 49))
+                path.closeSubpath()
             }
-            stroke(oval(52, 38, 13, 13), dark, 2.8)
-            metal(oval(53, 39, 11, 11), [ivory, Self.copper])
-            fill(oval(55.5, 41.5, 6, 6), jade)
-            stroke(oval(55.5, 41.5, 6, 6), dark, 0.8)
-            stroke(Path { path in
-                path.move(to: p(58, 71)); path.addLine(to: p(70, 73)); path.addLine(to: p(76, 70))
-            }, Self.copper, 2)
+            art.fill(head, with: .linearGradient(Gradient(colors: [light, jade]),
+                                                 startPoint: p(15, 30), endPoint: p(75, 76)))
+            fill(shape([p(33, 43), p(42, 38), p(51, 40), p(44, 46), p(37, 46)]), Self.copper)
+            fill(shape([p(38, 43), p(43, 40), p(48, 41), p(43, 45)]), Color(red: 0.13, green: 0.15, blue: 0.16))
+            fill(shape([p(21, 51), p(26, 51), p(24, 57)]), Self.copper)
+            fill(shape([p(34, 52), p(39, 51), p(36, 57)]), Self.copper)
+            fill(Path(ellipseIn: CGRect(x: 18, y: 44, width: 4, height: 3)), Self.copper)
+            fill(Path(ellipseIn: CGRect(x: 53, y: 46, width: 11, height: 11)), Self.copper)
+            fill(Path(ellipseIn: CGRect(x: 55, y: 48, width: 7, height: 7)), jade)
         }
         .accessibilityHidden(true)
     }
