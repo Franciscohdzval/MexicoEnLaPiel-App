@@ -29,6 +29,7 @@ struct CultureMapView: View {
     @State private var detail: MapExperienceTarget?
     @State private var presentation: ExplorePresentation = .map
     @FocusState private var searchFocused: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var locationService = NearbyLocationService()
     @State private var nearbyEnabled = false
     @State private var radius = 15.0
@@ -225,14 +226,7 @@ struct CultureMapView: View {
             searchBar
             nearbyControls
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    categoryButton("Todo", symbol: "square.grid.2x2", kind: nil)
-                    categoryButton("Platillos", symbol: "fork.knife", kind: .recipe)
-                    categoryButton("Lugares", symbol: "mappin.and.ellipse", kind: .place)
-                    categoryButton("Bebidas", symbol: "cup.and.saucer.fill", kind: .drink)
-                }
-            }
+            categoryFilters
 
             if !filters.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -455,6 +449,24 @@ struct CultureMapView: View {
         .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
+    @ViewBuilder private var categoryFilters: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                categoryButton("Todo", symbol: "square.grid.2x2", kind: nil)
+                categoryButton("Platillos", symbol: "fork.knife", kind: .recipe)
+                categoryButton("Lugares", symbol: "mappin.and.ellipse", kind: .place)
+                categoryButton("Bebidas", symbol: "cup.and.saucer.fill", kind: .drink)
+            }
+        } else {
+            HStack(spacing: 5) {
+                categoryButton("Todo", symbol: "square.grid.2x2", kind: nil)
+                categoryButton("Platillos", symbol: "fork.knife", kind: .recipe)
+                categoryButton("Lugares", symbol: "mappin.and.ellipse", kind: .place)
+                categoryButton("Bebidas", symbol: "cup.and.saucer.fill", kind: .drink)
+            }
+        }
+    }
+
     private func categoryButton(_ title: String, symbol: String, kind: ContributionKind?) -> some View {
         let active = selectedKind == kind
         return Button {
@@ -462,18 +474,19 @@ struct CultureMapView: View {
             smartFilter = nil
             searchFocused = false
         } label: {
-            HStack(spacing: 7) {
+            HStack(spacing: 3) {
                 if let kind {
-                    CulturalCategoryIllustration(kind: kind, size: 27)
+                    CulturalCategoryIllustration(kind: kind, size: 22)
                 } else {
-                    Image(systemName: symbol)
+                    Image(systemName: symbol).frame(width: 20, height: 22)
                 }
-                Text(title)
+                Text(title).lineLimit(1).minimumScaleFactor(0.75)
             }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(active ? .white : AppColors.tinta.opacity(0.78))
-                .padding(.horizontal, 14).padding(.vertical, 9)
-                .culturalControlGlass(selected: active)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(active ? .white : AppColors.tinta.opacity(0.78))
+            .padding(.horizontal, 5).padding(.vertical, 7)
+            .frame(maxWidth: .infinity)
+            .culturalControlGlass(selected: active)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(active ? .isSelected : [])
@@ -716,8 +729,7 @@ private struct MapPinBadge: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            CulturalCategoryIcon(kind: kind, size: selected ? 23 : 19)
-                .foregroundStyle(.white)
+            CulturalCategoryIllustration(kind: kind, size: selected ? 30 : 25)
                 .frame(width: selected ? 44 : 36, height: selected ? 44 : 36)
                 .background(kind.accentColor.gradient, in: RoundedRectangle(cornerRadius: selected ? 16 : 13, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: selected ? 16 : 13, style: .continuous).stroke(.white.opacity(0.75), lineWidth: 1.5))

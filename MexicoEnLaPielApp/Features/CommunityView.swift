@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-private struct CommunityComment: Identifiable, Codable {
+struct CommunityComment: Identifiable, Codable {
     var id: String = UUID().uuidString
     var author: String
     var message: String

@@ -49,8 +49,10 @@ struct FeedView: View {
     @State private var feedOrder: FeedOrder = .forYou
     @State private var destinationQuery = ""
     @State private var selectedExperiencePost: FeedPost?
+    @State private var selectedDetail: FeedPost?
     @State private var selectedNearbyMatch: NearbyFeedMatch?
     @State private var selectedAuthor: SharedCultureProfile?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var destinationSearchFocused: Bool
     @StateObject private var locationService = NearbyLocationService()
     @State private var nearbyEnabled = false
@@ -173,14 +175,7 @@ struct FeedView: View {
                         nearbyHomeControl
                     }
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 9) {
-                            filterChip("Platillos", kind: .recipe)
-                            filterChip("Bebidas", kind: .drink)
-                            filterChip("Lugares", kind: .place)
-                        }
-                        .padding(.horizontal, 20)
-                    }
+                    categoryFilters
 
                     if !nearbyEnabled {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -218,7 +213,8 @@ struct FeedView: View {
                                     isInJournal: memories.contains { $0.postID == featuredPost.id },
                                     onRecord: { selectedExperiencePost = featuredPost },
                                     onOpenMap: onOpenMap,
-                                    onOpenAuthor: { selectedAuthor = .author(of: featuredPost, in: posts) }
+                                    onOpenAuthor: { selectedAuthor = .author(of: featuredPost, in: posts) },
+                                    onOpenDetail: { selectedDetail = featuredPost }
                                 )
                                     .padding(.horizontal, 18)
                             }
@@ -251,7 +247,8 @@ struct FeedView: View {
                                             onLike: { onToggleLike(post.id) },
                                             onSave: { toggle(post.id, in: &savedPostIDs) },
                                             onRecord: { selectedExperiencePost = post },
-                                            onOpenAuthor: { selectedAuthor = .author(of: post, in: posts) }
+                                            onOpenAuthor: { selectedAuthor = .author(of: post, in: posts) },
+                                            onOpenDetail: { selectedDetail = post }
                                         )
                                     }
                                 }
@@ -269,6 +266,13 @@ struct FeedView: View {
             .background { PremiumPageBackground() }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: $selectedDetail) { post in
+                FeedDiscoveryDetail(
+                    post: post, likes: likeCounts[post.id, default: 0], isLiked: likedPostIDs.contains(post.id),
+                    existing: memories.first { $0.postID == post.id },
+                    onLike: { onToggleLike(post.id) }, onRecordExperience: onRecordExperience
+                )
+            }
             .sheet(item: $venueDetail) { venue in NearbyVenueDetail(venue: venue) }
             .alert("Ubicación", isPresented: $locationAlert) {
                 if locationService.status == .denied {
@@ -463,7 +467,8 @@ struct FeedView: View {
                                     isInJournal: memories.contains { $0.postID == match.id },
                                     onLike: { onToggleLike(match.id) }, onSave: { toggle(match.id, in: &savedPostIDs) },
                                     onRecord: { selectedNearbyMatch = match },
-                                    onOpenAuthor: { selectedAuthor = .author(of: match.post, in: posts) }
+                                    onOpenAuthor: { selectedAuthor = .author(of: match.post, in: posts) },
+                                    onOpenDetail: { selectedDetail = match.post }
                                 )
                             }
                         }
@@ -638,7 +643,8 @@ struct FeedView: View {
                             onLike: { onToggleLike(post.id) },
                             onSave: { toggle(post.id, in: &savedPostIDs) },
                             onRecord: { selectedExperiencePost = post },
-                            onOpenAuthor: { selectedAuthor = .author(of: post, in: posts) }
+                            onOpenAuthor: { selectedAuthor = .author(of: post, in: posts) },
+                                            onOpenDetail: { selectedDetail = post }
                         )
                     }
                 }
@@ -759,6 +765,24 @@ struct FeedView: View {
         .buttonStyle(.plain)
     }
 
+    @ViewBuilder private var categoryFilters: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                filterChip("Platillos", kind: .recipe)
+                filterChip("Bebidas", kind: .drink)
+                filterChip("Lugares", kind: .place)
+            }
+            .padding(.horizontal, 18)
+        } else {
+            HStack(spacing: 6) {
+                filterChip("Platillos", kind: .recipe)
+                filterChip("Bebidas", kind: .drink)
+                filterChip("Lugares", kind: .place)
+            }
+            .padding(.horizontal, 16)
+        }
+    }
+
     private func filterChip(_ title: String, kind: ContributionKind) -> some View {
         let isSelected = selectedKind == kind
         return Button {
@@ -767,13 +791,15 @@ struct FeedView: View {
                 selectedSmartFilter = nil
             }
         } label: {
-            HStack(spacing: 7) {
-                CulturalCategoryIllustration(kind: kind, size: 27)
+            HStack(spacing: 4) {
+                CulturalCategoryIllustration(kind: kind, size: 23)
                 Text(title).font(.subheadline.weight(.semibold))
+                    .lineLimit(1).minimumScaleFactor(0.75)
             }
-                .foregroundStyle(isSelected ? .white : AppColors.tinta.opacity(0.78))
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .culturalControlGlass(selected: isSelected)
+            .foregroundStyle(isSelected ? .white : AppColors.tinta.opacity(0.78))
+            .padding(.horizontal, 7).padding(.vertical, 7)
+            .frame(maxWidth: .infinity)
+            .culturalControlGlass(selected: isSelected)
         }
         .buttonStyle(.plain)
     }
@@ -827,19 +853,27 @@ private struct FeaturedStoryCard: View {
     let onRecord: () -> Void
     let onOpenMap: () -> Void
     let onOpenAuthor: () -> Void
+    let onOpenDetail: () -> Void
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             cover
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onOpenDetail)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("Abrir \(post.title)")
             LinearGradient(colors: [.clear, .black.opacity(0.07), .black.opacity(0.69)], startPoint: .top, endPoint: .bottom)
+                .allowsHitTesting(false)
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 6) {
                     CulturalCategoryIcon(kind: post.kind, size: 16)
                     Text("HISTORIA DESTACADA").font(.system(size: 9, weight: .bold)).tracking(1.3)
                 }
                 .foregroundStyle(.white.opacity(0.9))
-                Text(post.title).font(.system(size: 31, weight: .semibold, design: .serif)).tracking(-0.8)
-                    .foregroundStyle(.white).lineLimit(2)
+                Button(action: onOpenDetail) {
+                    Text(post.title).font(.system(size: 31, weight: .semibold, design: .serif)).tracking(-0.8)
+                        .foregroundStyle(.white).lineLimit(2)
+                }.buttonStyle(.plain)
                 Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
                     .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.88))
                 Button(action: onOpenAuthor) {
@@ -862,6 +896,15 @@ private struct FeaturedStoryCard: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(isLiked ? "Quitar me gusta. \(likeCount) me gusta" : "Me gusta. \(likeCount) me gusta")
+                    Button(action: onOpenDetail) {
+                        Image(systemName: "bubble.left")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(AppColors.tinta)
+                            .frame(width: 35, height: 35)
+                            .background(AppColors.superficie.opacity(0.94), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Comentar y valorar \(post.title)")
                     Button(action: onRecord) {
                         Image(systemName: isInJournal ? "checkmark" : "plus")
                             .font(.system(size: 13, weight: .bold))
@@ -912,6 +955,7 @@ private struct FeedPostCard: View {
     let onSave: () -> Void
     let onRecord: () -> Void
     let onOpenAuthor: () -> Void
+    let onOpenDetail: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -924,6 +968,10 @@ private struct FeedPostCard: View {
                 }.padding(16)
             }
             .frame(height: 220).clipped()
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onOpenDetail)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("Abrir \(post.title)")
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
                     Button(action: onOpenAuthor) {
@@ -940,7 +988,7 @@ private struct FeedPostCard: View {
                     .font(.caption2.weight(.medium)).foregroundStyle(AppColors.tinta.opacity(0.54))
                     .lineLimit(1).truncationMode(.tail).frame(maxWidth: 145, alignment: .trailing)
                 }
-                Text(post.details).font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.69)).lineSpacing(3).lineLimit(3)
+                Text(post.details).onTapGesture(perform: onOpenDetail).font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.69)).lineSpacing(3).lineLimit(3)
                 HStack(spacing: 17) {
                     Button(action: onLike) {
                         Label("\(likeCount)", systemImage: isLiked ? "heart.fill" : "heart")
@@ -948,6 +996,12 @@ private struct FeedPostCard: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(isLiked ? "Quitar me gusta. \(likeCount) me gusta" : "Me gusta. \(likeCount) me gusta")
+                    Button(action: onOpenDetail) {
+                        Image(systemName: "bubble.left")
+                            .foregroundStyle(AppColors.tinta.opacity(0.68))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Comentar y valorar \(post.title)")
                     Button(action: onSave) { Label(isSaved ? "Guardado" : "Guardar", systemImage: isSaved ? "bookmark.fill" : "bookmark").foregroundStyle(isSaved ? AppColors.chile : AppColors.tinta.opacity(0.68)) }.buttonStyle(.plain)
                     Button(action: onRecord) {
                         Label(isInJournal ? "Registrado" : "Registrar", systemImage: isInJournal ? "checkmark.circle.fill" : "star.circle")
@@ -1030,5 +1084,144 @@ private struct HomeHeritageBackdrop: View {
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
         .accessibilityHidden(true)
+    }
+}
+
+private struct FeedDiscoveryDetail: View {
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("community.comments.v1") private var commentsData = Data()
+    @AppStorage("userProfile.name") private var profileName = ""
+    let post: FeedPost
+    let likes: Int
+    let isLiked: Bool
+    let existing: CulturalMemory?
+    let onLike: () -> Void
+    let onRecordExperience: (CulturalMemory) -> Void
+    @State private var draft = ""
+    @State private var recording = false
+    @State private var localLike: (liked: Bool, count: Int)?
+    @State private var savedExperience: CulturalMemory?
+    @State private var moderationIssue: String?
+    @FocusState private var composing: Bool
+
+    private var commentsByPost: [String: [CommunityComment]] {
+        (try? JSONDecoder().decode([String: [CommunityComment]].self, from: commentsData)) ?? [:]
+    }
+    private var comments: [CommunityComment] { commentsByPost[post.id, default: []] }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 17) {
+                    cover.frame(height: 230).clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    Text(post.kind.title.uppercased())
+                        .font(.system(size: 10, weight: .bold)).tracking(1.5).foregroundStyle(AppColors.oro)
+                    Text(post.title).font(.system(size: 30, weight: .semibold, design: .serif))
+                        .foregroundStyle(AppColors.tinta)
+                    if !post.location.isEmpty {
+                        Label(post.location, systemImage: "mappin.and.ellipse")
+                            .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.65))
+                    }
+                    Text(post.details).font(.body).foregroundStyle(AppColors.tinta.opacity(0.83))
+                    Text("Por \(post.author)").font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        Button {
+                            let current = localLike ?? (liked: isLiked, count: max(0, likes))
+                            localLike = (liked: !current.liked, count: max(0, current.count + (current.liked ? -1 : 1)))
+                            onLike()
+                        } label: {
+                            let current = localLike ?? (liked: isLiked, count: max(0, likes))
+                            Label("Me gusta · \(current.count)", systemImage: current.liked ? "heart.fill" : "heart")
+                                .foregroundStyle(current.liked ? AppColors.chile : AppColors.verde)
+                        }
+                        .accessibilityLabel((localLike?.liked ?? isLiked) ? "Quitar me gusta" : "Me gusta")
+                        Button { recording = true } label: {
+                            Label((savedExperience ?? existing) == nil ? "Valorar" : "Editar nota", systemImage: "star")
+                        }
+                        .tint(AppColors.oro)
+                    }
+                    .buttonStyle(.bordered)
+                    .font(.subheadline.weight(.semibold))
+                    Divider()
+                    Text("Comentarios · \(comments.count)")
+                        .font(.title3.weight(.semibold)).foregroundStyle(AppColors.tinta)
+                    if comments.isEmpty {
+                        Text("Comparte una recomendación o una pregunta sobre esta historia.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    ForEach(comments) { comment in
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack {
+                                Text(comment.author).font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Text(comment.createdAt, style: .relative).font(.caption2).foregroundStyle(.secondary)
+                            }
+                            Text(comment.message).font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.8))
+                        }
+                        .padding(13).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17))
+                    }
+                }
+                .padding(18).frame(maxWidth: 640).frame(maxWidth: .infinity)
+            }
+            .background { PremiumPageBackground() }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                HStack(spacing: 10) {
+                    TextField("Añade un comentario…", text: $draft, axis: .vertical)
+                        .lineLimit(1...4).focused($composing)
+                        .padding(12).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16))
+                    Button(action: send) {
+                        Image(systemName: "arrow.up.circle.fill").font(.system(size: 30))
+                            .foregroundStyle(AppColors.verde)
+                    }
+                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel("Enviar comentario")
+                }
+                .padding(12).background(.regularMaterial)
+            }
+            .navigationTitle("Historia cultural").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+            .sheet(isPresented: $recording) {
+                ExperienceRatingSheet(post: post, existing: savedExperience ?? existing) { memory in
+                    savedExperience = memory
+                    onRecordExperience(memory)
+                }
+            }
+            .alert("Revisión del comentario", isPresented: Binding(
+                get: { moderationIssue != nil }, set: { if !$0 { moderationIssue = nil } }
+            )) {
+                Button("Aceptar", role: .cancel) { moderationIssue = nil }
+            } message: { Text(moderationIssue ?? "") }
+        }
+        .tint(AppColors.verde)
+    }
+
+    private func send() {
+        let message = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !message.isEmpty else { return }
+        if let issue = ContributionModeration.textIssue(in: [message]) {
+            moderationIssue = issue
+            return
+        }
+        var updated = commentsByPost
+        let author = profileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated[post.id, default: []].append(CommunityComment(author: author.isEmpty ? "Colaborador" : author, message: message))
+        if let data = try? JSONEncoder().encode(updated) {
+            commentsData = data
+            draft = ""
+            composing = false
+        }
+    }
+
+    @ViewBuilder private var cover: some View {
+        if let data = post.photoData, let image = UIImage(data: data) {
+            Image(uiImage: image).resizable().scaledToFill().frame(maxWidth: .infinity).clipped()
+        } else if let name = post.imageName {
+            Image(name).resizable().scaledToFill().frame(maxWidth: .infinity).clipped()
+        } else {
+            Rectangle().fill(post.kind.accentColor.gradient)
+                .overlay(CulturalCategoryIllustration(kind: post.kind, size: 85))
+        }
     }
 }

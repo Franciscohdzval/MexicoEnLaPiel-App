@@ -510,10 +510,10 @@ struct CulturalCategoryIllustration: View {
 
     private let ink = Color(red: 0.20, green: 0.15, blue: 0.19)
     private let cream = Color(red: 0.99, green: 0.89, blue: 0.71)
-    private let gold = Color(red: 0.94, green: 0.65, blue: 0.30)
-    private let blue = Color(red: 0.20, green: 0.43, blue: 0.75)
-    private let jade = Color(red: 0.24, green: 0.65, blue: 0.53)
-    private let clay = Color(red: 0.73, green: 0.31, blue: 0.25)
+    private let gold = Color(red: 0.82, green: 0.57, blue: 0.38)
+    private let glaze = Color(red: 0.56, green: 0.23, blue: 0.35)
+    private let jade = Color(red: 0.36, green: 0.62, blue: 0.49)
+    private let clay = Color(red: 0.65, green: 0.31, blue: 0.29)
 
     var body: some View {
         Canvas { context, bounds in
@@ -548,35 +548,46 @@ struct CulturalCategoryIllustration: View {
             fill(ellipse(4, 27, 24, 3), ink.opacity(0.24))
             switch kind {
             case .recipe:
-                // A Talavera plate beneath a folded tortilla with fresh garnish.
-                let plate = ellipse(2, 17, 28, 12)
-                shade(plate, cream, blue.opacity(0.85))
-                stroke(plate, ink.opacity(0.72), 0.9)
-                stroke(ellipse(4.5, 19, 23, 8), blue, 1.15)
-                for x in [7.0, 12, 17, 22] {
-                    fill(ellipse(x, 24.7, 2, 1.1), blue)
-                }
-                let filling = Path { p in
-                    p.move(to: point(5, 19))
-                    p.addQuadCurve(to: point(26, 17), control: point(15, 3))
-                    p.addQuadCurve(to: point(5, 19), control: point(15, 24))
+                // A tamal resting in its open corn husk on a glazed plate.
+                let plate = ellipse(2, 19, 28, 10)
+                shade(plate, cream, glaze)
+                stroke(plate, ink.opacity(0.7), 0.9)
+                stroke(ellipse(5, 21, 22, 6), glaze, 1)
+                let husk = Path { p in
+                    p.move(to: point(3, 21))
+                    p.addQuadCurve(to: point(9, 12), control: point(4, 15))
+                    p.addLine(to: point(15, 15))
+                    p.addQuadCurve(to: point(29, 10), control: point(23, 12))
+                    p.addQuadCurve(to: point(25, 22), control: point(28, 19))
+                    p.addQuadCurve(to: point(10, 25), control: point(18, 27))
                     p.closeSubpath()
                 }
-                shade(filling, jade, clay)
-                for (x, y) in [(9.0, 13.8), (13, 11), (17, 10.5), (21, 12.5)] {
-                    fill(ellipse(x, y, 2.6, 2.2), jade)
+                shade(husk, jade, Color(red: 0.23, green: 0.43, blue: 0.34))
+                stroke(husk, ink.opacity(0.7), 0.85)
+                for x in [9.0, 13, 17, 21] {
+                    stroke(Path { p in
+                        p.move(to: point(x, 23.5))
+                        p.addQuadCurve(to: point(x + 5, 17), control: point(x + 4, 21))
+                    }, cream.opacity(0.54), 0.7)
                 }
-                let tortilla = Path { p in
-                    p.move(to: point(4, 20))
-                    p.addQuadCurve(to: point(27, 18), control: point(15, 6))
-                    p.addQuadCurve(to: point(4, 20), control: point(17, 26))
+                let masa = Path { p in
+                    p.move(to: point(6, 18))
+                    p.addQuadCurve(to: point(12, 12), control: point(7, 13))
+                    p.addLine(to: point(22, 11))
+                    p.addQuadCurve(to: point(26, 15), control: point(26, 11))
+                    p.addQuadCurve(to: point(22, 20), control: point(26, 19))
+                    p.addLine(to: point(11, 22))
+                    p.addQuadCurve(to: point(6, 18), control: point(7, 22))
                     p.closeSubpath()
                 }
-                shade(tortilla, cream, gold)
-                stroke(tortilla, ink.opacity(0.65), 0.8)
-                for (x, y) in [(10.0, 18.5), (15, 17), (20, 17.8)] {
-                    fill(ellipse(x, y, 1.5, 1.1), clay.opacity(0.8))
-                }
+                shade(masa, cream, gold)
+                stroke(masa, ink.opacity(0.68), 0.9)
+                stroke(Path { p in
+                    p.move(to: point(10, 16))
+                    p.addQuadCurve(to: point(22, 14), control: point(16, 13))
+                }, cream, 1)
+                fill(ellipse(21, 14, 3.2, 3.6), clay)
+                stroke(ellipse(21, 14, 3.2, 3.6), ink.opacity(0.45), 0.6)
             case .drink:
                 // Glazed clay cup, chocolate foam and rising steam.
                 let handle = ellipse(21, 14, 8, 9)
