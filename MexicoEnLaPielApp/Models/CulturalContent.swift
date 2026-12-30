@@ -126,6 +126,45 @@ struct CulturalKeywordLabel: View {
     }
 }
 
+// Broad geographic coverage for dishes and drinks. Map markers represent regions.
+enum MexicoMacroregion: String, CaseIterable, Identifiable {
+    case north, center, south
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .north: return "Norte"
+        case .center: return "Centro"
+        case .south: return "Sur"
+        }
+    }
+    var states: [String] {
+        switch self {
+        case .north:
+            return ["Baja California", "Baja California Sur", "Chihuahua", "Coahuila", "Durango", "Nuevo León", "Sinaloa", "Sonora", "Tamaulipas", "Zacatecas"]
+        case .center:
+            return ["Aguascalientes", "Ciudad de México", "Colima", "Estado de México", "Guanajuato", "Hidalgo", "Jalisco", "Michoacán", "Morelos", "Nayarit", "Puebla", "Querétaro", "San Luis Potosí", "Tlaxcala"]
+        case .south:
+            return ["Campeche", "Chiapas", "Guerrero", "Oaxaca", "Quintana Roo", "Tabasco", "Veracruz", "Yucatán"]
+        }
+    }
+    var coordinate: CLLocationCoordinate2D {
+        switch self {
+        case .north: return .init(latitude: 28.63, longitude: -106.07)
+        case .center: return .init(latitude: 19.43, longitude: -99.13)
+        case .south: return .init(latitude: 17.07, longitude: -96.72)
+        }
+    }
+    func matches(_ query: String) -> Bool {
+        let q = MexicanStates.normalized(query)
+        guard !q.isEmpty else { return true }
+        return MexicanStates.normalized(title + " de México").contains(q) ||
+            states.contains {
+                let state = MexicanStates.normalized($0)
+                return state.contains(q) || q.hasPrefix(state + " ") || q.hasPrefix(state + ",")
+            }
+    }
+}
+
 struct CulturalEntry: Identifiable {
     let id: String
     let kind: ContributionKind
@@ -343,6 +382,7 @@ final class CommunityContribution {
     var ownerID: String?
     var additionalLocationsData: Data?
     var nationwideFlag: Bool?
+    var macroregionsRawValue: String?
 
     var tags: [String] {
         (tagsRawValue ?? "").split(separator: "|").map(String.init)
@@ -374,7 +414,8 @@ final class CommunityContribution {
         tags: [String] = [],
         ownerID: String? = nil,
         additionalLocations: [CulturalPlace] = [],
-        isNationwide: Bool = false
+        isNationwide: Bool = false,
+        macroregions: [MexicoMacroregion] = []
     ) {
         kindRawValue = kind.rawValue
         self.title = title
@@ -390,6 +431,7 @@ final class CommunityContribution {
         self.ownerID = ownerID
         additionalLocationsData = try? JSONEncoder().encode(kind == .place ? [] : additionalLocations)
         nationwideFlag = kind == .place ? false : isNationwide
+        macroregionsRawValue = kind == .place ? nil : macroregions.map(\.rawValue).joined(separator: "|")
         createdAt = .now
     }
 }
@@ -444,6 +486,7 @@ struct FeedPost: Identifiable {
     let mapLocations: [CulturalPlace]
     let ownerID: String?
     let isNationwide: Bool
+    let macroregions: [MexicoMacroregion]
     let publishedAt: Date?
 
     init(entry: CulturalEntry) {
@@ -462,6 +505,7 @@ struct FeedPost: Identifiable {
         tags = entry.tags
         ownerID = nil
         isNationwide = false
+        macroregions = []
         publishedAt = entry.publishedAt
         var entryLocations = entry.additionalLocations
         if let latitude = entry.latitude, let longitude = entry.longitude {
@@ -490,7 +534,15 @@ struct FeedPost: Identifiable {
         ownerID = contribution.ownerID
         publishedAt = contribution.createdAt
         isNationwide = contribution.kind == .place ? false : contribution.isNationwide
-        if isNationwide {
+        macroregions = contribution.kind == .place ? [] : (contribution.macroregionsRawValue ?? "")
+            .split(separator: "|").compactMap { MexicoMacroregion(rawValue: String($0)) }
+        if !macroregions.isEmpty {
+            let postID = id
+            mapLocations = macroregions.map { area in
+                CulturalPlace(id: "\(postID)-region-\(area.rawValue)", municipality: area.title + " de México",
+                              region: "Zona aproximada", latitude: area.coordinate.latitude, longitude: area.coordinate.longitude)
+            }
+        } else if isNationwide {
             mapLocations = [CulturalPlace(id: "\(id)-nationwide", municipality: "Todo México", region: "", latitude: 23.6345, longitude: -102.5528)]
         } else if let latitude = contribution.latitude, let longitude = contribution.longitude {
             let primary = CulturalPlace(id: "\(id)-primary", municipality: contribution.municipality ?? "", region: contribution.region, latitude: latitude, longitude: longitude)
@@ -500,12 +552,28 @@ struct FeedPost: Identifiable {
         }
     }
 
+    var hasRegionalCoverage: Bool { !macroregions.isEmpty }
+    var hasBroadCoverage: Bool { isNationwide || hasRegionalCoverage }
+
+    func matchesRegionLocation(_ query: String, location: CulturalPlace) -> Bool {
+        guard hasRegionalCoverage else { return false }
+        return macroregions.contains { area in
+            location.id.hasSuffix("-region-" + area.rawValue) && area.matches(query)
+        }
+    }
+
+    var coverageStates: [String] {
+        if isNationwide { return MexicanStates.names }
+        return macroregions.flatMap(\.states)
+    }
+
     var location: String {
         [municipality, region].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     func matchesDestination(_ query: String) -> Bool {
         if isNationwide { return true }
+        if hasRegionalCoverage { return macroregions.contains { $0.matches(query) } }
         let queryTerms = Self.normalized(query).split(whereSeparator: \.isWhitespace)
         guard !queryTerms.isEmpty else { return true }
         let locations = mapLocations.map(\.displayName) + [location]

@@ -6,6 +6,7 @@ import UIKit
 private enum ContributionLocationScope: String, CaseIterable, Identifiable {
     case single
     case multiple
+    case regional
     case nationwide
 
     var id: String { rawValue }
@@ -13,6 +14,7 @@ private enum ContributionLocationScope: String, CaseIterable, Identifiable {
         switch self {
         case .single: return "Un sitio"
         case .multiple: return "Varios"
+        case .regional: return "Regiones"
         case .nationwide: return "Todo México"
         }
     }
@@ -31,6 +33,7 @@ struct ContributionForm: View {
     @State private var latitude: Double?
     @State private var longitude: Double?
     @State private var locationScope: ContributionLocationScope = .single
+    @State private var selectedRegions: Set<MexicoMacroregion> = []
     @State private var additionalLocations: [CulturalPlace] = []
     @State private var showingMapPicker = false
     @State private var showingAdditionalLocationEditor = false
@@ -45,6 +48,10 @@ struct ContributionForm: View {
     @State private var showingModerationAlert = false
     @State private var moderationMessage = ""
     @FocusState private var placeSearchFocused: Bool
+    private enum OriginField: Hashable { case state, municipality }
+    @FocusState private var originFocus: OriginField?
+    @State private var municipalitySuggestions: [MKMapItem] = []
+    @State private var searchingMunicipalities = false
 
     let defaultAuthorName: String
     let defaultOwnerID: String
@@ -61,6 +68,7 @@ struct ContributionForm: View {
             switch locationScope {
             case .single: hasValidScope = hasMarkedMainLocation
             case .multiple: hasValidScope = hasMarkedMainLocation && !additionalLocations.isEmpty
+            case .regional: hasValidScope = !selectedRegions.isEmpty
             case .nationwide: hasValidScope = true
             }
         }
@@ -96,7 +104,129 @@ struct ContributionForm: View {
         switch locationScope {
         case .single: return "Añade el municipio o estado y marca un punto en el mapa."
         case .multiple: return "Marca el primer sitio y agrega todos los demás lugares donde se encuentra."
+        case .regional: return "Selecciona las regiones donde se encuentra este platillo o bebida."
         case .nationwide: return "El aporte se mostrará en búsquedas y mapa como disponible en todo México."
+        }
+    }
+
+    private var matchingStates: [String] {
+        let query = MexicanStates.normalized(region)
+        return MexicanStates.names.filter { query.isEmpty || MexicanStates.normalized($0).contains(query) }
+    }
+
+    private var municipalitySearchKey: String {
+        guard originFocus == .municipality else { return "" }
+        return region + "|" + municipality
+    }
+
+    private var originLocationSearch: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(kind == .place ? "UBICACIÓN" : "DE DÓNDE VIENE")
+                .font(.system(size: 10, weight: .bold)).tracking(1.1)
+                .foregroundStyle(AppColors.tinta.opacity(0.55))
+            TextField("Buscar estado", text: $region)
+                .textInputAutocapitalization(.words)
+                .focused($originFocus, equals: .state)
+                .submitLabel(.next)
+                .onSubmit { originFocus = .municipality }
+                .onChange(of: region) { _, _ in
+                    if originFocus == .state {
+                        municipality = ""
+                        latitude = nil
+                        longitude = nil
+                    }
+                }
+            if originFocus == .state {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(matchingStates, id: \.self) { state in
+                            Button {
+                                if region != state {
+                                    municipality = ""
+                                    latitude = nil
+                                    longitude = nil
+                                }
+                                region = state
+                                originFocus = .municipality
+                            } label: {
+                                Label(state, systemImage: "map")
+                                    .font(.subheadline)
+                                    .foregroundStyle(AppColors.tinta)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.vertical, 9)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .frame(maxHeight: 160)
+            }
+            Divider()
+            TextField("Buscar municipio o comunidad", text: $municipality)
+                .textInputAutocapitalization(.words)
+                .focused($originFocus, equals: .municipality)
+                .submitLabel(.done)
+                .onSubmit { originFocus = nil }
+                .onChange(of: municipality) { _, _ in
+                    if originFocus == .municipality {
+                        latitude = nil
+                        longitude = nil
+                    }
+                }
+            if originFocus == .municipality {
+                if searchingMunicipalities { ProgressView().tint(AppColors.verde) }
+                ForEach(municipalitySuggestions.indices, id: \.self) { index in
+                    let item = municipalitySuggestions[index]
+                    Button {
+                        municipality = item.placemark.locality ?? item.name ?? municipality
+                        region = item.placemark.administrativeArea ?? region
+                        latitude = nil
+                        longitude = nil
+                        originFocus = nil
+                        municipalitySuggestions = []
+                    } label: {
+                        Label([item.placemark.locality ?? item.name, item.placemark.administrativeArea]
+                            .compactMap { $0 }.joined(separator: ", "), systemImage: "mappin.and.ellipse")
+                            .font(.subheadline)
+                            .foregroundStyle(AppColors.tinta)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 7)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text("También puedes escribir una comunidad si no aparece en las sugerencias.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(16)
+        .task(id: municipalitySearchKey) {
+            municipalitySuggestions = []
+            searchingMunicipalities = false
+            let query = municipality.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard originFocus == .municipality, query.count >= 2 else { return }
+            do {
+                try await Task.sleep(nanoseconds: 300_000_000)
+                try Task.checkCancellation()
+                searchingMunicipalities = true
+                defer { if !Task.isCancelled { searchingMunicipalities = false } }
+                let request = MKLocalSearch.Request()
+                request.naturalLanguageQuery = [query, region, "México"].filter { !$0.isEmpty }.joined(separator: ", ")
+                request.resultTypes = .address
+                request.region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 23.63, longitude: -102.55),
+                                                   span: MKCoordinateSpan(latitudeDelta: 30, longitudeDelta: 35))
+                let response = try await MKLocalSearch(request: request).start()
+                try Task.checkCancellation()
+                var seen = Set<String>()
+                municipalitySuggestions = response.mapItems.filter { item in
+                    guard item.placemark.countryCode == "MX",
+                          let locality = item.placemark.locality, !locality.isEmpty else { return false }
+                    if let state = MexicanStates.state(in: region),
+                       MexicanStates.state(in: item.placemark.administrativeArea ?? "") != state { return false }
+                    return seen.insert(locality + "|" + (item.placemark.administrativeArea ?? "")).inserted
+                }.prefix(5).map { $0 }
+            } catch {
+                if !Task.isCancelled { municipalitySuggestions = [] }
+            }
         }
     }
 
@@ -333,14 +463,35 @@ struct ContributionForm: View {
                                 touristPlaceSearch
                                 Divider().padding(.leading, 16)
                             }
-                            if kind == .place || locationScope != .nationwide {
-                                TextField("Estado", text: $region)
-                                    .textInputAutocapitalization(.words)
-                                    .padding(16)
-                                Divider().padding(.leading, 16)
-                                TextField("Municipio o comunidad", text: $municipality)
-                                    .textInputAutocapitalization(.words)
-                                    .padding(16)
+                            if kind != .place && locationScope == .regional {
+                                VStack(alignment: .leading, spacing: 10) {
+                                    ForEach(MexicoMacroregion.allCases) { area in
+                                        Button {
+                                            if selectedRegions.contains(area) { selectedRegions.remove(area) }
+                                            else { selectedRegions.insert(area) }
+                                        } label: {
+                                            HStack(spacing: 12) {
+                                                Image(systemName: "map")
+                                                    .foregroundStyle(AppColors.chile)
+                                                Text("En el \(area.title.lowercased()) de México")
+                                                    .font(.subheadline.weight(.semibold))
+                                                    .foregroundStyle(AppColors.tinta)
+                                                Spacer()
+                                                Image(systemName: selectedRegions.contains(area) ? "checkmark.circle.fill" : "circle")
+                                                    .foregroundStyle(selectedRegions.contains(area) ? AppColors.verde : .secondary)
+                                            }
+                                            .padding(12)
+                                            .background(AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 13))
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityAddTraits(selectedRegions.contains(area) ? [.isSelected] : [])
+                                    }
+                                    Text("Puedes elegir varias regiones. El mapa mostrará zonas aproximadas.")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                .padding(16)
+                            } else if kind == .place || locationScope != .nationwide {
+                                originLocationSearch
                                 Divider().padding(.leading, 16)
                                 Button { showingMapPicker = true } label: {
                                     HStack(spacing: 12) {
@@ -542,18 +693,20 @@ struct ContributionForm: View {
         let contribution = CommunityContribution(
             kind: kind,
             title: title.trimmingCharacters(in: .whitespacesAndNewlines),
-            region: locationScope == .nationwide && kind != .place ? "Todo México" : region.trimmingCharacters(in: .whitespacesAndNewlines),
+            region: kind != .place && locationScope == .regional ? MexicoMacroregion.allCases.filter { selectedRegions.contains($0) }.map(\.title).joined(separator: ", ") :
+                (locationScope == .nationwide && kind != .place ? "Todo México" : region.trimmingCharacters(in: .whitespacesAndNewlines)),
             details: details.trimmingCharacters(in: .whitespacesAndNewlines),
             preparation: kind == .place ? nil : preparation.trimmingCharacters(in: .whitespacesAndNewlines),
-            municipality: locationScope == .nationwide && kind != .place ? nil : municipality.trimmingCharacters(in: .whitespacesAndNewlines),
+            municipality: kind != .place && (locationScope == .nationwide || locationScope == .regional) ? nil : municipality.trimmingCharacters(in: .whitespacesAndNewlines),
             authorName: defaultAuthorName.trimmingCharacters(in: .whitespacesAndNewlines),
-            latitude: locationScope == .nationwide && kind != .place ? nil : latitude,
-            longitude: locationScope == .nationwide && kind != .place ? nil : longitude,
+            latitude: kind != .place && (locationScope == .nationwide || locationScope == .regional) ? nil : latitude,
+            longitude: kind != .place && (locationScope == .nationwide || locationScope == .regional) ? nil : longitude,
             photoData: photoData,
             tags: tagChoices.map(\.title).filter { selectedTags.contains($0) },
             ownerID: defaultOwnerID,
             additionalLocations: kind != .place && locationScope == .multiple ? additionalLocations : [],
-            isNationwide: kind != .place && locationScope == .nationwide
+            isNationwide: kind != .place && locationScope == .nationwide,
+            macroregions: kind != .place && locationScope == .regional ? MexicoMacroregion.allCases.filter { selectedRegions.contains($0) } : []
         )
         onSave(contribution)
         dismiss()

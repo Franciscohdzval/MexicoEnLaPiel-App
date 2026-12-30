@@ -966,7 +966,7 @@ private struct DiscoveryCatalogView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(post.title).font(.subheadline.weight(.semibold)).foregroundStyle(AppColors.tinta)
-                                Text(progress.location(for: post)?.displayName ?? (post.isNationwide ? state : post.location))
+                                Text(progress.location(for: post)?.displayName ?? (post.hasBroadCoverage ? state : post.location))
                                     .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.6))
                             }
                             Spacer(minLength: 0)
@@ -989,7 +989,7 @@ private struct DiscoveryCatalogView: View {
         .sheet(item: $selectedPost) { post in
             let place = progress.location(for: post)
             ExperienceRatingSheet(post: post,
-                                  locationOverride: post.isNationwide ? progress.state : place?.displayName,
+                                  locationOverride: post.hasBroadCoverage ? progress.state : place?.displayName,
                                   locationID: place?.id,
                                   existing: progress.memory(for: post),
                                   onSave: onRecordExperience)

@@ -98,7 +98,7 @@ struct FeedView: View {
     private var nearbyMatches: [NearbyFeedMatch] {
         guard nearbyEnabled, let location = locationService.location else { return [] }
         let matches = posts.compactMap { post -> NearbyFeedMatch? in
-            guard !post.isNationwide,
+            guard !post.hasBroadCoverage,
                   selectedKind == nil || post.kind == selectedKind,
                   selectedSmartFilter == nil || post.matchesSmartFilter(selectedSmartFilter ?? "") else { return nil }
             let closest = post.mapLocations.compactMap { place -> (CulturalPlace, CLLocationDistance)? in

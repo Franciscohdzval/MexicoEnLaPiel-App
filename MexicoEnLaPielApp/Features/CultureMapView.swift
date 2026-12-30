@@ -65,13 +65,14 @@ struct CultureMapView: View {
         let results = posts.flatMap { post -> [MapExperienceTarget] in
             guard selectedKind == nil || post.kind == selectedKind,
                   smartFilter == nil || post.matchesSmartFilter(smartFilter ?? "") else { return [] }
-            if nearbyEnabled && post.isNationwide { return [] }
+            if nearbyEnabled && post.hasBroadCoverage { return [] }
             let matchesPost = DestinationSearch.matchesText(appliedQuery, in: [
                 post.title, post.details, post.author, post.tags.joined(separator: " ")
             ].joined(separator: " "))
             return post.mapLocations.compactMap { location in
                 guard appliedQuery.isEmpty || matchesPost ||
-                        DestinationSearch.matches(appliedQuery, in: location.displayName) else { return nil }
+                        DestinationSearch.matches(appliedQuery, in: location.displayName) ||
+                        post.matchesRegionLocation(appliedQuery, location: location) else { return nil }
                 let target = MapExperienceTarget(post: post, location: location)
                 if nearbyEnabled {
                     guard let distance = distance(to: target), distance <= radius * 1000 else { return nil }
