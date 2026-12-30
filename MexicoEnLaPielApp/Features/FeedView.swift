@@ -594,7 +594,7 @@ private struct FeaturedStoryCard: View {
                             .background(AppColors.superficie.opacity(0.94), in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(isInJournal ? "Editar registro del diario" : (post.kind == .place ? "Registrar visita" : "Registrar que lo probé"))
+                    .accessibilityLabel(isInJournal ? "Editar experiencia registrada" : (post.kind == .place ? "Registrar visita" : "Registrar que lo probé"))
                     Button(action: onOpenMap) {
                         Image(systemName: "arrow.up.right")
                             .font(.system(size: 13, weight: .semibold))
@@ -674,11 +674,11 @@ private struct FeedPostCard: View {
                     .accessibilityLabel(isLiked ? "Quitar me gusta. \(likeCount) me gusta" : "Me gusta. \(likeCount) me gusta")
                     Button(action: onSave) { Label(isSaved ? "Guardado" : "Guardar", systemImage: isSaved ? "bookmark.fill" : "bookmark").foregroundStyle(isSaved ? AppColors.chile : AppColors.tinta.opacity(0.68)) }.buttonStyle(.plain)
                     Button(action: onRecord) {
-                        Label(isInJournal ? "En mi diario" : "Registrar", systemImage: isInJournal ? "checkmark.circle.fill" : "star.circle")
+                        Label(isInJournal ? "Registrado" : "Registrar", systemImage: isInJournal ? "checkmark.circle.fill" : "star.circle")
                             .foregroundStyle(isInJournal ? AppColors.verde : AppColors.tinta.opacity(0.68))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(isInJournal ? "Editar registro en mi diario" : (post.kind == .place ? "Registrar visita" : "Registrar que lo probé"))
+                    .accessibilityLabel(isInJournal ? "Editar experiencia registrada" : (post.kind == .place ? "Registrar visita" : "Registrar que lo probé"))
                     Spacer()
                     if post.coordinate != nil { Image(systemName: "location.fill").font(.caption).foregroundStyle(AppColors.oro) }
                 }.font(.caption.weight(.semibold))

@@ -18,7 +18,7 @@ struct CulturalMemory: Identifiable, Codable, Hashable {
         let stars = String(repeating: "★", count: max(1, min(rating, 5)))
         let comment = note.isEmpty ? "" : "\n\n\(note)"
         let place = location.isEmpty ? "" : " · \(location)"
-        return "\(actionTitle): \(title)\(place)\nMi nota: \(stars) (\(rating)/5)\(comment)\n\nMi diario cultural · México en la Piel"
+        return "\(actionTitle): \(title)\(place)\nMi nota: \(stars) (\(rating)/5)\(comment)\n\nMis experiencias · México en la Piel"
     }
 }
 
@@ -75,7 +75,7 @@ struct ExperienceRatingSheet: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 23) {
                     VStack(alignment: .leading, spacing: 7) {
-                        Text("TU DIARIO CULTURAL")
+                        Text("REGISTRAR EXPERIENCIA")
                             .font(.system(size: 10, weight: .bold))
                             .tracking(1.6)
                             .foregroundStyle(AppColors.oro)
@@ -123,7 +123,7 @@ struct ExperienceRatingSheet: View {
                             Text(actionTitle)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(AppColors.tinta)
-                            Text(existing == nil ? "Añádelo a tus recuerdos" : "Actualiza tu experiencia")
+                            Text(existing == nil ? "Guárdalo en tus experiencias" : "Actualiza tu experiencia")
                                 .font(.caption)
                                 .foregroundStyle(AppColors.tinta.opacity(0.55))
                         }
@@ -272,7 +272,7 @@ struct CulturalDiaryView: View {
                             .font(.system(size: 10, weight: .bold))
                             .tracking(1.5)
                             .foregroundStyle(AppColors.oro)
-                        Text("Sabores y lugares que son parte de tu historia.")
+                        Text("Lugares visitados, platillos y bebidas que probaste, con tus valoraciones.")
                             .font(.subheadline)
                             .foregroundStyle(AppColors.tinta.opacity(0.62))
                     }
@@ -304,7 +304,7 @@ struct CulturalDiaryView: View {
                     }
                 }
 
-                Text("Tus recuerdos se guardan en este dispositivo.")
+                Text("Tus experiencias se guardan en este dispositivo.")
                     .font(.caption)
                     .foregroundStyle(AppColors.tinta.opacity(0.5))
                     .padding(.horizontal, 3)
@@ -315,7 +315,7 @@ struct CulturalDiaryView: View {
             .frame(maxWidth: .infinity)
         }
         .background { PremiumPageBackground() }
-        .navigationTitle("Mi diario")
+        .navigationTitle("Mis experiencias")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(AppColors.crema, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)

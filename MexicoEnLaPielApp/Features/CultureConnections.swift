@@ -262,7 +262,7 @@ struct ProfileShareSheet: View {
                 Text(profile.name).font(.system(size: 30, weight: .semibold, design: .rounded))
                 Text("Comparte tu perfil con tus amigos. Podrán abrir tus publicaciones y tu nivel en México en la Piel.")
                     .font(.subheadline).foregroundStyle(.secondary)
-                Label("Tu diario privado y sus notas no se incluyen.", systemImage: "lock.shield")
+                Label("Tus experiencias privadas y sus notas no se incluyen.", systemImage: "lock.shield")
                     .font(.footnote).foregroundStyle(.secondary)
                 ShareLink(item: profile, preview: SharePreview("Perfil de \(profile.name)", image: Image("BrandEmblem"))) {
                     Label("Compartir perfil", systemImage: "square.and.arrow.up")
@@ -442,7 +442,7 @@ struct ExperienceShareSheet: View {
                 }.padding(20)
             }
             .background { PremiumPageBackground() }
-            .navigationTitle("Compartir recuerdo").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Compartir experiencia").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
             .onAppear {
                 guard cardImage == nil else { return }
@@ -481,7 +481,7 @@ private struct ExperienceCard: View {
             Text(String(repeating: "★", count: max(1, min(5, entry.rating))))
                 .font(.system(size: 20)).foregroundStyle(Color(red: 0.95, green: 0.72, blue: 0.39))
             if !entry.note.isEmpty { Text(entry.note).font(.subheadline).lineLimit(3) }
-            Text("MI DIARIO CULTURAL").font(.system(size: 9, weight: .bold)).tracking(1.4)
+            Text("MIS EXPERIENCIAS").font(.system(size: 9, weight: .bold)).tracking(1.4)
                 .foregroundStyle(.white.opacity(0.6))
         }
         .foregroundStyle(.white)

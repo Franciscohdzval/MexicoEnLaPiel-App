@@ -139,10 +139,10 @@ struct ProfileView: View {
                                 .frame(width: 42, height: 42)
                                 .background(AppColors.oro.opacity(0.11), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("Mi diario cultural")
+                                Text("Mis experiencias")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(AppColors.tinta)
-                                Text("\(diaryCount) recuerdos · visitas y sabores")
+                                Text("\(diaryCount) experiencias registradas")
                                     .font(.caption)
                                     .foregroundStyle(AppColors.tinta.opacity(0.56))
                             }
@@ -436,7 +436,7 @@ struct ProfileTabView: View {
                         Rectangle().fill(AppColors.linea.opacity(0.65)).frame(width: 1, height: 34)
                         identityStat(savedPosts.count, title: "Guardados")
                         Rectangle().fill(AppColors.linea.opacity(0.65)).frame(width: 1, height: 34)
-                        identityStat(memories.count, title: "Recuerdos")
+                        identityStat(memories.count, title: "Experiencias")
                     }
                     .padding(.vertical, 12)
                     .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -458,7 +458,7 @@ struct ProfileTabView: View {
                         NavigationLink {
                             CulturalDiaryView(posts: posts)
                         } label: {
-                            Label("Mi diario", systemImage: "book.closed")
+                            Label("Experiencias", systemImage: "sparkles.rectangle.stack")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)

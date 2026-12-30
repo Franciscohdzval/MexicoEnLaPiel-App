@@ -568,7 +568,7 @@ private struct MapDiscoveryDetail: View {
                         .font(.footnote)
                         .foregroundStyle(AppColors.tinta.opacity(0.62))
                     Button { recording = true } label: {
-                        Label(existing != nil ? "Actualizar mi diario" : (target.post.kind == .place ? "Registrar visita" : "Registrar que lo probé"), systemImage: "star.circle")
+                        Label(existing != nil ? "Actualizar experiencia" : (target.post.kind == .place ? "Registrar visita" : "Registrar que lo probé"), systemImage: "star.circle")
                             .font(.headline)
                             .frame(maxWidth: .infinity)
                             .padding(14)
