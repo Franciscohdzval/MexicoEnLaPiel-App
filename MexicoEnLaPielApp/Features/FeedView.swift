@@ -1132,10 +1132,7 @@ private struct HomeHeritageBackdrop: View {
 
 // Original feathered-serpent artwork inspired by the Mexica tradition of Quetzalcóatl.
 // A ceremonial portrait of the feathered serpent, shown in profile.
-// A simplified feathered-serpent mark, drawn for clarity at icon size.
-// A single-ink, geometric feathered-serpent glyph.
-// A monochrome jade glyph with carved feather and serpent details.
-// A single-ink, carved feathered-serpent emblem.
+// A single-ink, side-profile feathered serpent.
 private struct MexicaSerpentEmblem: View {
     static let jade = Color(red: 0.53, green: 0.87, blue: 0.72)
 
@@ -1146,118 +1143,88 @@ private struct MexicaSerpentEmblem: View {
             art.translateBy(x: (size.width - 100 * scale) / 2, y: (size.height - 100 * scale) / 2)
             art.scaleBy(x: scale, y: scale)
             func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-            func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
-                Path(ellipseIn: CGRect(x: x, y: y, width: w, height: h))
+            func ink(_ path: Path, evenOdd: Bool = false) {
+                art.fill(path, with: .color(Self.jade), style: FillStyle(eoFill: evenOdd))
             }
-            func line(_ path: Path, _ width: CGFloat = 2, opacity: Double = 1) {
-                art.stroke(path, with: .color(Self.jade.opacity(opacity)),
-                           style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
-            }
-            func wash(_ path: Path, _ opacity: Double) {
-                art.fill(path, with: .color(Self.jade.opacity(opacity)))
-            }
-            func polygon(_ points: [CGPoint]) -> Path {
+            func triangle(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint) -> Path {
                 Path { path in
-                    guard let first = points.first else { return }
-                    path.move(to: first)
-                    for point in points.dropFirst() { path.addLine(to: point) }
+                    path.move(to: a); path.addLine(to: b); path.addLine(to: c); path.closeSubpath()
+                }
+            }
+
+            // The brow and coiled crest share one silhouette. The eye is cut out.
+            var brow = Path { path in
+                path.move(to: p(5, 39))
+                path.addQuadCurve(to: p(12, 27), control: p(6, 30))
+                path.addQuadCurve(to: p(34, 29), control: p(23, 24))
+                path.addQuadCurve(to: p(48, 23), control: p(40, 23))
+                path.addQuadCurve(to: p(63, 13), control: p(53, 12))
+                path.addQuadCurve(to: p(76, 29), control: p(78, 13))
+                path.addQuadCurve(to: p(62, 43), control: p(76, 42))
+                path.addQuadCurve(to: p(45, 37), control: p(51, 45))
+                path.addQuadCurve(to: p(32, 44), control: p(42, 44))
+                path.addLine(to: p(5, 39)); path.closeSubpath()
+            }
+            brow.addEllipse(in: CGRect(x: 24, y: 29, width: 15, height: 15))
+            ink(Path(ellipseIn: CGRect(x: 29, y: 34, width: 5, height: 5)))
+
+            // A curved cut in the crest gives the spiral room to read at small sizes.
+            let crest = Path { path in
+                path.move(to: p(48, 26))
+                path.addQuadCurve(to: p(64, 18), control: p(52, 16))
+                path.addQuadCurve(to: p(68, 32), control: p(73, 24))
+                path.addQuadCurve(to: p(56, 32), control: p(62, 40))
+                path.addQuadCurve(to: p(60, 25), control: p(53, 26))
+                path.addQuadCurve(to: p(65, 29), control: p(65, 24))
+                path.addQuadCurve(to: p(61, 29), control: p(64, 31))
+                path.addQuadCurve(to: p(60, 31), control: p(59, 29))
+                path.addQuadCurve(to: p(66, 30), control: p(63, 35))
+                path.addQuadCurve(to: p(63, 22), control: p(69, 24))
+                path.addQuadCurve(to: p(51, 28), control: p(56, 20))
+                path.closeSubpath()
+            }
+            // Cut the spiral from the solid crest.
+            var cutBrow = brow
+            cutBrow.addPath(crest)
+            ink(cutBrow, evenOdd: true)
+
+            // Long, rounded jaw and the open mouth.
+            ink(Path { path in
+                path.move(to: p(5, 43))
+                path.addLine(to: p(58, 46))
+                path.addQuadCurve(to: p(72, 59), control: p(72, 46))
+                path.addQuadCurve(to: p(58, 74), control: p(72, 73))
+                path.addLine(to: p(9, 74))
+                path.addQuadCurve(to: p(5, 68), control: p(4, 73))
+                path.addLine(to: p(57, 68))
+                path.addQuadCurve(to: p(66, 59), control: p(66, 68))
+                path.addQuadCurve(to: p(57, 51), control: p(66, 51))
+                path.addLine(to: p(5, 48)); path.closeSubpath()
+            })
+            for i in 0..<4 {
+                let x = CGFloat(11 + i * 12)
+                ink(triangle(p(x, 51), p(x + 10, 52), p(x + 5, 63)))
+            }
+            ink(Path { path in
+                path.move(to: p(6, 78)); path.addLine(to: p(58, 78))
+                path.addQuadCurve(to: p(72, 70), control: p(67, 78))
+                path.addQuadCurve(to: p(59, 84), control: p(71, 84))
+                path.addLine(to: p(11, 84))
+                path.addQuadCurve(to: p(6, 78), control: p(6, 84))
+                path.closeSubpath()
+            })
+
+            // Five broad feathers make a clean, recognizable crest.
+            for i in 0..<5 {
+                let y = CGFloat(13 + i * 15)
+                let x = CGFloat(78 + (2 - abs(2 - i)) * 2)
+                ink(Path { path in
+                    path.move(to: p(x, y + 11))
+                    path.addQuadCurve(to: p(96, y + 1), control: p(x + 4, y - 1))
+                    path.addQuadCurve(to: p(x + 2, y + 15), control: p(93, y + 11))
                     path.closeSubpath()
-                }
+                })
             }
-            func radial(_ angle: CGFloat, _ radius: CGFloat) -> CGPoint {
-                p(50 + cos(angle) * radius, 50 + sin(angle) * radius)
-            }
-            func feather(_ angle: CGFloat, inner: CGFloat, outer: CGFloat, spread: CGFloat) -> Path {
-                Path { path in
-                    path.move(to: radial(angle, inner))
-                    path.addQuadCurve(to: radial(angle, outer), control: radial(angle - spread, (inner + outer) / 2 + 3))
-                    path.addQuadCurve(to: radial(angle, inner), control: radial(angle + spread, (inner + outer) / 2 + 3))
-                    path.closeSubpath()
-                }
-            }
-
-            // Layered quetzal feathers with engraved shafts and barbs.
-            for i in 0..<8 {
-                let angle = CGFloat(i) * .pi / 4 - .pi / 2
-                let outer = feather(angle, inner: 25, outer: 47, spread: 0.43)
-                wash(outer, 0.08)
-                line(outer, 2.8)
-                line(feather(angle, inner: 29, outer: 43, spread: 0.29), 1.8)
-                line(Path { path in
-                    path.move(to: radial(angle, 29)); path.addLine(to: radial(angle, 42))
-                }, 1.6)
-                for radius in [33.0, 37.0] as [CGFloat] {
-                    line(Path { path in
-                        path.move(to: radial(angle - 0.11, radius + 1.8))
-                        path.addLine(to: radial(angle, radius))
-                        path.addLine(to: radial(angle + 0.11, radius + 1.8))
-                    }, 1.1, opacity: 0.72)
-                }
-                let between = angle + .pi / 8
-                line(polygon([radial(between, 30), radial(between - 0.08, 36),
-                              radial(between, 39), radial(between + 0.08, 36)]), 1.4)
-            }
-
-            // Broad carved face, with a tiered crown and scalloped forehead.
-            let face = polygon([p(28, 40), p(30, 34), p(36, 31), p(43, 29), p(50, 28),
-                                p(57, 29), p(64, 31), p(70, 34), p(72, 40),
-                                p(70, 57), p(66, 64), p(64, 73), p(59, 77),
-                                p(41, 77), p(36, 73), p(34, 64), p(30, 57)])
-            art.fill(face, with: .color(Color(red: 0.09, green: 0.18, blue: 0.16)))
-            line(face, 3)
-            line(Path { path in
-                path.move(to: p(30, 37))
-                path.addQuadCurve(to: p(50, 30), control: p(40, 30))
-                path.addQuadCurve(to: p(70, 37), control: p(60, 30))
-                path.move(to: p(34, 38))
-                path.addQuadCurve(to: p(50, 33), control: p(42, 33))
-                path.addQuadCurve(to: p(66, 38), control: p(58, 33))
-            }, 1.6)
-            for x in [39.0, 44.5, 50, 55.5, 61] as [CGFloat] {
-                line(Path { path in
-                    path.move(to: p(x - 2.7, 37))
-                    path.addQuadCurve(to: p(x + 2.7, 37), control: p(x, 32.8))
-                }, 1.35)
-            }
-
-            // Paired eyes, stepped brows and cheek panels.
-            for side in [-1.0, 1.0] as [CGFloat] {
-                func q(_ x: CGFloat, _ y: CGFloat) -> CGPoint { p(50 + side * x, y) }
-                line(polygon([q(4, 42), q(7, 39), q(15, 38), q(20, 42),
-                              q(19, 51), q(15, 54), q(7, 53), q(4, 49)]), 1.9)
-                let eyeX = 50 + side * 12
-                line(oval(eyeX - 4.1, 41, 8.2, 8.2), 2.2)
-                wash(oval(eyeX - 1.8, 43.3, 3.6, 3.6), 1)
-                line(Path { path in
-                    path.move(to: q(18, 40)); path.addLine(to: q(15, 36))
-                    path.addLine(to: q(8, 36)); path.addLine(to: q(5, 39))
-                    path.move(to: q(19, 53)); path.addLine(to: q(16, 57))
-                    path.addLine(to: q(11, 57)); path.addLine(to: q(8, 60))
-                }, 1.7)
-                line(polygon([q(19, 54), q(16, 59), q(16, 66), q(11, 69),
-                              q(8, 67), q(8, 59), q(12, 57)]), 1.7)
-                line(Path { path in
-                    path.move(to: q(13, 61)); path.addLine(to: q(13, 65)); path.addLine(to: q(11, 66))
-                    path.move(to: q(22, 46)); path.addLine(to: q(24, 49))
-                    path.addLine(to: q(22, 53))
-                }, 1.4)
-            }
-
-            // Stepped snout and jaw, with two carved fangs.
-            line(polygon([p(45, 40), p(55, 40), p(58, 46), p(58, 53),
-                          p(55, 56), p(45, 56), p(42, 53), p(42, 46)]), 2)
-            line(Path { path in
-                path.move(to: p(45, 49)); path.addLine(to: p(48, 49)); path.addLine(to: p(48, 52))
-                path.move(to: p(55, 49)); path.addLine(to: p(52, 49)); path.addLine(to: p(52, 52))
-                path.move(to: p(43, 57)); path.addLine(to: p(43, 61))
-                path.addLine(to: p(57, 61)); path.addLine(to: p(57, 57))
-                path.move(to: p(40, 68)); path.addLine(to: p(43, 72))
-                path.addLine(to: p(57, 72)); path.addLine(to: p(60, 68))
-                path.move(to: p(46, 65)); path.addLine(to: p(54, 65))
-            }, 1.8)
-            line(polygon([p(40, 60), p(45, 60), p(43, 67)]), 1.6)
-            line(polygon([p(55, 60), p(60, 60), p(57, 67)]), 1.6)
-            line(polygon([p(50, 68), p(52, 70), p(50, 72), p(48, 70)]), 1.3)
         }
         .accessibilityHidden(true)
     }
