@@ -156,6 +156,7 @@ struct AccountPreferencesView: View {
     @Environment(\.openURL) private var openURL
     @State private var passwordConfigured = LocalPasswordStore.isConfigured
     @State private var confirmingSignOut = false
+    @State private var showingPasswordSetup = false
     let onSignOut: () -> Void
 
     var body: some View {
@@ -185,10 +186,15 @@ struct AccountPreferencesView: View {
             }
             Section {
                 NavigationLink("Contraseña y protección") { LocalPasswordSettings() }
-                if passwordConfigured {
-                    Button("Cerrar sesión", role: .destructive) { confirmingSignOut = true }
-                } else {
-                    Text("Crea una contraseña local para cerrar sesión y proteger tu perfil en este dispositivo.")
+                Button {
+                    if passwordConfigured { confirmingSignOut = true }
+                    else { showingPasswordSetup = true }
+                } label: {
+                    Label("Cerrar sesión", systemImage: "rectangle.portrait.and.arrow.right")
+                        .foregroundStyle(.red)
+                }
+                if !passwordConfigured {
+                    Text("Para volver a entrar, configura primero una contraseña local.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             } header: {
@@ -198,6 +204,19 @@ struct AccountPreferencesView: View {
             }
         }
         .navigationTitle("Cuenta y avisos")
+        .sheet(isPresented: $showingPasswordSetup, onDismiss: {
+            passwordConfigured = LocalPasswordStore.isConfigured
+            if passwordConfigured { confirmingSignOut = true }
+        }) {
+            NavigationStack {
+                LocalPasswordSettings()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Listo") { showingPasswordSetup = false }
+                        }
+                    }
+            }
+        }
         .task { await alerts.refreshPermissions() }
         .onAppear { passwordConfigured = LocalPasswordStore.isConfigured }
         .confirmationDialog("¿Cerrar sesión en este dispositivo?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
