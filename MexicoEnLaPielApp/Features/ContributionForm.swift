@@ -55,7 +55,7 @@ struct ContributionForm: View {
 
     let defaultAuthorName: String
     let defaultOwnerID: String
-    let onSave: (CommunityContribution) -> Void
+    let onSave: (CommunityContribution) async throws -> Void
 
     private var canSave: Bool {
         let hasDestination = !region.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
@@ -743,8 +743,15 @@ struct ContributionForm: View {
             isNationwide: kind != .place && locationScope == .nationwide,
             macroregions: kind != .place && locationScope == .regional ? MexicoMacroregion.allCases.filter { selectedRegions.contains($0) } : []
         )
-        onSave(contribution)
-        dismiss()
+        isCheckingModeration = true
+        do {
+            try await onSave(contribution)
+            dismiss()
+        } catch {
+            moderationMessage = error.localizedDescription
+            showingModerationAlert = true
+        }
+        isCheckingModeration = false
     }
 
     private var contributionHeader: some View {

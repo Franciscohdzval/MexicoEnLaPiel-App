@@ -533,6 +533,9 @@ struct FeedPost: Identifiable {
     let isNationwide: Bool
     let macroregions: [MexicoMacroregion]
     let publishedAt: Date?
+    var publicationStatus = "published"
+    var sponsored = false
+    var sponsorURL: String? = nil
 
     init(entry: CulturalEntry) {
         id = entry.id
@@ -563,6 +566,7 @@ struct FeedPost: Identifiable {
     }
 
     init(contribution: CommunityContribution) {
+        publicationStatus = "local"
         id = "local-\(contribution.persistentModelID)"
         kind = contribution.kind
         title = contribution.title

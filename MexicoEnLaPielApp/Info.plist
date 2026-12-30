@@ -2,6 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CommunitySupportEmail</key>
+	<string>$(MEXICO_SUPPORT_EMAIL)</string>
+	<key>CommunityPrivacyURL</key>
+	<string>$(MEXICO_PRIVACY_URL)</string>
+	<key>CommunityTermsURL</key>
+	<string>$(MEXICO_TERMS_URL)</string>
+	<key>CommunityAPIBaseURL</key>
+	<string>$(MEXICO_API_BASE_URL)</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

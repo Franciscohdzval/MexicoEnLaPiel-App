@@ -264,6 +264,7 @@ struct FeedView: View {
             }
             .background { PremiumPageBackground() }
             }
+            .refreshable { await RemoteCommunity.shared.refresh() }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $selectedDetail) { post in
                 FeedDiscoveryDetail(
@@ -900,7 +901,7 @@ private struct FeaturedStoryCard: View {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 6) {
                     CulturalCategoryIcon(kind: post.kind, size: 16)
-                    Text("HISTORIA DESTACADA").font(.system(size: 9, weight: .bold)).tracking(1.3)
+                    Text(post.sponsored ? "PATROCINADO" : "HISTORIA DESTACADA").font(.system(size: 9, weight: .bold)).tracking(1.3)
                 }
                 .foregroundStyle(.white.opacity(0.9))
                 Button(action: onOpenDetail) {
@@ -1068,7 +1069,7 @@ private struct FeedPostCard: View {
                 cover
                 LinearGradient(colors: [.clear, .black.opacity(0.53)], startPoint: .center, endPoint: .bottom)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(post.kind.singularTitle.uppercased()).font(.system(size: 9, weight: .bold)).tracking(1.3).foregroundStyle(.white.opacity(0.86))
+                    Text(post.sponsored ? "PATROCINADO · " + post.kind.singularTitle.uppercased() : post.kind.singularTitle.uppercased()).font(.system(size: 9, weight: .bold)).tracking(1.3).foregroundStyle(.white.opacity(0.86))
                     Text(post.title).font(.system(size: 23, weight: .semibold, design: .serif)).tracking(-0.45).foregroundStyle(.white)
                 }.padding(16)
             }
@@ -1092,6 +1093,16 @@ private struct FeedPostCard: View {
                 Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
                     .font(.caption2.weight(.medium)).foregroundStyle(AppColors.tinta.opacity(0.54))
                     .lineLimit(1).truncationMode(.tail).frame(maxWidth: 145, alignment: .trailing)
+                }
+                if post.publicationStatus == "pending" {
+                    Label("Pendiente de revisión", systemImage: "clock").font(.caption.weight(.semibold)).foregroundStyle(AppColors.oro)
+                } else if post.publicationStatus == "rejected" {
+                    Label("Publicación rechazada", systemImage: "exclamationmark.circle").font(.caption.weight(.semibold)).foregroundStyle(.red)
+                } else if post.publicationStatus == "local" {
+                    Text("Solo en este dispositivo").font(.caption).foregroundStyle(.secondary)
+                }
+                if post.sponsored, let url = URL(string: post.sponsorURL ?? ""), url.scheme == "https" {
+                    Link("Sitio del lugar", destination: url).font(.caption.weight(.semibold))
                 }
                 Text(post.details).onTapGesture(perform: onOpenDetail).font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.69)).lineSpacing(3).lineLimit(3)
                 if !post.tags.isEmpty {
@@ -1315,12 +1326,17 @@ private struct FeedDiscoveryDetail: View {
     @State private var localLike: (liked: Bool, count: Int)?
     @State private var savedExperience: CulturalMemory?
     @State private var moderationIssue: String?
+    @State private var remoteComments: [CommunityComment] = []
+    @State private var reporting = false
+    @State private var blocking = false
+    @State private var deleting = false
+    @State private var reportingCommentID: String?
     @FocusState private var composing: Bool
 
     private var commentsByPost: [String: [CommunityComment]] {
         (try? JSONDecoder().decode([String: [CommunityComment]].self, from: commentsData)) ?? [:]
     }
-    private var comments: [CommunityComment] { commentsByPost[post.id, default: []] }
+    private var comments: [CommunityComment] { post.id.hasPrefix("local-") ? commentsByPost[post.id, default: []] : remoteComments }
 
     var body: some View {
         NavigationStack {
@@ -1338,6 +1354,10 @@ private struct FeedDiscoveryDetail: View {
                     }
                     CulturalStorySections(kind: post.kind, history: post.details, preparation: post.preparation)
                     Text("Por \(post.author)").font(.caption).foregroundStyle(.secondary)
+                    if post.sponsored, let url = URL(string: post.sponsorURL ?? ""), url.scheme == "https" {
+                        Label("Patrocinado", systemImage: "megaphone").font(.caption)
+                        Link("Sitio del lugar", destination: url)
+                    }
                     HStack(spacing: 12) {
                         Button {
                             let current = localLike ?? (liked: isLiked, count: max(0, likes))
@@ -1374,6 +1394,11 @@ private struct FeedDiscoveryDetail: View {
                         }
                         .padding(13).frame(maxWidth: .infinity, alignment: .leading)
                         .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17))
+                        .contextMenu {
+                            if !post.id.hasPrefix("local-") {
+                                Button("Denunciar comentario", systemImage: "flag") { reportingCommentID = comment.id }
+                            }
+                        }
                     }
                 }
                 .padding(18).frame(maxWidth: 640).frame(maxWidth: .infinity)
@@ -1397,14 +1422,81 @@ private struct FeedDiscoveryDetail: View {
                 .padding(12).background(.regularMaterial)
             }
             .navigationTitle("Historia cultural").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
+                if !post.id.hasPrefix("local-") {
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            Button("Denunciar publicación", systemImage: "flag") { reporting = true }
+                            if post.ownerID == RemoteCommunity.shared.user?.id && post.ownerID != nil {
+                                Button("Eliminar mi publicación", systemImage: "trash", role: .destructive) { deleting = true }
+                            } else if post.ownerID != nil {
+                                Button("Bloquear autor", systemImage: "person.crop.circle.badge.xmark", role: .destructive) { blocking = true }
+                            }
+                        } label: { Image(systemName: "ellipsis.circle") }
+                    }
+                }
+            }
+            .confirmationDialog("Denunciar comentario", isPresented: Binding(
+                get: { reportingCommentID != nil }, set: { if !$0 { reportingCommentID = nil } }
+            )) {
+                ForEach(["Contenido ofensivo", "Acoso", "Otro"], id: \.self) { reason in
+                    Button(reason) {
+                        if let id = reportingCommentID {
+                            Task {
+                                do { try await RemoteCommunity.shared.reportComment(id, reason: reason); moderationIssue = "Denuncia enviada para revisión." }
+                                catch { moderationIssue = error.localizedDescription }
+                            }
+                        }
+                        reportingCommentID = nil
+                    }
+                }
+                Button("Cancelar", role: .cancel) { reportingCommentID = nil }
+            }
+            .confirmationDialog("Motivo de la denuncia", isPresented: $reporting) {
+                ForEach(["Contenido ofensivo", "Información incorrecta", "Foto inapropiada", "Otro"], id: \.self) { reason in
+                    Button(reason) {
+                        Task {
+                            do { try await RemoteCommunity.shared.report(post.id, reason: reason); moderationIssue = "Denuncia enviada para revisión." }
+                            catch { moderationIssue = error.localizedDescription }
+                        }
+                    }
+                }
+                Button("Cancelar", role: .cancel) {}
+            }
+            .confirmationDialog("¿Eliminar definitivamente esta publicación?", isPresented: $deleting) {
+                Button("Eliminar", role: .destructive) {
+                    Task {
+                        do { try await RemoteCommunity.shared.deletePost(post.id); dismiss() }
+                        catch { moderationIssue = error.localizedDescription }
+                    }
+                }
+                Button("Cancelar", role: .cancel) {}
+            }
+            .confirmationDialog("¿Bloquear a este autor?", isPresented: $blocking) {
+                Button("Bloquear", role: .destructive) {
+                    if let id = post.ownerID {
+                        Task {
+                            do { try await RemoteCommunity.shared.block(id); dismiss() }
+                            catch { moderationIssue = error.localizedDescription }
+                        }
+                    }
+                }
+                Button("Cancelar", role: .cancel) {}
+            }
+            .task {
+                if !post.id.hasPrefix("local-") {
+                    do { remoteComments = try await RemoteCommunity.shared.loadComments(post.id) }
+                    catch { moderationIssue = error.localizedDescription }
+                }
+            }
             .sheet(isPresented: $recording) {
                 ExperienceRatingSheet(post: post, existing: savedExperience ?? existing) { memory in
                     savedExperience = memory
                     onRecordExperience(memory)
                 }
             }
-            .alert("Revisión del comentario", isPresented: Binding(
+            .alert("Comunidad", isPresented: Binding(
                 get: { moderationIssue != nil }, set: { if !$0 { moderationIssue = nil } }
             )) {
                 Button("Aceptar", role: .cancel) { moderationIssue = nil }
@@ -1418,6 +1510,16 @@ private struct FeedDiscoveryDetail: View {
         guard !message.isEmpty else { return }
         if let issue = ContributionModeration.textIssue(in: [message]) {
             moderationIssue = issue
+            return
+        }
+        if !post.id.hasPrefix("local-") {
+            Task {
+                do {
+                    remoteComments = try await RemoteCommunity.shared.comment(post.id, message: message)
+                    draft = ""
+                    composing = false
+                } catch { moderationIssue = error.localizedDescription }
+            }
             return
         }
         var updated = commentsByPost

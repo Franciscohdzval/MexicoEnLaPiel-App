@@ -20,6 +20,7 @@
 		A10000000000000000000012 /* CultureConnections.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* CultureConnections.swift */; };
 		A10000000000000000000013 /* AccountAndFriends.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* AccountAndFriends.swift */; };
 		A10000000000000000000014 /* NearbyDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* NearbyDiscovery.swift */; };
+		A10000000000000000000015 /* RemoteCommunity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* RemoteCommunity.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,6 +39,7 @@
 		B10000000000000000000013 /* CultureConnections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CultureConnections.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* AccountAndFriends.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountAndFriends.swift; sourceTree = "<group>"; };
 		B10000000000000000000015 /* NearbyDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyDiscovery.swift; sourceTree = "<group>"; };
+		B10000000000000000000016 /* RemoteCommunity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCommunity.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -84,6 +86,7 @@
 				B10000000000000000000013 /* CultureConnections.swift */,
 				B10000000000000000000014 /* AccountAndFriends.swift */,
 				B10000000000000000000015 /* NearbyDiscovery.swift */,
+				B10000000000000000000016 /* RemoteCommunity.swift */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -142,14 +145,15 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		H10000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* MexicoEnLaPielApp.swift in Sources */, A10000000000000000000002 /* ContentView.swift in Sources */, A10000000000000000000004 /* CulturalContent.swift in Sources */, A10000000000000000000005 /* FeedView.swift in Sources */, A10000000000000000000006 /* CultureMapView.swift in Sources */, A10000000000000000000007 /* ContributionForm.swift in Sources */, A10000000000000000000008 /* CommunityView.swift in Sources */, A10000000000000000000009 /* ProfileView.swift in Sources */, A10000000000000000000010 /* PopularView.swift in Sources */, A10000000000000000000011 /* CulturalDiaryView.swift in Sources */, A10000000000000000000012 /* CultureConnections.swift in Sources */, A10000000000000000000013 /* AccountAndFriends.swift in Sources */, A10000000000000000000014 /* NearbyDiscovery.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
+		H10000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000001 /* MexicoEnLaPielApp.swift in Sources */, A10000000000000000000002 /* ContentView.swift in Sources */, A10000000000000000000004 /* CulturalContent.swift in Sources */, A10000000000000000000005 /* FeedView.swift in Sources */, A10000000000000000000006 /* CultureMapView.swift in Sources */, A10000000000000000000007 /* ContributionForm.swift in Sources */, A10000000000000000000008 /* CommunityView.swift in Sources */, A10000000000000000000009 /* ProfileView.swift in Sources */, A10000000000000000000010 /* PopularView.swift in Sources */, A10000000000000000000011 /* CulturalDiaryView.swift in Sources */, A10000000000000000000012 /* CultureConnections.swift in Sources */, A10000000000000000000013 /* AccountAndFriends.swift in Sources */, A10000000000000000000014 /* NearbyDiscovery.swift in Sources */,
+				A10000000000000000000015 /* RemoteCommunity.swift in Sources */,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
 		I10000000000000000000001 /* Debug project configuration */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Debug; };
 		I10000000000000000000002 /* Release project configuration */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; }; name = Release; };
-		J10000000000000000000001 /* Debug app configuration */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = MexicoEnLaPielApp/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = "México en la piel"; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel"; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.franciscohdzval.MexicoEnLaPiel; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
-		J10000000000000000000002 /* Release app configuration */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = MexicoEnLaPielApp/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = "México en la piel"; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel"; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.franciscohdzval.MexicoEnLaPiel; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
+		J10000000000000000000001 /* Debug app configuration */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = MexicoEnLaPielApp/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = "México en la piel"; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel"; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.franciscohdzval.MexicoEnLaPiel; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; MEXICO_API_BASE_URL = ""; MEXICO_SUPPORT_EMAIL = ""; MEXICO_PRIVACY_URL = ""; MEXICO_TERMS_URL = ""; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		J10000000000000000000002 /* Release app configuration */ = {isa = XCBuildConfiguration; buildSettings = {ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = MexicoEnLaPielApp/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = "México en la piel"; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel"; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.franciscohdzval.MexicoEnLaPiel; PRODUCT_NAME = "$(TARGET_NAME)"; MEXICO_API_BASE_URL = ""; MEXICO_SUPPORT_EMAIL = ""; MEXICO_PRIVACY_URL = ""; MEXICO_TERMS_URL = ""; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */

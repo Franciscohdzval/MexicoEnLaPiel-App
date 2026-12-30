@@ -10,3 +10,10 @@ xcuserdata/
 .build/
 .swiftpm/
 Package.resolved
+
+# Community service
+data/
+__pycache__/
+*.pyc
+.venv/
+.env
