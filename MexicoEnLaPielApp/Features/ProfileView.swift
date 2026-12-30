@@ -68,7 +68,7 @@ struct ProfileView: View {
                             .font(.system(size: 34, weight: .semibold, design: .serif))
                             .tracking(-0.9)
                             .foregroundStyle(AppColors.tinta)
-                        Text("Preséntate y firma las historias que compartas de México.")
+                        Text("Crea tu perfil y comparte platillos, bebidas y lugares de México.")
                             .font(.subheadline)
                             .lineSpacing(3)
                             .foregroundStyle(AppColors.tinta.opacity(0.62))
@@ -546,7 +546,7 @@ struct ProfileTabView: View {
 
     @ViewBuilder private var publishButton: some View {
         let button = Button(action: onAdd) {
-            Label("Compartir una historia", systemImage: "plus.circle.fill")
+            Label("Crear publicación", systemImage: "plus.circle.fill")
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
@@ -669,7 +669,7 @@ struct ProfileTabView: View {
     private var galleryView: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(section == .saved ? "Historias guardadas" : "Mis publicaciones")
+                Text(section == .saved ? "Publicaciones guardadas" : "Mis publicaciones")
                     .font(.title3.weight(.bold))
                     .foregroundStyle(AppColors.tinta)
                 Spacer()
@@ -682,7 +682,7 @@ struct ProfileTabView: View {
                     Image(systemName: section == .saved ? "bookmark" : "square.grid.3x3")
                         .font(.title2)
                         .foregroundStyle(AppColors.verde)
-                    Text(section == .saved ? "Aún no tienes historias guardadas" : "Tu galería empieza aquí")
+                    Text(section == .saved ? "Aún no tienes publicaciones guardadas" : "Tu galería empieza aquí")
                         .font(.headline)
                         .foregroundStyle(AppColors.tinta)
                     Text(section == .saved ? "Guarda publicaciones desde Inicio para verlas aquí."
