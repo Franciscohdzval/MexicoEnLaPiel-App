@@ -478,20 +478,6 @@ struct ProfileTabView: View {
                     .font(.subheadline.weight(.semibold))
                     .tint(AppColors.verde)
 
-                    NavigationLink {
-                        AccountPreferencesView(onSignOut: onSignOut)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Label("Cuenta y notificaciones", systemImage: "gearshape")
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AppColors.tinta)
-                        .padding(14).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 19))
-                    }
-                    .buttonStyle(.plain)
-
                     Button {
                         invitingProfile = makeSharedProfile()
                     } label: {
@@ -566,6 +552,15 @@ struct ProfileTabView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.automatic, for: .navigationBar)
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        AccountPreferencesView(onSignOut: onSignOut)
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 17, weight: .semibold))
+                    }
+                    .accessibilityLabel("Cuenta y notificaciones")
+                }
                 if #available(iOS 26.0, *) {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button(action: onAdd) { Image(systemName: "plus") }
