@@ -1,6 +1,16 @@
 # México en la Piel
 
-Aplicación iOS en SwiftUI para descubrir y compartir platillos, bebidas y destinos turísticos mexicanos. Incluye un servicio comunitario de referencia en Python y SQLite.
+Aplicación iOS en SwiftUI para descubrir y compartir platillos, bebidas y destinos turísticos mexicanos. Incluye un servicio comunitario en Python con PostgreSQL en Alwaysdata y SQLite para desarrollo local.
+
+## Primera versión beta con Alwaysdata
+
+La primera beta comunitaria está conectada a [México en la Piel en Alwaysdata](https://mexicoenlapiel.alwaysdata.net/health). El servicio HTTPS utiliza PostgreSQL para cuentas, publicaciones e interacciones compartidas. Las publicaciones nuevas pasan por revisión antes de aparecer para toda la comunidad.
+
+En una compilación Debug para iPhone, la dirección de Alwaysdata está configurada por defecto. En Perfil → Cuenta comunitaria puedes comprobar la conexión. Los moderadores autorizados acceden a Perfil → ⚙️ → Administración → Revisar publicaciones.
+
+La beta requiere conexión a internet para las funciones comunitarias. La recuperación por correo necesita configurar SMTP. Antes de un lanzamiento comercial, revisa las condiciones del plan de alojamiento y la [guía de lanzamiento](docs/production-readiness.md).
+
+Consulta [la configuración de Alwaysdata](docs/alwaysdata.md) y [la guía de moderación](docs/moderation.md).
 
 ## Probar en el simulador
 
@@ -10,7 +20,7 @@ Desde la raíz del repositorio, con Python 3 instalado
 bash scripts/start-community-dev.sh
 ~~~
 
-Deja esa terminal abierta. El script prepara el entorno e inicia el servicio local. Abre `MexicoEnLaPielApp.xcodeproj` en Xcode, selecciona un simulador iPhone y pulsa Run con la configuración Debug. En Perfil → Cuenta comunitaria verás el estado de conexión. En un iPhone físico se necesita una dirección HTTPS accesible desde el teléfono. Debug permite configurarla en Cuenta comunitaria. Las publicaciones nuevas esperan aprobación.
+Deja esa terminal abierta. El script prepara el entorno e inicia el servicio local. Abre `MexicoEnLaPielApp.xcodeproj` en Xcode, selecciona un simulador iPhone y pulsa Run con la configuración Debug. En Perfil → Cuenta comunitaria verás el estado de conexión. En un iPhone físico, Debug usa la dirección HTTPS de Alwaysdata por defecto. Puedes cambiarla en Cuenta comunitaria. Las publicaciones nuevas esperan aprobación.
 
 En otra terminal, desde la raíz y con el mismo entorno virtual
 
@@ -31,7 +41,7 @@ xcodebuild -project MexicoEnLaPielApp.xcodeproj -scheme MexicoEnLaPielApp -sdk i
 
 ## Antes de publicar
 
-Consulta [la guía de lanzamiento y monetización](docs/production-readiness.md). Incluye despliegue, moderación, patrocinios, privacidad y límites conocidos. El servicio no está alojado automáticamente al instalar la app.
+Consulta [la guía de lanzamiento y monetización](docs/production-readiness.md). Incluye despliegue, moderación, patrocinios, privacidad y límites conocidos. La beta de Alwaysdata está alojada por separado de la app.
 
 ## Backend deployment
 
