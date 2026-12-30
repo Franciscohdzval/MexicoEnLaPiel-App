@@ -361,7 +361,7 @@ struct ProfileView: View {
 
 private enum ProfileSection: String, CaseIterable {
     case posts = "Publicaciones"
-    case discovery = "Descubrimiento"
+    case discovery = "Mi progreso"
     case saved = "Guardados"
 
     var symbol: String {
@@ -378,6 +378,7 @@ struct ProfileTabView: View {
     let savedPostIDs: Set<String>
     let onEditProfile: () -> Void
     let onAdd: () -> Void
+    let onSignOut: () -> Void
     let onRecordExperience: (CulturalMemory) -> Void
 
     @AppStorage("userProfile.name") private var name = ""
@@ -392,7 +393,6 @@ struct ProfileTabView: View {
     @AppStorage("profile.discovery.state") private var state = "Todo México"
     @State private var selectedPost: FeedPost?
     @State private var sharingProfile: SharedCultureProfile?
-    @State private var invitingProfile: SharedCultureProfile?
 
     private var memories: [CulturalMemory] { CulturalJournalStore.entries(from: journalData) }
     private var progress: DiscoveryProgress {
@@ -435,6 +435,8 @@ struct ProfileTabView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     identityHeader
 
+                    publishButton
+
                     HStack(spacing: 0) {
                         identityStat(ownedPosts.count, title: "Publicaciones")
                         Rectangle().fill(AppColors.linea.opacity(0.65)).frame(width: 1, height: 34)
@@ -453,62 +455,14 @@ struct ProfileTabView: View {
                     }
                     .buttonStyle(.plain)
 
-                    HStack(spacing: 10) {
-                        Button(action: onEditProfile) {
-                            Label(name.isEmpty ? "Crear perfil" : "Editar perfil", systemImage: "person.crop.circle")
-                                .frame(maxWidth: .infinity)
+                    if #available(iOS 26.0, *) {
+                        GlassEffectContainer(spacing: 10) {
+                            profileActions
                         }
-                        .buttonStyle(.bordered)
-                        NavigationLink {
-                            CulturalDiaryView(posts: posts)
-                        } label: {
-                            Label("Experiencias", systemImage: "sparkles.rectangle.stack")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        Button(action: prepareProfileShare) {
-                            Image(systemName: "square.and.arrow.up")
-                                .frame(minWidth: 24)
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(name.isEmpty || ownerID.isEmpty)
-                        .accessibilityLabel("Compartir perfil")
+                        .buttonStyle(.glass)
+                    } else {
+                        profileActions.buttonStyle(.bordered)
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .tint(AppColors.verde)
-
-                    Button {
-                        invitingProfile = makeSharedProfile()
-                    } label: {
-                        HStack(spacing: 11) {
-                            Image(systemName: "person.badge.plus")
-                                .font(.system(size: 17, weight: .semibold))
-                                .frame(width: 36, height: 36)
-                                .background(AppColors.verde.opacity(0.12), in: Circle())
-                            Text("Invitar amigos").font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                        }
-                        .foregroundStyle(AppColors.verde)
-                        .padding(13).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 19))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(name.isEmpty || ownerID.isEmpty)
-
-                    NavigationLink {
-                        SharedProfilesDirectory()
-                    } label: {
-                        HStack(spacing: 10) {
-                            Label("Perfiles de amigos", systemImage: "person.2")
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AppColors.tinta)
-                        .padding(14)
-                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
 
                     sectionPicker
 
@@ -529,14 +483,6 @@ struct ProfileTabView: View {
                         }
                         .buttonStyle(.plain)
                     } else {
-                        if section == .posts {
-                            Button {
-                                withAnimation(.snappy) { section = .discovery }
-                            } label: {
-                                DiscoveryPreview(progress: progress, state: state)
-                            }
-                            .buttonStyle(.plain)
-                        }
                         galleryView
                     }
                 }
@@ -551,15 +497,24 @@ struct ProfileTabView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.automatic, for: .navigationBar)
             .toolbar {
-                if #available(iOS 26.0, *) {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(action: onAdd) { Image(systemName: "plus") }
-                            .accessibilityLabel("Compartir una historia")
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        ProfileFriendsHub(profile: name.isEmpty || ownerID.isEmpty ? nil : makeSharedProfile())
+                    } label: {
+                        Image(systemName: "person.2")
+                            .font(.system(size: 17, weight: .semibold))
                     }
+                    .accessibilityLabel("Mis amigos")
                 }
-            }
-            .sheet(item: $invitingProfile) { profile in
-                InviteFriendsSheet(profile: profile)
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        AccountPreferencesView(onSignOut: onSignOut)
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 17, weight: .semibold))
+                    }
+                    .accessibilityLabel("Cuenta y notificaciones")
+                }
             }
             .sheet(item: $sharingProfile) { profile in
                 ProfileShareSheet(profile: profile)
@@ -570,6 +525,44 @@ struct ProfileTabView: View {
             }
         }
         .tint(AppColors.verde)
+    }
+
+    @ViewBuilder private var publishButton: some View {
+        let button = Button(action: onAdd) {
+            Label("Compartir una historia", systemImage: "plus.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+        }
+        if #available(iOS 26.0, *) {
+            button.buttonStyle(.glassProminent).tint(AppColors.verde)
+        } else {
+            button.buttonStyle(.borderedProminent).tint(AppColors.verdeFondo)
+        }
+    }
+
+    private var profileActions: some View {
+                    HStack(spacing: 10) {
+                        Button(action: onEditProfile) {
+                            Label(name.isEmpty ? "Crear perfil" : "Editar perfil", systemImage: "person.crop.circle")
+                                .frame(maxWidth: .infinity)
+                        }
+                        NavigationLink {
+                            CulturalDiaryView(posts: posts)
+                        } label: {
+                            Label("Mi diario", systemImage: "book.closed")
+                                .frame(maxWidth: .infinity)
+                        }
+                        Button(action: prepareProfileShare) {
+                            Image(systemName: "square.and.arrow.up")
+                                .frame(minWidth: 24)
+                        }
+                        .disabled(name.isEmpty || ownerID.isEmpty)
+                        .accessibilityLabel("Compartir perfil")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .tint(AppColors.verde)
+
     }
 
     private var identityHeader: some View {
@@ -705,28 +698,78 @@ struct ProfileTabView: View {
     }
 }
 
-struct ProfileBannerArtwork: View {
+private struct ProfileFriendsHub: View {
+    let profile: SharedCultureProfile?
+    @State private var invitation: SharedCultureProfile?
+
     var body: some View {
-        ZStack {
-            LinearGradient(colors: [Color(red: 0.10, green: 0.10, blue: 0.13),
-                                    Color(red: 0.30, green: 0.12, blue: 0.20),
-                                    Color(red: 0.13, green: 0.10, blue: 0.14)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            Canvas { context, size in
-                let base = CGPoint(x: size.width * 0.81, y: size.height * 1.24)
-                for index in -5...5 {
-                    let tip = CGPoint(x: base.x + CGFloat(index) * 21, y: 8 + CGFloat(abs(index)) * 11)
-                    var leaf = Path()
-                    leaf.move(to: base)
-                    leaf.addQuadCurve(to: tip, control: CGPoint(x: base.x + CGFloat(index) * 9, y: size.height * 0.47))
-                    leaf.addQuadCurve(to: base, control: CGPoint(x: base.x + CGFloat(index) * 24 + 8, y: size.height * 0.7))
-                    context.stroke(leaf, with: .color(Color(red: 0.83, green: 0.59, blue: 0.52).opacity(0.28)), lineWidth: 0.9)
+        List {
+            Section {
+                Button {
+                    invitation = profile
+                } label: {
+                    Label("Invitar amigos", systemImage: "person.badge.plus")
                 }
-                for index in 0..<5 {
-                    let r = CGFloat(24 + index * 13)
-                    let ring = Path(ellipseIn: CGRect(x: base.x - r, y: base.y - r, width: r * 2, height: r * 2))
-                    context.stroke(ring, with: .color(.white.opacity(0.06)), lineWidth: 1)
+                .disabled(profile == nil)
+                NavigationLink {
+                    SharedProfilesDirectory()
+                } label: {
+                    Label("Perfiles de amigos", systemImage: "person.2")
                 }
+            } footer: {
+                Text(profile == nil ? "Crea tu perfil para compartir una invitación." : "Comparte tu perfil o visita los perfiles que tus amigos te enviaron.")
+            }
+        }
+        .navigationTitle("Mis amigos")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $invitation) { InviteFriendsSheet(profile: $0) }
+    }
+}
+
+struct ProfileBannerArtwork: View {
+    private let ink = Color(red: 0.79, green: 0.55, blue: 0.57)
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .trailing) {
+                LinearGradient(colors: [Color(red: 0.09, green: 0.10, blue: 0.12),
+                                        Color(red: 0.29, green: 0.12, blue: 0.19),
+                                        Color(red: 0.18, green: 0.10, blue: 0.15)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Canvas { context, size in
+                    let center = CGPoint(x: size.width - 54, y: size.height * 0.55)
+                    for index in 0..<12 {
+                        let radius = CGFloat(18 + index * 12)
+                        let ring = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
+                                                          width: radius * 2, height: radius * 2))
+                        context.stroke(ring, with: .color(ink.opacity(index.isMultiple(of: 3) ? 0.27 : 0.12)), lineWidth: 0.8)
+                    }
+                    // Stepped fretwork inspired by the stone ornament at Mitla.
+                    let unit: CGFloat = 24
+                    for row in 0..<Int(ceil(size.height / unit)) {
+                        for column in 0..<Int(ceil(size.width / unit)) {
+                            let x = CGFloat(column) * unit + (row.isMultiple(of: 2) ? 0 : 12)
+                            let y = CGFloat(row) * unit
+                            let fret = Path { path in
+                                path.move(to: CGPoint(x: x, y: y + 13))
+                                path.addLine(to: CGPoint(x: x + 5, y: y + 13))
+                                path.addLine(to: CGPoint(x: x + 5, y: y + 8))
+                                path.addLine(to: CGPoint(x: x + 10, y: y + 8))
+                                path.addLine(to: CGPoint(x: x + 10, y: y + 3))
+                                path.addLine(to: CGPoint(x: x + 15, y: y + 3))
+                                path.addLine(to: CGPoint(x: x + 15, y: y + 8))
+                                path.addLine(to: CGPoint(x: x + 20, y: y + 8))
+                                path.addLine(to: CGPoint(x: x + 20, y: y + 13))
+                            }
+                            context.stroke(fret, with: .color(ink.opacity(0.13)), lineWidth: 0.8)
+                        }
+                    }
+                }
+                .mask(LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing))
+                AgaveEmblem()
+                    .frame(width: 91, height: 91)
+                    .padding(.trailing, max(20, geometry.size.width * 0.09))
+                    .shadow(color: AgaveEmblem.jade.opacity(0.16), radius: 12)
             }
         }
         .accessibilityHidden(true)
@@ -793,7 +836,7 @@ private struct ProfileDiscoveryDashboard: View {
                         .font(.caption2.weight(.bold))
                         .tracking(1.5)
                         .foregroundStyle(AppColors.verde)
-                    Text("Descubrimiento")
+                    Text("Mi progreso")
                         .font(.title2.weight(.bold))
                         .tracking(-0.5)
                         .foregroundStyle(AppColors.tinta)

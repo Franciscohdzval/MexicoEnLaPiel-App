@@ -315,7 +315,7 @@ struct CulturalDiaryView: View {
             .frame(maxWidth: .infinity)
         }
         .background { PremiumPageBackground() }
-        .navigationTitle("Mis experiencias")
+        .navigationTitle("Mi diario")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(AppColors.crema, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)

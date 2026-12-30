@@ -2,6 +2,7 @@ import SwiftUI
 import MapKit
 import CoreLocation
 import UIKit
+import UserNotifications
 
 @MainActor
 final class NearbyLocationService: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
@@ -244,5 +245,206 @@ struct NearbyVenueDetail: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+// Opt-in local alerts use only precise community locations.
+@MainActor
+final class NearbyNotificationService: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate, @preconcurrency UNUserNotificationCenterDelegate {
+    static let shared = NearbyNotificationService()
+    private struct AlertPlace: Codable {
+        let id: String
+        let postID: String
+        let title: String
+        let kind: String
+        let latitude: Double
+        let longitude: Double
+    }
+
+    private let manager = CLLocationManager()
+    private let center = UNUserNotificationCenter.current()
+    private let defaults = UserDefaults.standard
+    private let enabledKey = "nearbyAlerts.enabled"
+    private let placesKey = "nearbyAlerts.places"
+    private let prefix = "mexico.nearby."
+    @Published private(set) var enabled: Bool
+    @Published private(set) var locationStatus: CLAuthorizationStatus
+    @Published private(set) var notificationAllowed = false
+    @Published private(set) var message = ""
+    @Published var openPostID: String?
+    private var places: [AlertPlace] = []
+
+    private override init() {
+        enabled = UserDefaults.standard.bool(forKey: "nearbyAlerts.enabled")
+        locationStatus = CLLocationManager().authorizationStatus
+        super.init()
+        manager.delegate = self
+        center.delegate = self
+        places = (try? JSONDecoder().decode([AlertPlace].self, from: defaults.data(forKey: placesKey) ?? Data())) ?? []
+        Task { await refreshPermissions() }
+    }
+
+    func refreshPermissions() async {
+        let settings = await center.notificationSettings()
+        notificationAllowed = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+        locationStatus = manager.authorizationStatus
+        if enabled && (!notificationAllowed || locationStatus == .denied || locationStatus == .restricted) {
+            stop()
+            message = "Revisa los permisos de notificaciones y ubicación en Configuración."
+        } else if enabled && locationStatus == .authorizedAlways {
+            beginMonitoring()
+        }
+    }
+
+    private func beginMonitoring() {
+        guard enabled, manager.authorizationStatus == .authorizedAlways else { return }
+        if CLLocationManager.significantLocationChangeMonitoringAvailable() {
+            manager.startMonitoringSignificantLocationChanges()
+            if let location = manager.location, abs(location.timestamp.timeIntervalSinceNow) < 300 {
+                updateRegions(around: location)
+            }
+        } else {
+            manager.requestLocation()
+        }
+    }
+
+    func setEnabled(_ value: Bool) async {
+        guard value else { stop(); message = "Avisos cercanos desactivados."; return }
+        do {
+            notificationAllowed = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        } catch {
+            notificationAllowed = false
+        }
+        guard notificationAllowed else {
+            message = "Permite las notificaciones en Configuración para recibir avisos."
+            return
+        }
+        enabled = true
+        defaults.set(true, forKey: enabledKey)
+        locationStatus = manager.authorizationStatus
+        if locationStatus == .notDetermined {
+            message = "Permite la ubicación para continuar."
+            manager.requestWhenInUseAuthorization()
+        } else {
+            advanceLocationPermission()
+        }
+    }
+
+    func requestBackgroundLocation() {
+        guard enabled else { return }
+        if manager.authorizationStatus == .authorizedWhenInUse {
+            manager.requestAlwaysAuthorization()
+            message = "Para recibir avisos con la app cerrada, elige Siempre en la configuración de ubicación."
+        } else if manager.authorizationStatus == .authorizedAlways {
+            beginMonitoring()
+        } else {
+            message = "Activa la ubicación en Configuración para continuar."
+        }
+    }
+
+    private func advanceLocationPermission() {
+        switch manager.authorizationStatus {
+        case .authorizedAlways:
+            message = "Avisos cercanos activados."
+            beginMonitoring()
+        case .authorizedWhenInUse:
+            message = "Activa la ubicación Siempre para recibir avisos en segundo plano."
+        case .denied, .restricted:
+            stop()
+            message = "La ubicación está desactivada. Revisa Configuración."
+        default: break
+        }
+    }
+
+    func stop() {
+        enabled = false
+        defaults.set(false, forKey: enabledKey)
+        manager.stopMonitoringSignificantLocationChanges()
+        for region in manager.monitoredRegions where region.identifier.hasPrefix(prefix) {
+            manager.stopMonitoring(for: region)
+        }
+        center.removePendingNotificationRequests(withIdentifiers: places.map { prefix + $0.id })
+        center.removeDeliveredNotifications(withIdentifiers: places.map { prefix + $0.id })
+    }
+
+    func configure(posts: [FeedPost]) {
+        var seen = Set<String>()
+        places = posts.filter { !$0.hasBroadCoverage }.flatMap { post in
+            post.mapLocations.compactMap { location -> AlertPlace? in
+                guard seen.insert(location.id).inserted else { return nil }
+                return AlertPlace(id: location.id, postID: post.id, title: post.title, kind: post.kind.rawValue,
+                                  latitude: location.latitude, longitude: location.longitude)
+            }
+        }
+        defaults.set(try? JSONEncoder().encode(places), forKey: placesKey)
+        if enabled && manager.authorizationStatus == .authorizedAlways { beginMonitoring() }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        locationStatus = manager.authorizationStatus
+        if enabled { advanceLocationPermission() }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard enabled, manager.authorizationStatus == .authorizedAlways, let location = locations.last,
+              location.horizontalAccuracy >= 0 else { return }
+        updateRegions(around: location)
+    }
+
+    private func updateRegions(around location: CLLocation) {
+        let nearest = places.sorted { first, second in
+            location.distance(from: CLLocation(latitude: first.latitude, longitude: first.longitude)) <
+                location.distance(from: CLLocation(latitude: second.latitude, longitude: second.longitude))
+        }.prefix(20)
+        let wanted = Set(nearest.map { prefix + $0.id })
+        for region in manager.monitoredRegions where region.identifier.hasPrefix(prefix) && !wanted.contains(region.identifier) {
+            manager.stopMonitoring(for: region)
+        }
+        let existing = Set(manager.monitoredRegions.map(\.identifier))
+        for place in nearest where !existing.contains(prefix + place.id) {
+            let radius = min(500, manager.maximumRegionMonitoringDistance)
+            guard radius > 0 else { continue }
+            let region = CLCircularRegion(center: .init(latitude: place.latitude, longitude: place.longitude),
+                                          radius: radius, identifier: prefix + place.id)
+            region.notifyOnEntry = true
+            region.notifyOnExit = false
+            manager.startMonitoring(for: region)
+            manager.requestState(for: region)
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didEnterRegion region: CLRegion) {
+        notify(for: region.identifier)
+    }
+
+    func locationManager(_ manager: CLLocationManager, didDetermineState state: CLRegionState, for region: CLRegion) {
+        if state == .inside { notify(for: region.identifier) }
+    }
+
+    private func notify(for identifier: String) {
+        guard enabled, notificationAllowed, identifier.hasPrefix(prefix),
+              let place = places.first(where: { prefix + $0.id == identifier }) else { return }
+        let lastKey = "nearbyAlerts.last." + place.postID
+        let last = defaults.object(forKey: lastKey) as? Date ?? .distantPast
+        guard Date().timeIntervalSince(last) > 86400 else { return }
+        let content = UNMutableNotificationContent()
+        content.title = place.kind == ContributionKind.place.rawValue ? "Un lugar cerca de ti" : "Un sabor cerca de ti"
+        content.body = place.kind == ContributionKind.place.rawValue
+            ? "Descubre \(place.title) en México en la Piel."
+            : "¿Te gustaría probar \(place.title)? Descúbrelo en México en la Piel."
+        content.userInfo = ["postID": place.postID]
+        content.sound = .default
+        center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil)) { [weak self] error in
+            guard error == nil else { return }
+            Task { @MainActor in self?.defaults.set(Date(), forKey: lastKey) }
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        enabled ? [.banner, .sound] : []
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        openPostID = response.notification.request.content.userInfo["postID"] as? String
     }
 }

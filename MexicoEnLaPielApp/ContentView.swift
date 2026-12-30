@@ -5,6 +5,7 @@ private enum MainTab: Hashable {
     case feed
     case map
     case popular
+    case contribute
     case profile
 }
 
@@ -15,7 +16,10 @@ private struct EngagementSnapshot: Codable {
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var isLocallyLocked = LocalPasswordStore.isConfigured
+    @State private var isLocallyLocked = LocalPasswordStore.isConfigured || UserDefaults.standard.bool(forKey: "session.signedOut")
+    @AppStorage("session.signedOut") private var signedOut = false
+    @StateObject private var nearbyAlerts = NearbyNotificationService.shared
+    @State private var notificationPost: FeedPost?
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \CommunityContribution.createdAt, order: .reverse)
     private var contributions: [CommunityContribution]
@@ -51,7 +55,11 @@ struct ContentView: View {
     var body: some View {
         Group {
             if isLocallyLocked {
-                LocalUnlockView { isLocallyLocked = false }
+                LocalUnlockView {
+                    signedOut = false
+                    isLocallyLocked = false
+                    openNotificationPost()
+                }
             } else {
                 unlockedContent
             }
@@ -65,13 +73,53 @@ struct ContentView: View {
                 profileImportFailed = true
             }
         }
+        .task(id: posts.map(\.id).joined(separator: "|")) {
+            nearbyAlerts.configure(posts: posts)
+        }
+        .onChange(of: nearbyAlerts.openPostID) { _, _ in
+            if !isLocallyLocked { openNotificationPost() }
+        }
+        .sheet(item: $notificationPost) { post in
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(post.title).font(.largeTitle.weight(.semibold))
+                        Label(post.location, systemImage: "mappin.and.ellipse").foregroundStyle(AppColors.verde)
+                        CulturalStorySections(kind: post.kind, history: post.details, preparation: post.preparation)
+                        Button("Explorar en el mapa") {
+                            notificationPost = nil
+                            selectedTab = .map
+                        }.buttonStyle(.borderedProminent)
+                    }
+                    .padding(20)
+                }
+                .navigationTitle("Sugerencia cercana")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { notificationPost = nil } } }
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await nearbyAlerts.refreshPermissions() } }
             if phase == .background && LocalPasswordStore.isConfigured {
                 isLocallyLocked = true
             }
         }
         .tint(AppColors.verde)
         .preferredColorScheme(isDarkAppearance ? .dark : .light)
+    }
+
+    private func signOut() {
+        guard LocalPasswordStore.isConfigured else { return }
+        nearbyAlerts.stop()
+        signedOut = true
+        isLocallyLocked = true
+        selectedTab = .feed
+    }
+
+    private func openNotificationPost() {
+        guard let id = nearbyAlerts.openPostID else { return }
+        nearbyAlerts.openPostID = nil
+        notificationPost = posts.first { $0.id == id }
     }
 
     private var unlockedContent: some View {
@@ -171,7 +219,13 @@ struct ContentView: View {
     }
 
     private var tabs: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: Binding(
+            get: { selectedTab },
+            set: { tab in
+                if tab == .contribute { requestContribution() }
+                else { selectedTab = tab }
+            }
+        )) {
             FeedView(
                 posts: posts,
                 likedPostIDs: engagement.likedPostIDs,
@@ -191,11 +245,15 @@ struct ContentView: View {
                 .tabItem { Label("Explorar", systemImage: "map") }
                 .tag(MainTab.map)
 
+            Color.clear
+                .tabItem { Label("Aportar", systemImage: "plus.circle.fill") }
+                .tag(MainTab.contribute)
+
             PopularView(posts: posts, likeCounts: engagement.likeCounts, onAdd: requestContribution)
                 .tabItem { Label("Popular", systemImage: "chart.bar.xaxis") }
                 .tag(MainTab.popular)
 
-            ProfileTabView(posts: posts, savedPostIDs: savedPostIDs, onEditProfile: openProfile, onAdd: requestContribution, onRecordExperience: saveMemory)
+            ProfileTabView(posts: posts, savedPostIDs: savedPostIDs, onEditProfile: openProfile, onAdd: requestContribution, onSignOut: signOut, onRecordExperience: saveMemory)
                 .tabItem { Label("Perfil", systemImage: "person.crop.circle") }
                 .tag(MainTab.profile)
         }

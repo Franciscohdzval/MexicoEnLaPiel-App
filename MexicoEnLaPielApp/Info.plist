@@ -19,6 +19,8 @@
 	</array>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Si activas los avisos cercanos, tu ubicación permite sugerir experiencias próximas incluso cuando la app está en segundo plano.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Tu ubicación permite descubrir lugares, platillos y bebidas cercanos mientras exploras México.</string>
 	<key>UTExportedTypeDeclarations</key>
