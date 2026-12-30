@@ -546,7 +546,7 @@ struct ProfileTabView: View {
 
     @ViewBuilder private var publishButton: some View {
         let button = Button(action: onAdd) {
-            Label("Crear publicación", systemImage: "plus.circle.fill")
+            Label("Aportar", systemImage: "plus.circle.fill")
                 .font(.subheadline.weight(.semibold))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
@@ -690,7 +690,7 @@ struct ProfileTabView: View {
                         .font(.subheadline)
                         .foregroundStyle(AppColors.tinta.opacity(0.65))
                     if section == .posts {
-                        Button("Crear publicación", action: onAdd)
+                        Button("Aportar", action: onAdd)
                             .buttonStyle(.borderedProminent)
                             .tint(AppColors.verdeFondo)
                     }
