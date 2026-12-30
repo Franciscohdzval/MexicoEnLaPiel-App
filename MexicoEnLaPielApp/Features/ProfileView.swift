@@ -361,7 +361,7 @@ struct ProfileView: View {
 
 private enum ProfileSection: String, CaseIterable {
     case posts = "Publicaciones"
-    case discovery = "Descubrimiento"
+    case discovery = "Mi progreso"
     case saved = "Guardados"
 
     var symbol: String {
@@ -393,7 +393,6 @@ struct ProfileTabView: View {
     @AppStorage("profile.discovery.state") private var state = "Todo México"
     @State private var selectedPost: FeedPost?
     @State private var sharingProfile: SharedCultureProfile?
-    @State private var invitingProfile: SharedCultureProfile?
 
     private var memories: [CulturalMemory] { CulturalJournalStore.entries(from: journalData) }
     private var progress: DiscoveryProgress {
@@ -463,7 +462,7 @@ struct ProfileTabView: View {
                         NavigationLink {
                             CulturalDiaryView(posts: posts)
                         } label: {
-                            Label("Experiencias", systemImage: "sparkles.rectangle.stack")
+                            Label("Mi diario", systemImage: "book.closed")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
@@ -477,39 +476,6 @@ struct ProfileTabView: View {
                     }
                     .font(.subheadline.weight(.semibold))
                     .tint(AppColors.verde)
-
-                    Button {
-                        invitingProfile = makeSharedProfile()
-                    } label: {
-                        HStack(spacing: 11) {
-                            Image(systemName: "person.badge.plus")
-                                .font(.system(size: 17, weight: .semibold))
-                                .frame(width: 36, height: 36)
-                                .background(AppColors.verde.opacity(0.12), in: Circle())
-                            Text("Invitar amigos").font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                        }
-                        .foregroundStyle(AppColors.verde)
-                        .padding(13).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 19))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(name.isEmpty || ownerID.isEmpty)
-
-                    NavigationLink {
-                        SharedProfilesDirectory()
-                    } label: {
-                        HStack(spacing: 10) {
-                            Label("Perfiles de amigos", systemImage: "person.2")
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AppColors.tinta)
-                        .padding(14)
-                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
 
                     sectionPicker
 
@@ -530,14 +496,6 @@ struct ProfileTabView: View {
                         }
                         .buttonStyle(.plain)
                     } else {
-                        if section == .posts {
-                            Button {
-                                withAnimation(.snappy) { section = .discovery }
-                            } label: {
-                                DiscoveryPreview(progress: progress, state: state)
-                            }
-                            .buttonStyle(.plain)
-                        }
                         galleryView
                     }
                 }
@@ -552,6 +510,15 @@ struct ProfileTabView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.automatic, for: .navigationBar)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        ProfileFriendsHub(profile: name.isEmpty || ownerID.isEmpty ? nil : makeSharedProfile())
+                    } label: {
+                        Image(systemName: "person.2")
+                            .font(.system(size: 17, weight: .semibold))
+                    }
+                    .accessibilityLabel("Mis amigos")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
                         AccountPreferencesView(onSignOut: onSignOut)
@@ -567,9 +534,6 @@ struct ProfileTabView: View {
                             .accessibilityLabel("Compartir una historia")
                     }
                 }
-            }
-            .sheet(item: $invitingProfile) { profile in
-                InviteFriendsSheet(profile: profile)
             }
             .sheet(item: $sharingProfile) { profile in
                 ProfileShareSheet(profile: profile)
@@ -715,6 +679,34 @@ struct ProfileTabView: View {
     }
 }
 
+private struct ProfileFriendsHub: View {
+    let profile: SharedCultureProfile?
+    @State private var invitation: SharedCultureProfile?
+
+    var body: some View {
+        List {
+            Section {
+                Button {
+                    invitation = profile
+                } label: {
+                    Label("Invitar amigos", systemImage: "person.badge.plus")
+                }
+                .disabled(profile == nil)
+                NavigationLink {
+                    SharedProfilesDirectory()
+                } label: {
+                    Label("Perfiles de amigos", systemImage: "person.2")
+                }
+            } footer: {
+                Text(profile == nil ? "Crea tu perfil para compartir una invitación." : "Comparte tu perfil o visita los perfiles que tus amigos te enviaron.")
+            }
+        }
+        .navigationTitle("Mis amigos")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $invitation) { InviteFriendsSheet(profile: $0) }
+    }
+}
+
 struct ProfileBannerArtwork: View {
     var body: some View {
         ZStack {
@@ -803,7 +795,7 @@ private struct ProfileDiscoveryDashboard: View {
                         .font(.caption2.weight(.bold))
                         .tracking(1.5)
                         .foregroundStyle(AppColors.verde)
-                    Text("Descubrimiento")
+                    Text("Mi progreso")
                         .font(.title2.weight(.bold))
                         .tracking(-0.5)
                         .foregroundStyle(AppColors.tinta)
