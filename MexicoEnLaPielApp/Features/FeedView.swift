@@ -135,7 +135,10 @@ struct FeedView: View {
         }
     }
 
-    private var featuredPost: FeedPost? { visiblePosts.first }
+    private var featuredPost: FeedPost? {
+        guard let first = visiblePosts.first, first.kind != .place else { return nil }
+        return first
+    }
     private var destinationResults: [FeedPost] {
         let query = destinationQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return [] }
@@ -158,7 +161,7 @@ struct FeedView: View {
     }
 
     private var remainingPosts: [FeedPost] {
-        guard let featuredPost else { return [] }
+        guard let featuredPost else { return visiblePosts }
         return visiblePosts.filter { $0.id != featuredPost.id }
     }
 
@@ -168,6 +171,8 @@ struct FeedView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 18) {
                     masthead
+
+                    mapInvitation
 
                     destinationSearch
 
@@ -202,7 +207,6 @@ struct FeedView: View {
                     if destinationQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         if nearbyEnabled {
                             nearbyHomeResults
-                            mapInvitation
                         } else {
                             if let featuredPost {
                                 FeaturedStoryCard(
@@ -219,15 +223,13 @@ struct FeedView: View {
                                     .padding(.horizontal, 18)
                             }
 
-                            mapInvitation
-
                             VStack(alignment: .leading, spacing: 14) {
                                 HStack(alignment: .lastTextBaseline) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text("DE NUESTRA GENTE")
                                             .font(.system(size: 10, weight: .bold)).tracking(1.7)
                                             .foregroundStyle(AppColors.oro)
-                                        Text("Más historias")
+                                        Text(selectedKind == .place ? "Lugares para descubrir" : "Más historias")
                                             .font(.system(size: 27, weight: .semibold, design: .serif))
                                             .tracking(-0.7).foregroundStyle(AppColors.tinta)
                                     }
