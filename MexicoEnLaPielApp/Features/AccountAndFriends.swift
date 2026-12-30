@@ -151,6 +151,64 @@ struct LocalPasswordSettings: View {
     }
 }
 
+struct AccountPreferencesView: View {
+    @ObservedObject private var alerts = NearbyNotificationService.shared
+    @Environment(\.openURL) private var openURL
+    @State private var passwordConfigured = LocalPasswordStore.isConfigured
+    @State private var confirmingSignOut = false
+    let onSignOut: () -> Void
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: Binding(
+                    get: { alerts.enabled },
+                    set: { value in Task { await alerts.setEnabled(value) } }
+                )) {
+                    Label("Avisos cercanos", systemImage: "bell.badge")
+                }
+                Text("Recibe sugerencias de platillos, bebidas y lugares turísticos próximos a ti. Solo se usan ubicaciones concretas del catálogo.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if alerts.enabled && alerts.locationStatus != .authorizedAlways {
+                    Button("Permitir ubicación Siempre") { alerts.requestBackgroundLocation() }
+                    Text("iOS requiere permiso de ubicación Siempre para avisos en segundo plano.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                if !alerts.message.isEmpty {
+                    Text(alerts.message).font(.footnote).foregroundStyle(.secondary)
+                }
+                Button("Abrir Configuración de iOS") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+            } header: {
+                Text("Notificaciones")
+            }
+            Section {
+                NavigationLink("Contraseña y protección") { LocalPasswordSettings() }
+                if passwordConfigured {
+                    Button("Cerrar sesión", role: .destructive) { confirmingSignOut = true }
+                } else {
+                    Text("Crea una contraseña local para cerrar sesión y proteger tu perfil en este dispositivo.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Cuenta")
+            } footer: {
+                Text("La sesión y el perfil son locales a este dispositivo.")
+            }
+        }
+        .navigationTitle("Cuenta y avisos")
+        .task { await alerts.refreshPermissions() }
+        .onAppear { passwordConfigured = LocalPasswordStore.isConfigured }
+        .confirmationDialog("¿Cerrar sesión en este dispositivo?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+            Button("Cerrar sesión", role: .destructive, action: onSignOut)
+            Button("Cancelar", role: .cancel) { }
+        } message: {
+            Text("Tus datos se conservarán. Necesitarás tu contraseña local para volver a entrar.")
+        }
+    }
+}
+
 struct LocalUnlockView: View {
     let onUnlock: () -> Void
     @State private var password = ""

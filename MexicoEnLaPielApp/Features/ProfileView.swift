@@ -378,6 +378,7 @@ struct ProfileTabView: View {
     let savedPostIDs: Set<String>
     let onEditProfile: () -> Void
     let onAdd: () -> Void
+    let onSignOut: () -> Void
     let onRecordExperience: (CulturalMemory) -> Void
 
     @AppStorage("userProfile.name") private var name = ""
@@ -476,6 +477,20 @@ struct ProfileTabView: View {
                     }
                     .font(.subheadline.weight(.semibold))
                     .tint(AppColors.verde)
+
+                    NavigationLink {
+                        AccountPreferencesView(onSignOut: onSignOut)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Label("Cuenta y notificaciones", systemImage: "gearshape")
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppColors.tinta)
+                        .padding(14).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 19))
+                    }
+                    .buttonStyle(.plain)
 
                     Button {
                         invitingProfile = makeSharedProfile()
