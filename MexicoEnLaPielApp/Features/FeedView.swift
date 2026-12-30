@@ -1,236 +1,651 @@
 import SwiftUI
+import UIKit
+
+private enum FeedOrder: String, CaseIterable, Identifiable {
+    case forYou
+    case recent
+    case popular
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .forYou: return "Para ti"
+        case .recent: return "Recientes"
+        case .popular: return "Más gustados"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .forYou: return "sparkles"
+        case .recent: return "clock"
+        case .popular: return "heart.fill"
+        }
+    }
+}
 
 struct FeedView: View {
     let posts: [FeedPost]
-    @Binding var likedPostIDs: Set<String>
+    let likedPostIDs: Set<String>
+    let likeCounts: [String: Int]
+    let onToggleLike: (String) -> Void
+    let memories: [CulturalMemory]
+    let onRecordExperience: (CulturalMemory) -> Void
     @Binding var savedPostIDs: Set<String>
     let onAdd: () -> Void
+    let onOpenProfile: () -> Void
     let onOpenMap: () -> Void
-
+    @AppStorage("userProfile.name") private var profileName = ""
     @State private var selectedKind: ContributionKind?
+    @State private var selectedSmartFilter: String?
+    @State private var feedOrder: FeedOrder = .forYou
+    @State private var destinationQuery = ""
+    @State private var selectedExperiencePost: FeedPost?
+    @FocusState private var destinationSearchFocused: Bool
 
     private var visiblePosts: [FeedPost] {
-        guard let selectedKind else { return posts }
-        return posts.filter { $0.kind == selectedKind }
+        let filtered = posts.filter { post in
+            (selectedKind == nil || post.kind == selectedKind) &&
+            (selectedSmartFilter.map { post.matchesSmartFilter($0) } ?? true)
+        }
+        switch feedOrder {
+        case .forYou:
+            let likedKinds = posts.filter { likedPostIDs.contains($0.id) }.reduce(into: [ContributionKind: Int]()) { counts, post in
+                counts[post.kind, default: 0] += 1
+            }
+            return filtered.enumerated().sorted { lhs, rhs in
+                let leftScore = likedKinds[lhs.element.kind, default: 0]
+                let rightScore = likedKinds[rhs.element.kind, default: 0]
+                return leftScore == rightScore ? lhs.offset < rhs.offset : leftScore > rightScore
+            }.map(\.element)
+        case .recent:
+            return filtered.enumerated().sorted { lhs, rhs in
+                let leftDate = lhs.element.publishedAt ?? .distantPast
+                let rightDate = rhs.element.publishedAt ?? .distantPast
+                return leftDate == rightDate ? lhs.offset < rhs.offset : leftDate > rightDate
+            }.map(\.element)
+        case .popular:
+            return filtered.enumerated().sorted { lhs, rhs in
+                let leftLikes = likeCounts[lhs.element.id, default: 0]
+                let rightLikes = likeCounts[rhs.element.id, default: 0]
+                return leftLikes == rightLikes ? lhs.offset < rhs.offset : leftLikes > rightLikes
+            }.map(\.element)
+        }
+    }
+
+    private var smartFilters: [String] {
+        switch selectedKind {
+        case .recipe: return ["Con chile", "Con carne", "Vegetariano", "Postre"]
+        case .drink: return ["Con alcohol", "Sin alcohol", "Agua fresca", "Caliente"]
+        case .place, .none: return []
+        }
+    }
+
+    private var featuredPost: FeedPost? { visiblePosts.first }
+    private var destinationResults: [FeedPost] {
+        let query = destinationQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return [] }
+        return visiblePosts.filter { $0.matchesDestination(query) }
+    }
+
+    private var destinationSuggestions: [String] {
+        var seen = Set<String>()
+        let allDestinations = posts
+            .flatMap { $0.mapLocations.flatMap { [$0.municipality, $0.region] } }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+        let query = destinationQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return Array(allDestinations.prefix(6)) }
+        return allDestinations
+            .filter { DestinationSearch.matches(query, in: $0) }
+            .sorted { DestinationSearch.score(query, in: $0) > DestinationSearch.score(query, in: $1) }
+            .prefix(6)
+            .map { $0 }
+    }
+
+    private var remainingPosts: [FeedPost] {
+        guard let featuredPost else { return [] }
+        return visiblePosts.filter { $0.id != featuredPost.id }
     }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("MÉXICO EN LA PIEL")
-                            .font(.caption.weight(.bold))
-                            .tracking(2.4)
-                            .foregroundStyle(AppColors.chile)
+            GeometryReader { geometry in
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 25) {
+                    masthead
 
-                        Text("México se vive,\nse comparte y se lleva en la piel.")
-                            .font(.system(size: 32, weight: .bold, design: .serif))
-                            .foregroundStyle(AppColors.verde)
-                            .fixedSize(horizontal: false, vertical: true)
-
-                        Text("Historias, sabores y lugares contados por su gente.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 14)
+                    destinationSearch
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 9) {
-                            filterChip("Todo", kind: nil)
-                            ForEach(ContributionKind.allCases) { kind in
-                                filterChip(kind.title, kind: kind)
-                            }
+                            filterChip("Platillos", kind: .recipe)
+                            filterChip("Bebidas", kind: .drink)
+                            filterChip("Lugares", kind: .place)
                         }
-                        .padding(.horizontal, 18)
+                        .padding(.horizontal, 20)
                     }
 
-                    Button(action: onOpenMap) {
-                        HStack(spacing: 12) {
-                            Image(systemName: "map.fill")
-                                .font(.title3)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Explora México en el mapa")
-                                    .font(.headline)
-                                Text("Encuentra publicaciones por lugar y región")
-                                    .font(.caption)
-                                    .opacity(0.85)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(FeedOrder.allCases) { order in
+                                orderChip(order)
                             }
-                            Spacer()
-                            Image(systemName: "arrow.up.right")
-                                .font(.caption.bold())
                         }
-                        .foregroundStyle(.white)
-                        .padding(16)
-                        .background(AppColors.verde, in: RoundedRectangle(cornerRadius: 18))
+                        .padding(.horizontal, 20)
                     }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 18)
 
-                    LazyVStack(spacing: 18) {
-                        ForEach(visiblePosts) { post in
-                            FeedPostCard(
-                                post: post,
-                                isLiked: likedPostIDs.contains(post.id),
-                                isSaved: savedPostIDs.contains(post.id),
-                                onLike: { toggle(post.id, in: &likedPostIDs) },
-                                onSave: { toggle(post.id, in: &savedPostIDs) }
+                    if !smartFilters.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 7) {
+                                ForEach(smartFilters, id: \.self) { smartFilterChip($0) }
+                            }
+                            .padding(.horizontal, 20)
+                        }
+                        .padding(.top, -15)
+                    }
+
+                    if destinationQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        if let featuredPost {
+                            FeaturedStoryCard(
+                                post: featuredPost,
+                                likeCount: likeCounts[featuredPost.id, default: 0],
+                                isLiked: likedPostIDs.contains(featuredPost.id),
+                                onLike: { onToggleLike(featuredPost.id) },
+                                isInJournal: memories.contains { $0.postID == featuredPost.id },
+                                onRecord: { selectedExperiencePost = featuredPost },
+                                onOpenMap: onOpenMap
                             )
+                                .padding(.horizontal, 18)
                         }
+
+                        mapInvitation
+
+                        VStack(alignment: .leading, spacing: 14) {
+                            HStack(alignment: .lastTextBaseline) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("DE NUESTRA GENTE")
+                                        .font(.system(size: 10, weight: .bold)).tracking(1.7)
+                                        .foregroundStyle(AppColors.oro)
+                                    Text("Más historias")
+                                        .font(.system(size: 27, weight: .semibold, design: .serif))
+                                        .tracking(-0.7).foregroundStyle(AppColors.tinta)
+                                }
+                                Spacer()
+                                Text("\(remainingPosts.count) publicaciones")
+                                    .font(.caption.weight(.medium)).foregroundStyle(AppColors.tinta.opacity(0.52))
+                            }
+                            .padding(.horizontal, 20)
+                            LazyVStack(spacing: 16) {
+                                ForEach(remainingPosts) { post in
+                                    FeedPostCard(
+                                        post: post,
+                                        likeCount: likeCounts[post.id, default: 0],
+                                        isLiked: likedPostIDs.contains(post.id),
+                                        isSaved: savedPostIDs.contains(post.id),
+                                        isInJournal: memories.contains { $0.postID == post.id },
+                                        onLike: { onToggleLike(post.id) },
+                                        onSave: { toggle(post.id, in: &savedPostIDs) },
+                                        onRecord: { selectedExperiencePost = post }
+                                    )
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                        }
+                    } else {
+                        destinationResultsSection
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 24)
+
+                    communityInvitation.padding(.horizontal, 18).padding(.bottom, 24)
                 }
-                .frame(maxWidth: 620)
-                .frame(maxWidth: .infinity)
+                .frame(width: geometry.size.width, alignment: .leading)
             }
-            .background(AppColors.crema.ignoresSafeArea())
-            .navigationTitle("Inicio")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onAdd) {
-                        Label("Aportar", systemImage: "plus.circle.fill")
-                    }
-                    .tint(AppColors.chile)
-                }
+            .safeAreaPadding(.bottom, 76)
+            .background { PremiumPageBackground() }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: $selectedExperiencePost) { post in
+                ExperienceRatingSheet(
+                    post: post,
+                    existing: memories.first { $0.postID == post.id && $0.locationID == nil }
+                        ?? memories.first { $0.postID == post.id },
+                    onSave: onRecordExperience
+                )
             }
         }
     }
 
-    private func filterChip(_ title: String, kind: ContributionKind?) -> some View {
+    private var destinationSearch: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 9) {
+                Image(systemName: "sparkle.magnifyingglass")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(AppColors.oro)
+                Text("DESCUBRE POR DESTINO")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.5)
+                    .foregroundStyle(AppColors.tinta.opacity(0.64))
+                Spacer()
+                Image(systemName: "location.north.circle")
+                    .font(.system(size: 18, weight: .regular))
+                    .foregroundStyle(AppColors.verde.opacity(0.75))
+            }
+
+            HStack(spacing: 11) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(AppColors.verde)
+                TextField("Ciudad, pueblo o estado", text: $destinationQuery)
+                    .font(.subheadline)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .focused($destinationSearchFocused)
+                    .simultaneousGesture(TapGesture().onEnded { destinationSearchFocused = true })
+                    .onSubmit { destinationSearchFocused = false }
+                    .accessibilityLabel("Buscar por ciudad, pueblo o estado")
+                if !destinationQuery.isEmpty {
+                    Button {
+                        destinationQuery = ""
+                        destinationSearchFocused = false
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(AppColors.tinta.opacity(0.38))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Borrar búsqueda")
+                }
+            }
+            .padding(.horizontal, 15)
+            .frame(height: 52)
+            .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).stroke(AppColors.linea.opacity(0.7), lineWidth: 1))
+            .shadow(color: AppColors.tinta.opacity(0.035), radius: 12, y: 5)
+
+            if !destinationSuggestions.isEmpty && (destinationSearchFocused || !destinationQuery.isEmpty) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(destinationSuggestions, id: \.self) { destination in
+                            Button {
+                                destinationQuery = destination
+                                destinationSearchFocused = false
+                            } label: {
+                                Text(destination)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(AppColors.verde)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 7)
+                                    .background(AppColors.superficieElevada, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.top, 1)
+            }
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private var destinationResultsSection: some View {
+        let normalizedQuery = destinationQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("GUÍA LOCAL")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.6)
+                        .foregroundStyle(AppColors.oro)
+                    Text(destinationQuery.trimmingCharacters(in: .whitespacesAndNewlines))
+                        .font(.system(size: 27, weight: .semibold, design: .serif))
+                        .tracking(-0.6)
+                        .foregroundStyle(AppColors.tinta)
+                }
+                Spacer(minLength: 8)
+                Text("\(destinationResults.count) \(destinationResults.count == 1 ? "historia" : "historias")")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(AppColors.tinta.opacity(0.54))
+            }
+            .padding(.horizontal, 20)
+
+            if normalizedQuery.count < 2 {
+                Label("Sigue escribiendo para buscar destinos", systemImage: "sparkle.magnifyingglass")
+                    .font(.subheadline)
+                    .foregroundStyle(AppColors.tinta.opacity(0.58))
+                    .padding(.horizontal, 20)
+            } else if destinationResults.isEmpty {
+                VStack(alignment: .leading, spacing: 11) {
+                    Image(systemName: "map.circle")
+                        .font(.system(size: 27, weight: .light))
+                        .foregroundStyle(AppColors.oro)
+                    Text("Aún no hay historias de este destino.")
+                        .font(.system(size: 19, weight: .semibold, design: .serif))
+                        .foregroundStyle(AppColors.tinta)
+                    Text("Prueba otro lugar o aporta la primera recomendación para esta comunidad.")
+                        .font(.subheadline)
+                        .lineSpacing(3)
+                        .foregroundStyle(AppColors.tinta.opacity(0.62))
+                    Button(action: onAdd) {
+                        Label("Compartir una historia", systemImage: "plus")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(AppColors.verde)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 3)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+                .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).stroke(AppColors.linea.opacity(0.58), lineWidth: 1))
+                .padding(.horizontal, 18)
+            } else {
+                LazyVStack(spacing: 16) {
+                    ForEach(destinationResults) { post in
+                        FeedPostCard(
+                            post: post,
+                            likeCount: likeCounts[post.id, default: 0],
+                            isLiked: likedPostIDs.contains(post.id),
+                            isSaved: savedPostIDs.contains(post.id),
+                            isInJournal: memories.contains { $0.postID == post.id },
+                            onLike: { onToggleLike(post.id) },
+                            onSave: { toggle(post.id, in: &savedPostIDs) },
+                            onRecord: { selectedExperiencePost = post }
+                        )
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+    }
+
+    private var masthead: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image("BrandEmblem")
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 27, height: 27)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(AppColors.oro.opacity(0.42), lineWidth: 0.8))
+                    .accessibilityHidden(true)
+                Text("MÉXICO EN LA PIEL").font(.system(size: 10, weight: .bold)).tracking(2.2).foregroundStyle(AppColors.verde)
+                Spacer()
+                HStack(spacing: 9) {
+                    Button(action: onOpenProfile) {
+                        Group {
+                            if let initial = profileName.trimmingCharacters(in: .whitespacesAndNewlines).first {
+                                Text(String(initial).uppercased())
+                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            } else {
+                                Image(systemName: "person.crop.circle")
+                                    .font(.system(size: 19, weight: .regular))
+                            }
+                        }
+                        .foregroundStyle(AppColors.verde)
+                        .frame(width: 38, height: 38)
+                        .background(AppColors.superficie, in: Circle())
+                        .overlay(Circle().stroke(AppColors.linea.opacity(0.8), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(profileName.isEmpty ? "Crear perfil" : "Mi perfil")
+
+                    Button(action: onAdd) {
+                        Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                            .frame(width: 38, height: 38).background(AppColors.verdeFondo, in: Circle())
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("Compartir una historia")
+                }
+            }
+            Text("México,\nhecho de historias.")
+                .font(.system(size: 36, weight: .semibold, design: .serif)).tracking(-1.3).lineSpacing(-1)
+                .foregroundStyle(AppColors.tinta).fixedSize(horizontal: false, vertical: true)
+            Text("Sabores, lugares y tradiciones que viven en quienes los comparten.")
+                .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.62)).lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 20).padding(.top, 16)
+    }
+
+    private var mapInvitation: some View {
+        Button(action: onOpenMap) {
+            HStack(spacing: 13) {
+                Image(systemName: "map.fill").font(.system(size: 17, weight: .medium)).foregroundStyle(AppColors.verde)
+                    .frame(width: 44, height: 44).background(AppColors.verde.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("México está aquí").font(.subheadline.weight(.semibold)).foregroundStyle(AppColors.tinta)
+                        .lineLimit(1).minimumScaleFactor(0.82)
+                    Text("Explora historias por región").font(.caption).foregroundStyle(AppColors.tinta.opacity(0.58))
+                        .lineLimit(1).minimumScaleFactor(0.82)
+                }
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.caption.weight(.semibold)).foregroundStyle(AppColors.oro)
+            }
+            .padding(13).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20))
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(AppColors.linea.opacity(0.7), lineWidth: 1))
+        }
+        .buttonStyle(.plain).padding(.horizontal, 18)
+    }
+
+    private var communityInvitation: some View {
+        Button(action: onAdd) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("LA CULTURA SIGUE CONTIGO").font(.system(size: 9, weight: .bold)).tracking(1.4).foregroundStyle(AppColors.oro)
+                    Text("Lo que sabes\ntambién es México.")
+                        .font(.system(size: 22, weight: .semibold, design: .serif)).tracking(-0.4).foregroundStyle(.white)
+                        .multilineTextAlignment(.leading)
+                    Label("Comparte tu historia", systemImage: "arrow.right").font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.82)).padding(.top, 3)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "sun.dust.fill").font(.system(size: 43, weight: .ultraLight)).foregroundStyle(AppColors.oro.opacity(0.88))
+                    .frame(width: 64, height: 64).background(.white.opacity(0.07), in: Circle())
+            }
+            .padding(20)
+            .background(LinearGradient(colors: [AppColors.verdeFondo, AppColors.verdeFondo.opacity(0.82)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func filterChip(_ title: String, kind: ContributionKind) -> some View {
         let isSelected = selectedKind == kind
         return Button {
-            selectedKind = kind
+            withAnimation(.snappy(duration: 0.22)) {
+                selectedKind = isSelected ? nil : kind
+                selectedSmartFilter = nil
+            }
         } label: {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isSelected ? .white : AppColors.verde)
-                .padding(.horizontal, 15)
-                .padding(.vertical, 9)
-                .background(isSelected ? AppColors.verde : .white, in: Capsule())
+            Text(title).font(.subheadline.weight(.semibold))
+                .foregroundStyle(isSelected ? .white : AppColors.tinta.opacity(0.72))
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(isSelected ? AppColors.verdeFondo : AppColors.superficie, in: Capsule())
+                .overlay(Capsule().stroke(isSelected ? .clear : AppColors.linea.opacity(0.65), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func orderChip(_ order: FeedOrder) -> some View {
+        let isSelected = feedOrder == order
+        return Button {
+            withAnimation(.snappy(duration: 0.22)) { feedOrder = order }
+        } label: {
+            Label(order.title, systemImage: order.symbol)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isSelected ? AppColors.crema : AppColors.tinta.opacity(0.65))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(isSelected ? AppColors.verde : AppColors.superficieElevada, in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func smartFilterChip(_ title: String) -> some View {
+        let isSelected = selectedSmartFilter == title
+        return Button {
+            withAnimation(.snappy(duration: 0.2)) {
+                selectedSmartFilter = isSelected ? nil : title
+            }
+        } label: {
+            HStack(spacing: 5) {
+                if isSelected { Image(systemName: "checkmark") }
+                Text(title)
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(isSelected ? AppColors.crema : AppColors.tinta.opacity(0.66))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(isSelected ? AppColors.verde : AppColors.superficieElevada, in: Capsule())
         }
         .buttonStyle(.plain)
     }
 
     private func toggle(_ id: String, in values: inout Set<String>) {
-        if values.contains(id) {
-            values.remove(id)
+        if values.contains(id) { values.remove(id) } else { values.insert(id) }
+    }
+}
+
+private struct FeaturedStoryCard: View {
+    let post: FeedPost
+    let likeCount: Int
+    let isLiked: Bool
+    let onLike: () -> Void
+    let isInJournal: Bool
+    let onRecord: () -> Void
+    let onOpenMap: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            cover
+            LinearGradient(colors: [.clear, .black.opacity(0.07), .black.opacity(0.69)], startPoint: .top, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 9) {
+                Label("HISTORIA DESTACADA", systemImage: post.kind.symbol)
+                    .font(.system(size: 9, weight: .bold)).tracking(1.3).foregroundStyle(.white.opacity(0.9))
+                Text(post.title).font(.system(size: 31, weight: .semibold, design: .serif)).tracking(-0.8)
+                    .foregroundStyle(.white).lineLimit(2)
+                Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
+                    .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.88))
+            }
+            .padding(20)
+            VStack {
+                HStack(spacing: 7) {
+                    Spacer()
+                    Button(action: onLike) {
+                        Label("\(likeCount)", systemImage: isLiked ? "heart.fill" : "heart")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(isLiked ? AppColors.chile : AppColors.tinta)
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 9)
+                            .background(AppColors.superficie.opacity(0.94), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isLiked ? "Quitar me gusta. \(likeCount) me gusta" : "Me gusta. \(likeCount) me gusta")
+                    Button(action: onRecord) {
+                        Image(systemName: isInJournal ? "checkmark" : "plus")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(AppColors.verde)
+                            .frame(width: 35, height: 35)
+                            .background(AppColors.superficie.opacity(0.94), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isInJournal ? "Editar registro del diario" : (post.kind == .place ? "Registrar visita" : "Registrar que lo probé"))
+                    Button(action: onOpenMap) {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(AppColors.tinta)
+                            .frame(width: 35, height: 35)
+                            .background(AppColors.superficie.opacity(0.94), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Abrir el mapa")
+                }
+                Spacer()
+            }
+            .padding(14)
+        }
+        .frame(height: 320).clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 27, style: .continuous).stroke(.white.opacity(0.55), lineWidth: 1))
+        .shadow(color: AppColors.verde.opacity(0.14), radius: 22, y: 12)
+    }
+
+    @ViewBuilder private var cover: some View {
+        if let data = post.photoData, let image = UIImage(data: data) {
+            Image(uiImage: image).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 320).clipped()
+        } else if let imageName = post.imageName {
+            Image(imageName).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 320).clipped()
         } else {
-            values.insert(id)
+            LinearGradient(colors: [post.kind.accentColor, AppColors.verde], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .overlay(Image(systemName: post.kind.symbol).font(.system(size: 82, weight: .ultraLight)).foregroundStyle(.white.opacity(0.16)))
         }
     }
 }
 
 private struct FeedPostCard: View {
     let post: FeedPost
+    let likeCount: Int
     let isLiked: Bool
     let isSaved: Bool
+    let isInJournal: Bool
     let onLike: () -> Void
     let onSave: () -> Void
-
-    private var coverColors: [Color] {
-        switch post.kind {
-        case .recipe: return [AppColors.chile, Color(red: 0.84, green: 0.46, blue: 0.25)]
-        case .place: return [AppColors.verde, Color(red: 0.46, green: 0.62, blue: 0.44)]
-        case .drink: return [Color(red: 0.64, green: 0.38, blue: 0.15), Color(red: 0.89, green: 0.67, blue: 0.34)]
-        }
-    }
+    let onRecord: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Text(String(post.author.prefix(1)).uppercased())
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .frame(width: 38, height: 38)
-                    .background(post.kind.accentColor, in: Circle())
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(post.author)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AppColors.verde)
-                    Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Text(post.kind.singularTitle.uppercased())
-                    .font(.system(size: 9, weight: .bold))
-                    .tracking(1)
-                    .foregroundStyle(post.kind.accentColor)
-            }
-            .padding(14)
-
             ZStack(alignment: .bottomLeading) {
-                if let imageName = post.imageName {
-                    Image(imageName)
-                        .resizable()
-                        .scaledToFill()
-                        .accessibilityLabel("\(post.kind.singularTitle): \(post.title)")
-                } else {
-                    LinearGradient(colors: coverColors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Circle()
-                        .fill(.white.opacity(0.12))
-                        .frame(width: 180, height: 180)
-                        .offset(x: 210, y: -70)
-                    Image(systemName: post.kind.symbol)
-                        .font(.system(size: 64, weight: .light))
-                        .foregroundStyle(.white.opacity(0.92))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                LinearGradient(
-                    colors: [.clear, .black.opacity(0.52)],
-                    startPoint: .center,
-                    endPoint: .bottom
-                )
-                Text(post.title)
-                    .font(.system(size: 24, weight: .bold, design: .serif))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.18), radius: 8, y: 3)
-                    .padding(16)
+                cover
+                LinearGradient(colors: [.clear, .black.opacity(0.53)], startPoint: .center, endPoint: .bottom)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(post.kind.singularTitle.uppercased()).font(.system(size: 9, weight: .bold)).tracking(1.3).foregroundStyle(.white.opacity(0.86))
+                    Text(post.title).font(.system(size: 23, weight: .semibold, design: .serif)).tracking(-0.45).foregroundStyle(.white)
+                }.padding(16)
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 190)
-            .clipped()
-
+            .frame(height: 220).clipped()
             VStack(alignment: .leading, spacing: 12) {
-                Text(post.title)
-                    .font(.title3.bold())
-                    .foregroundStyle(AppColors.verde)
-
-                Text(post.details)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(3)
-
-                HStack(spacing: 18) {
-                    Button(action: onLike) {
-                        Label(isLiked ? "Te gusta" : "Me gusta", systemImage: isLiked ? "heart.fill" : "heart")
-                            .foregroundStyle(isLiked ? AppColors.chile : AppColors.verde)
-                    }
-                    .buttonStyle(.plain)
-
-                    Button(action: onSave) {
-                        Label(isSaved ? "Guardado" : "Guardar", systemImage: isSaved ? "bookmark.fill" : "bookmark")
-                            .foregroundStyle(isSaved ? AppColors.chile : AppColors.verde)
-                    }
-                    .buttonStyle(.plain)
-
+                HStack(spacing: 8) {
+                    Text(String(post.author.prefix(1)).uppercased()).font(.caption.weight(.bold)).foregroundStyle(AppColors.verde)
+                        .frame(width: 29, height: 29).background(AppColors.verde.opacity(0.08), in: Circle())
+                    Text(post.author).font(.caption.weight(.semibold)).foregroundStyle(AppColors.tinta)
                     Spacer()
-                    if post.coordinate != nil {
-                        Label("Mapa", systemImage: "location.fill")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(AppColors.verde)
-                    }
+                Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
+                    .font(.caption2.weight(.medium)).foregroundStyle(AppColors.tinta.opacity(0.54))
+                    .lineLimit(1).truncationMode(.tail).frame(maxWidth: 145, alignment: .trailing)
                 }
-                .font(.caption.weight(.semibold))
+                Text(post.details).font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.69)).lineSpacing(3).lineLimit(3)
+                HStack(spacing: 17) {
+                    Button(action: onLike) {
+                        Label("\(likeCount)", systemImage: isLiked ? "heart.fill" : "heart")
+                            .foregroundStyle(isLiked ? AppColors.chile : AppColors.tinta.opacity(0.68))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isLiked ? "Quitar me gusta. \(likeCount) me gusta" : "Me gusta. \(likeCount) me gusta")
+                    Button(action: onSave) { Label(isSaved ? "Guardado" : "Guardar", systemImage: isSaved ? "bookmark.fill" : "bookmark").foregroundStyle(isSaved ? AppColors.chile : AppColors.tinta.opacity(0.68)) }.buttonStyle(.plain)
+                    Button(action: onRecord) {
+                        Label(isInJournal ? "En mi diario" : "Registrar", systemImage: isInJournal ? "checkmark.circle.fill" : "star.circle")
+                            .foregroundStyle(isInJournal ? AppColors.verde : AppColors.tinta.opacity(0.68))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isInJournal ? "Editar registro en mi diario" : (post.kind == .place ? "Registrar visita" : "Registrar que lo probé"))
+                    Spacer()
+                    if post.coordinate != nil { Image(systemName: "location.fill").font(.caption).foregroundStyle(AppColors.oro) }
+                }.font(.caption.weight(.semibold))
             }
-            .padding(14)
+            .padding(15)
         }
-        .background(.white, in: RoundedRectangle(cornerRadius: 22))
-        .clipShape(RoundedRectangle(cornerRadius: 22))
-        .shadow(color: AppColors.verde.opacity(0.08), radius: 14, y: 5)
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).stroke(AppColors.linea.opacity(0.48), lineWidth: 1))
+        .shadow(color: AppColors.tinta.opacity(0.045), radius: 16, y: 7)
+    }
+
+    @ViewBuilder private var cover: some View {
+        if let data = post.photoData, let image = UIImage(data: data) {
+            Image(uiImage: image).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 220).clipped()
+        } else if let imageName = post.imageName {
+            Image(imageName).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 220).clipped()
+        } else {
+            let colors: [Color] = post.kind == .place ? [AppColors.verde, Color(red: 0.46, green: 0.62, blue: 0.44)] : [AppColors.chile, Color(red: 0.84, green: 0.46, blue: 0.25)]
+            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                .overlay(Image(systemName: post.kind.symbol).font(.system(size: 54, weight: .ultraLight)).foregroundStyle(.white.opacity(0.76)))
+        }
     }
 }

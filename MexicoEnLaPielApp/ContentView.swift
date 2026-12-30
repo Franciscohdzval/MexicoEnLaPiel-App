@@ -4,7 +4,13 @@ import SwiftData
 private enum MainTab: Hashable {
     case feed
     case map
-    case community
+    case popular
+    case profile
+}
+
+private struct EngagementSnapshot: Codable {
+    var likedPostIDs: Set<String> = []
+    var likeCounts: [String: Int] = [:]
 }
 
 struct ContentView: View {
@@ -14,42 +20,173 @@ struct ContentView: View {
 
     @State private var selectedTab: MainTab = .feed
     @State private var showingContributionForm = false
-    @State private var likedPostIDs: Set<String> = []
+    @State private var showingProfile = false
+    @State private var continueToContributionAfterProfile = false
     @State private var savedPostIDs: Set<String> = []
+    @AppStorage("saved.postIDs.v1") private var savedPostsData = Data()
+    @AppStorage("engagement.snapshot.v1") private var engagementData = Data()
+    @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
+    @AppStorage("userProfile.name") private var profileName = ""
+    @AppStorage("userProfile.id") private var profileID = ""
+    @AppStorage("userProfile.handle") private var profileHandle = ""
+    @AppStorage("userProfile.bio") private var profileBio = ""
+    @AppStorage("appearance.darkMode") private var isDarkAppearance = true
 
     private var posts: [FeedPost] {
         CulturalEntry.examples.map { FeedPost(entry: $0) } +
         contributions.map { FeedPost(contribution: $0) }
     }
 
+    private var engagement: EngagementSnapshot {
+        (try? JSONDecoder().decode(EngagementSnapshot.self, from: engagementData)) ?? EngagementSnapshot()
+    }
+
+    private var journalEntries: [CulturalMemory] { CulturalJournalStore.entries(from: journalData) }
+
     var body: some View {
         TabView(selection: $selectedTab) {
             FeedView(
                 posts: posts,
-                likedPostIDs: $likedPostIDs,
+                likedPostIDs: engagement.likedPostIDs,
+                likeCounts: engagement.likeCounts,
+                onToggleLike: toggleLike,
+                memories: journalEntries,
+                onRecordExperience: saveMemory,
                 savedPostIDs: $savedPostIDs,
-                onAdd: { showingContributionForm = true },
+                onAdd: requestContribution,
+                onOpenProfile: { selectedTab = .profile },
                 onOpenMap: { selectedTab = .map }
             )
-            .tabItem { Label("Inicio", systemImage: "rectangle.stack.fill") }
             .tag(MainTab.feed)
 
-            CultureMapView(posts: posts)
-                .tabItem { Label("Mapa", systemImage: "map.fill") }
+            CultureMapView(posts: posts, memories: journalEntries, onRecordExperience: saveMemory)
                 .tag(MainTab.map)
 
-            CommunityView(
-                contributions: contributions,
-                onAdd: { showingContributionForm = true }
-            )
-            .tabItem { Label("Comunidad", systemImage: "person.3.fill") }
-            .tag(MainTab.community)
+            PopularView(posts: posts, likeCounts: engagement.likeCounts)
+                .tag(MainTab.popular)
+
+            ProfileTabView(posts: posts, savedPostIDs: savedPostIDs, onEditProfile: openProfile)
+                .tag(MainTab.profile)
         }
-        .tint(AppColors.chile)
+        .toolbar(.hidden, for: .tabBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 8) {
+                tabButton(.feed, title: "Inicio", symbol: "square.grid.2x2")
+                tabButton(.map, title: "Explorar", symbol: "map")
+
+                Button(action: requestContribution) {
+                    VStack(spacing: 4) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(AppColors.crema)
+                            .frame(width: 46, height: 36)
+                            .background(LinearGradient(colors: [AppColors.verde, AppColors.verde.opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .shadow(color: AppColors.verde.opacity(0.24), radius: 12, y: 5)
+                        Text("Aportar")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(AppColors.verde)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Agregar una publicación")
+
+                tabButton(.popular, title: "Popular", symbol: "chart.bar.xaxis")
+                tabButton(.profile, title: "Perfil", symbol: "person.crop.circle")
+            }
+            .padding(.horizontal, 13)
+            .padding(.top, 8)
+            .padding(.bottom, 6)
+            .background {
+                UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22)
+                    .fill(.regularMaterial)
+                    .overlay(alignment: .top) {
+                        Capsule().fill(AppColors.tinta.opacity(0.10)).frame(width: 34, height: 4).padding(.top, 6)
+                    }
+                    .ignoresSafeArea(edges: .bottom)
+            }
+        }
+        .tint(AppColors.verde)
+        .preferredColorScheme(isDarkAppearance ? .dark : .light)
+        .onAppear {
+            if let storedIDs = try? JSONDecoder().decode(Set<String>.self, from: savedPostsData) {
+                savedPostIDs = storedIDs
+            }
+        }
+        .onChange(of: savedPostIDs) { _, updatedIDs in
+            savedPostsData = (try? JSONEncoder().encode(updatedIDs)) ?? Data()
+        }
         .sheet(isPresented: $showingContributionForm) {
-            ContributionForm { contribution in
+            ContributionForm(defaultAuthorName: profileName, defaultOwnerID: profileID) { contribution in
                 modelContext.insert(contribution)
             }
         }
+        .sheet(isPresented: $showingProfile, onDismiss: continueAfterProfileDismissal) {
+            ProfileView(
+                posts: posts,
+                onSave: { showingProfile = false },
+                onCancel: { showingProfile = false }
+            )
+        }
+    }
+
+    private func requestContribution() {
+        guard !profileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            continueToContributionAfterProfile = true
+            showingProfile = true
+            return
+        }
+        if profileID.isEmpty {
+            profileID = UUID().uuidString
+        }
+        showingContributionForm = true
+    }
+
+    private func openProfile() {
+        continueToContributionAfterProfile = false
+        showingProfile = true
+    }
+
+    private func toggleLike(_ postID: String) {
+        var snapshot = engagement
+        if snapshot.likedPostIDs.remove(postID) != nil {
+            snapshot.likeCounts[postID] = max(0, (snapshot.likeCounts[postID] ?? 0) - 1)
+        } else {
+            snapshot.likedPostIDs.insert(postID)
+            snapshot.likeCounts[postID, default: 0] += 1
+        }
+        engagementData = (try? JSONEncoder().encode(snapshot)) ?? Data()
+    }
+
+    private func saveMemory(_ memory: CulturalMemory) {
+        journalData = CulturalJournalStore.encoded(CulturalJournalStore.upserting(memory, into: journalEntries))
+    }
+
+    private func continueAfterProfileDismissal() {
+        guard continueToContributionAfterProfile, !profileName.isEmpty else { return }
+        continueToContributionAfterProfile = false
+        showingContributionForm = true
+    }
+
+    private func tabButton(_ tab: MainTab, title: String, symbol: String) -> some View {
+        let isSelected = selectedTab == tab
+        return Button { selectedTab = tab } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 18, weight: isSelected ? .semibold : .regular))
+                    .frame(width: 40, height: 27)
+                    .background(isSelected ? AppColors.verde.opacity(0.11) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Text(title)
+                    .font(.system(size: 10, weight: isSelected ? .semibold : .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(isSelected ? AppColors.verde : AppColors.tinta.opacity(0.55))
+            .frame(maxWidth: .infinity)
+            .frame(height: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
