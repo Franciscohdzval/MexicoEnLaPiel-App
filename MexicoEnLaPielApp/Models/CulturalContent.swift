@@ -548,46 +548,36 @@ struct CulturalCategoryIllustration: View {
             fill(ellipse(4, 27, 24, 3), ink.opacity(0.24))
             switch kind {
             case .recipe:
-                // A tamal resting in its open corn husk on a glazed plate.
+                // A folded taco with visible garnish on a glazed plate.
                 let plate = ellipse(2, 19, 28, 10)
                 shade(plate, cream, glaze)
                 stroke(plate, ink.opacity(0.7), 0.9)
                 stroke(ellipse(5, 21, 22, 6), glaze, 1)
-                let husk = Path { p in
-                    p.move(to: point(3, 21))
-                    p.addQuadCurve(to: point(9, 12), control: point(4, 15))
-                    p.addLine(to: point(15, 15))
-                    p.addQuadCurve(to: point(29, 10), control: point(23, 12))
-                    p.addQuadCurve(to: point(25, 22), control: point(28, 19))
-                    p.addQuadCurve(to: point(10, 25), control: point(18, 27))
+                let filling = Path { p in
+                    p.move(to: point(5, 20))
+                    p.addQuadCurve(to: point(27, 19), control: point(15, 2))
+                    p.addQuadCurve(to: point(5, 20), control: point(16, 25))
                     p.closeSubpath()
                 }
-                shade(husk, jade, Color(red: 0.23, green: 0.43, blue: 0.34))
-                stroke(husk, ink.opacity(0.7), 0.85)
-                for x in [9.0, 13, 17, 21] {
-                    stroke(Path { p in
-                        p.move(to: point(x, 23.5))
-                        p.addQuadCurve(to: point(x + 5, 17), control: point(x + 4, 21))
-                    }, cream.opacity(0.54), 0.7)
+                shade(filling, jade, clay)
+                stroke(filling, ink.opacity(0.65), 0.8)
+                for (x, y) in [(8.0, 14.5), (11.5, 11.5), (15.5, 10), (19.5, 11), (23, 13)] {
+                    fill(ellipse(x, y, 3.2, 2.4), jade)
                 }
-                let masa = Path { p in
-                    p.move(to: point(6, 18))
-                    p.addQuadCurve(to: point(12, 12), control: point(7, 13))
-                    p.addLine(to: point(22, 11))
-                    p.addQuadCurve(to: point(26, 15), control: point(26, 11))
-                    p.addQuadCurve(to: point(22, 20), control: point(26, 19))
-                    p.addLine(to: point(11, 22))
-                    p.addQuadCurve(to: point(6, 18), control: point(7, 22))
+                for (x, y) in [(12.0, 13), (18.0, 12), (23, 15)] as [(CGFloat, CGFloat)] {
+                    fill(ellipse(x, y, 2, 1.8), clay)
+                }
+                let shell = Path { p in
+                    p.move(to: point(4, 21))
+                    p.addQuadCurve(to: point(28, 19), control: point(14, 7))
+                    p.addQuadCurve(to: point(4, 21), control: point(17, 28))
                     p.closeSubpath()
                 }
-                shade(masa, cream, gold)
-                stroke(masa, ink.opacity(0.68), 0.9)
-                stroke(Path { p in
-                    p.move(to: point(10, 16))
-                    p.addQuadCurve(to: point(22, 14), control: point(16, 13))
-                }, cream, 1)
-                fill(ellipse(21, 14, 3.2, 3.6), clay)
-                stroke(ellipse(21, 14, 3.2, 3.6), ink.opacity(0.45), 0.6)
+                shade(shell, cream, gold)
+                stroke(shell, ink.opacity(0.7), 0.9)
+                for (x, y) in [(9.0, 20), (13.5, 18), (18, 19), (22, 20)] as [(CGFloat, CGFloat)] {
+                    fill(ellipse(x, y, 1.5, 1.1), clay.opacity(0.75))
+                }
             case .drink:
                 // Glazed clay cup, chocolate foam and rising steam.
                 let handle = ellipse(21, 14, 8, 9)
