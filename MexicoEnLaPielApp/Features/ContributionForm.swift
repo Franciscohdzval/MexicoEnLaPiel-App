@@ -68,7 +68,8 @@ struct ContributionForm: View {
         !details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         (kind == .place || !preparation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) &&
         photoData != nil && !isConvertingPhoto && selectedTags.count >= 3 &&
-        hasValidScope && !isCheckingModeration
+        hasValidScope && !isCheckingModeration &&
+        ContributionModeration.textIssue(in: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation]) == nil
     }
 
     private var tagChoices: [CulturalKeyword] {
@@ -470,6 +471,8 @@ struct ContributionForm: View {
                         }
                     }
 
+                    ModerationNotice(fields: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation])
+
                     Label("Revisamos el texto y la foto antes de publicar. Tus aportes se guardan en este dispositivo.", systemImage: "lock.shield")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -529,13 +532,14 @@ struct ContributionForm: View {
 
     @MainActor
     private func publishContribution() async {
-        guard canSave, let photoData else { return }
+        guard let photoData else { return }
         if let issue = ContributionModeration.textIssue(in: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation]) {
             moderationMessage = issue
             showingModerationAlert = true
             return
         }
 
+        guard canSave else { return }
         isCheckingModeration = true
         let issue = await Task.detached(priority: .userInitiated) {
             ContributionModeration.imageIssue(in: photoData)

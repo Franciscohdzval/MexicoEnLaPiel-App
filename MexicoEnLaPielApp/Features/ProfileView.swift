@@ -34,7 +34,8 @@ struct ProfileView: View {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         (normalizedHandle.isEmpty || normalizedHandle.range(of: #"^[a-zA-Z0-9._]{3,30}$"#, options: .regularExpression) != nil) &&
         (website.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || Self.validWebsite(website) != nil) &&
-        (email.isEmpty || (email.contains("@") && email.contains("."))) && !photoLoading
+        (email.isEmpty || (email.contains("@") && email.contains("."))) && !photoLoading &&
+        ContributionModeration.textIssue(in: [name, handle, bio, city]) == nil
     }
 
     private static func validWebsite(_ value: String) -> String? {
@@ -250,6 +251,8 @@ struct ProfileView: View {
                             .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
                     }
 
+                    ModerationNotice(fields: [name, handle, bio, city])
+
                     Label("Tu perfil se guarda solo en este dispositivo por ahora.", systemImage: "lock.shield")
                         .font(.footnote)
                         .foregroundStyle(AppColors.tinta.opacity(0.58))
@@ -316,6 +319,7 @@ struct ProfileView: View {
     }
 
     private func saveProfile() {
+        guard canSave else { return }
         savedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if savedOwnerID.isEmpty {
             savedOwnerID = UUID().uuidString

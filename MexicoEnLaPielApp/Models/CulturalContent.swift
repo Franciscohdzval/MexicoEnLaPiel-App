@@ -232,16 +232,36 @@ enum DestinationSearch {
 }
 
 enum ContributionModeration {
+    // Match whole words, including common inflections and simple character substitutions.
     private static let prohibitedTerms: Set<String> = [
-        "puta", "puto", "putas", "putos", "mierda", "pendejo", "pendeja", "pendejos", "pendejas",
-        "cabron", "cabrona", "chingar", "chingada", "chingado", "verga", "joder", "maricon",
-        "putain", "merde", "connard", "connasse", "salope", "fuck", "fucking", "shit", "bitch", "asshole"
+        "puta", "putas", "puto", "putos", "putita", "putito", "putazo", "putazos",
+        "mierda", "mierdas", "mierdero", "pendejo", "pendeja", "pendejos", "pendejas",
+        "pendejada", "pendejadas", "cabron", "cabrona", "cabrones", "cabronas",
+        "chingar", "chingas", "chingada", "chingado", "chingados", "chingadas", "chinguen",
+        "chingate", "chingadera", "chingaderas", "verga", "vergas", "joder", "jodete",
+        "coño", "culero", "culera", "culeros", "culeras", "culo", "culos", "ojete", "ojetes",
+        "pinche", "pinches", "mamona", "mamones", "mamon", "mamadas", "mamado", "porno", "pornografia", "pornografico", "pornografica",
+        "maricon", "maricones", "zorra", "zorras", "imbecil", "imbeciles", "estupido", "estupida",
+        "estupidos", "estupidas", "idiota", "idiotas", "perra", "perras",
+        "putain", "merde", "connard", "connasse", "salope", "encule",
+        "fuck", "fucking", "fucker", "shit", "shitty", "bitch", "bitches", "asshole", "cunt"
     ]
+    private static let languagePattern: NSRegularExpression? = {
+        let terms = prohibitedTerms.map {
+            $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        }.sorted { $0.count > $1.count }
+        let alternatives = terms.map { term in
+            term.map { character in
+                NSRegularExpression.escapedPattern(for: String(character)) + "{1,3}"
+            }.joined(separator: #"[\p{Z}\p{P}\p{S}_]*"#)
+        }.joined(separator: "|")
+        return try? NSRegularExpression(pattern: "(?<![a-z0-9])(?:" + alternatives + ")(?![a-z0-9])")
+    }()
     private static let sensitiveImageLabels = ["nudity", "nude", "pornography", "pornographic", "erotic", "explicit", "sexual activity", "gore", "graphic violence"]
 
     static func textIssue(in fields: [String]) -> String? {
         for field in fields where containsProhibitedLanguage(field) {
-            return "No se puede publicar: el texto contiene lenguaje ofensivo. Edita el texto y vuelve a intentarlo."
+            return "El texto contiene lenguaje ofensivo u obsceno. Edítalo antes de continuar."
         }
         return nil
     }
@@ -274,16 +294,35 @@ enum ContributionModeration {
     }
 
     private static func containsProhibitedLanguage(_ text: String) -> Bool {
-        let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+        let folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive],
+                                  locale: Locale(identifier: "en_US_POSIX"))
+        let visible = String(folded.unicodeScalars.filter { $0.properties.generalCategory != .format })
+        let normalized = visible
             .replacingOccurrences(of: "0", with: "o")
             .replacingOccurrences(of: "1", with: "i")
             .replacingOccurrences(of: "3", with: "e")
             .replacingOccurrences(of: "4", with: "a")
             .replacingOccurrences(of: "5", with: "s")
             .replacingOccurrences(of: "7", with: "t")
-        let tokens = folded.components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .filter { !$0.isEmpty }
-        return tokens.contains { prohibitedTerms.contains($0) }
+            .replacingOccurrences(of: "@", with: "a")
+            .replacingOccurrences(of: "$", with: "s")
+        let range = NSRange(normalized.startIndex..<normalized.endIndex, in: normalized)
+        return languagePattern?.firstMatch(in: normalized, range: range) != nil
+    }
+
+}
+
+struct ModerationNotice: View {
+    let fields: [String]
+
+    var body: some View {
+        if let issue = ContributionModeration.textIssue(in: fields) {
+            Label(issue, systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(AppColors.chile)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(issue)
+        }
     }
 }
 

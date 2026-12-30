@@ -238,7 +238,9 @@ private struct CommunityCommentsSheet: View {
             }
             .background { PremiumPageBackground() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ModerationNotice(fields: [draft])
+                    HStack(spacing: 10) {
                     TextField("Añade un comentario…", text: $draft, axis: .vertical)
                         .lineLimit(1...4)
                         .focused($commentFieldFocused)
@@ -252,6 +254,7 @@ private struct CommunityCommentsSheet: View {
                     }
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("Enviar comentario")
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
