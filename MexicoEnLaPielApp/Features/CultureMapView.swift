@@ -1,15 +1,15 @@
 import MapKit
 import SwiftUI
+import UIKit
 
 private struct MapExperienceTarget: Identifiable {
     let post: FeedPost
     let location: CulturalPlace
-    var id: String { location.id }
+    var id: String { "\(post.id)|\(location.id)" }
 }
 
-private enum ExplorePresentation: String, CaseIterable {
-    case map = "Mapa"
-    case list = "Resultados"
+private enum ExplorePresentation {
+    case map, list
 }
 
 struct CultureMapView: View {
@@ -19,10 +19,11 @@ struct CultureMapView: View {
 
     @State private var position: MapCameraPosition = .region(Self.mexicoRegion)
     @State private var selectedKind: ContributionKind?
-    @State private var selectedSmartFilter: String?
-    @State private var selectedPostID: String?
-    @State private var destinationQuery = ""
-    @State private var selectedExperience: MapExperienceTarget?
+    @State private var smartFilter: String?
+    @State private var selectedTargetID: String?
+    @State private var query = ""
+    @State private var appliedQuery = ""
+    @State private var detail: MapExperienceTarget?
     @State private var presentation: ExplorePresentation = .map
     @FocusState private var searchFocused: Bool
 
@@ -31,275 +32,123 @@ struct CultureMapView: View {
         span: MKCoordinateSpan(latitudeDelta: 19, longitudeDelta: 19)
     )
 
-    private var visiblePosts: [FeedPost] {
-        posts.filter { post in
-            !matchingLocations(for: post).isEmpty
-        }
-    }
-
-    private var visibleMapTargets: [MapExperienceTarget] {
-        visiblePosts.flatMap { post in
-            matchingLocations(for: post).map { MapExperienceTarget(post: post, location: $0) }
-        }
-    }
-
-    private var smartFilters: [String] {
+    private var filters: [String] {
         switch selectedKind {
         case .recipe: return ["Con chile", "Con carne", "Vegetariano", "Postre"]
         case .drink: return ["Con alcohol", "Sin alcohol", "Agua fresca", "Caliente"]
-        case .place, .none: return []
+        default: return []
         }
     }
 
-    private var destinationSuggestions: [String] {
+    private var targets: [MapExperienceTarget] {
+        posts.flatMap { post -> [MapExperienceTarget] in
+            guard selectedKind == nil || post.kind == selectedKind,
+                  smartFilter == nil || post.matchesSmartFilter(smartFilter ?? "") else { return [] }
+            let matchesPost = DestinationSearch.matchesText(appliedQuery, in: [
+                post.title, post.details, post.author, post.tags.joined(separator: " ")
+            ].joined(separator: " "))
+            return post.mapLocations.compactMap { location in
+                guard appliedQuery.isEmpty || matchesPost ||
+                        DestinationSearch.matches(appliedQuery, in: location.displayName) else { return nil }
+                return MapExperienceTarget(post: post, location: location)
+            }
+        }
+    }
+
+    private var selectedTarget: MapExperienceTarget? {
+        targets.first { $0.id == selectedTargetID }
+    }
+
+    private var suggestions: [String] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return [] }
         var seen = Set<String>()
-        let allDestinations = posts.flatMap { post in
-            [post.title] + post.mapLocations.flatMap { [$0.municipality, $0.region] }
+        let candidates = posts.flatMap { post in
+            [post.title] + post.mapLocations.flatMap { [$0.municipality, $0.region, $0.displayName] }
         }
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
-        let query = destinationQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return Array(allDestinations.prefix(4)) }
-        return allDestinations
-            .filter { DestinationSearch.matches(query, in: $0) }
-            .sorted { DestinationSearch.score(query, in: $0) > DestinationSearch.score(query, in: $1) }
-            .prefix(4)
-            .map { $0 }
-    }
-
-    private var selectedMapMarker: MapExperienceTarget? {
-        visibleMapTargets.first { $0.location.id == selectedPostID }
+        let normalizedTerm = normalized(term)
+        return candidates.compactMap { value -> (String, Int)? in
+            let clean = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            let key = normalized(clean)
+            guard !key.isEmpty, seen.insert(key).inserted else { return nil }
+            if key == normalizedTerm { return (clean, 100) }
+            if key.hasPrefix(normalizedTerm) { return (clean, 80) }
+            if key.contains(normalizedTerm) { return (clean, 60) }
+            if DestinationSearch.matches(term, in: clean) { return (clean, 40) }
+            return nil
+        }
+        .sorted { $0.1 == $1.1 ? $0.0 < $1.0 : $0.1 > $1.1 }
+        .prefix(5).map(\.0)
     }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                destinationSearch
-
-                Picker("Vista de exploración", selection: $presentation) {
-                    ForEach(ExplorePresentation.allCases, id: \.self) { option in
-                        Text(option.rawValue).tag(option)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-                .padding(.top, 5)
-                .padding(.bottom, 7)
-                .background(PremiumPageBackground())
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 9) {
-                        filterChip("Platillos", kind: .recipe)
-                        filterChip("Bebidas", kind: .drink)
-                        filterChip("Lugares", kind: .place)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                }
-                .background(.regularMaterial)
-
-                if !smartFilters.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 7) {
-                            ForEach(smartFilters, id: \.self) { smartFilterChip($0) }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                    }
-                    .background(AppColors.crema.opacity(0.94))
-                }
-
+            Group {
                 if presentation == .map {
-                Map(position: $position, selection: $selectedPostID) {
-                    ForEach(visibleMapTargets) { target in
-                        Marker(target.post.title, coordinate: target.location.coordinate)
-                            .tint(target.post.kind.accentColor)
-                            .tag(target.location.id)
+                    ZStack(alignment: .top) {
+                        map
+                        header
                     }
-                }
-                .mapControls {
-                    MapCompass()
-                    MapScaleView()
-                }
-                .mapStyle(.standard(elevation: .realistic, emphasis: .muted))
-                .overlay(alignment: .bottom) {
-                    if let selectedMarker = selectedMapMarker {
-                        let selectedPost = selectedMarker.post
-                        VStack(alignment: .leading, spacing: 11) {
-                            HStack(spacing: 13) {
-                                Image(systemName: selectedPost.kind.symbol)
-                                    .font(.system(size: 17, weight: .medium))
-                                    .foregroundStyle(selectedPost.kind.accentColor)
-                                    .frame(width: 44, height: 44)
-                                    .background(selectedPost.kind.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Label(selectedMarker.location.displayName.isEmpty ? selectedPost.kind.title : selectedMarker.location.displayName, systemImage: "mappin.and.ellipse")
-                                        .font(.caption.weight(.medium)).foregroundStyle(AppColors.tinta.opacity(0.54))
-                                    Text(selectedPost.title)
-                                        .font(.system(size: 19, weight: .semibold, design: .serif)).foregroundStyle(AppColors.tinta)
-                                    Text("Compartido por \(selectedPost.author)")
-                                        .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.57))
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            Button { selectedExperience = selectedMarker } label: {
-                                Label(
-                                    memories.contains { $0.postID == selectedPost.id && $0.locationID == selectedMarker.location.id } ? "Actualizar mi diario" : (selectedPost.kind == .place ? "Registrar visita" : "Registrar que lo probé"),
-                                    systemImage: memories.contains { $0.postID == selectedPost.id && $0.locationID == selectedMarker.location.id } ? "checkmark.circle.fill" : "star.circle"
-                                )
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(AppColors.verde)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.white.opacity(0.72), lineWidth: 1))
-                        .shadow(color: AppColors.tinta.opacity(0.12), radius: 18, y: 8).padding(16)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-                }
-                .animation(.easeInOut(duration: 0.2), value: selectedPostID)
                 } else {
-                    resultsList
+                    VStack(spacing: 0) {
+                        header
+                        resultsList
+                    }
                 }
             }
             .background { PremiumPageBackground() }
-            .navigationTitle("Explorar México")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.regularMaterial, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
-            .sheet(item: $selectedExperience) { target in
-                ExperienceRatingSheet(
-                    post: target.post,
-                    locationOverride: target.location.displayName,
-                    locationID: target.location.id,
-                    existing: memories.first { $0.postID == target.post.id && $0.locationID == target.location.id },
-                    onSave: onRecordExperience
-                )
+            .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: $detail) { target in
+                MapDiscoveryDetail(target: target, memories: memories, onRecordExperience: onRecordExperience)
             }
-            .onChange(of: destinationQuery) { _, _ in
-                selectedPostID = nil
+            .onChange(of: selectedKind) { _, _ in
+                smartFilter = nil
+                updateCamera()
             }
+            .onChange(of: smartFilter) { _, _ in updateCamera() }
+            .onChange(of: appliedQuery) { _, _ in updateCamera() }
         }
     }
 
-    private var resultsList: some View {
-        ScrollView(showsIndicators: false) {
-            LazyVStack(spacing: 12) {
-                if visibleMapTargets.isEmpty {
-                    ContentUnavailableView.search(text: destinationQuery)
-                        .padding(.top, 36)
-                } else {
-                    ForEach(visibleMapTargets) { target in
-                        Button {
-                            selectedPostID = target.location.id
-                            presentation = .map
-                            focusMapOnMatchingPosts()
-                        } label: {
-                            HStack(spacing: 13) {
-                                Image(systemName: target.post.kind.symbol)
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .foregroundStyle(target.post.kind.accentColor)
-                                    .frame(width: 46, height: 46)
-                                    .background(target.post.kind.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(target.post.title)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(AppColors.tinta)
-                                        .lineLimit(1)
-                                    Label(target.location.displayName.isEmpty ? target.post.kind.title : target.location.displayName, systemImage: "mappin.and.ellipse")
-                                        .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.58)).lineLimit(1)
-                                    Text(target.post.details)
-                                        .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.55)).lineLimit(2)
-                                }
-                                Spacer(minLength: 4)
-                                Image(systemName: "map").font(.caption.weight(.semibold)).foregroundStyle(AppColors.verde)
-                            }
-                            .padding(13)
-                            .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(AppColors.linea.opacity(0.45), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                    }
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("GUÍA CULTURAL")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.7)
+                        .foregroundStyle(AppColors.oro)
+                    Text("Explorar México")
+                        .font(.title2.weight(.bold))
+                        .tracking(-0.7)
+                        .foregroundStyle(AppColors.tinta)
+                }
+                Spacer()
+                presentationToggle
+            }
+
+            searchBar
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    categoryButton("Todo", symbol: "square.grid.2x2", kind: nil)
+                    categoryButton("Platillos", symbol: "fork.knife", kind: .recipe)
+                    categoryButton("Lugares", symbol: "mappin.and.ellipse", kind: .place)
+                    categoryButton("Bebidas", symbol: "cup.and.saucer.fill", kind: .drink)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-            .frame(maxWidth: 620)
-            .frame(maxWidth: .infinity)
-        }
-        .background { PremiumPageBackground() }
-    }
 
-    private var destinationSearch: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 11) {
-                Image(systemName: "sparkle.magnifyingglass")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(AppColors.oro)
-                TextField("Busca una ciudad, pueblo o estado", text: $destinationQuery)
-                    .font(.subheadline)
-                    .textInputAutocapitalization(.words)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .focused($searchFocused)
-                    .simultaneousGesture(TapGesture().onEnded { searchFocused = true })
-                    .onSubmit {
-                        searchFocused = false
-                        focusMapOnMatchingPosts()
-                    }
-                    .accessibilityLabel("Buscar publicaciones en el mapa por destino")
-                if !destinationQuery.isEmpty {
-                    Button {
-                        destinationQuery = ""
-                        searchFocused = false
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(AppColors.tinta.opacity(0.42))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Borrar búsqueda del mapa")
-                }
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 48)
-            .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(AppColors.linea.opacity(0.7), lineWidth: 1))
-
-            HStack(spacing: 6) {
-                Image(systemName: "mappin.and.ellipse")
-                    .foregroundStyle(AppColors.oro)
-            Text(destinationQuery.isEmpty ? "Explora destinos con publicaciones en el mapa" : "\(visibleMapTargets.count) \(visibleMapTargets.count == 1 ? "resultado" : "resultados") en el mapa")
-                    .foregroundStyle(AppColors.tinta.opacity(0.6))
-                Spacer(minLength: 0)
-            }
-            .font(.caption)
-            .padding(.horizontal, 3)
-
-            if destinationSuggestions.isEmpty {
-                if !destinationQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Label("No encontramos ese destino todavía", systemImage: "magnifyingglass")
-                        .font(.caption)
-                        .foregroundStyle(AppColors.tinta.opacity(0.52))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 3)
-                }
-            } else if searchFocused || !destinationQuery.isEmpty {
+            if !filters.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 7) {
-                        ForEach(destinationSuggestions, id: \.self) { destination in
+                    HStack(spacing: 8) {
+                        ForEach(filters, id: \.self) { filter in
                             Button {
-                                destinationQuery = destination
-                                searchFocused = false
-                                focusMapOnMatchingPosts()
+                                smartFilter = smartFilter == filter ? nil : filter
                             } label: {
-                                Text(destination)
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(AppColors.verde)
-                                    .lineLimit(1)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
+                                Label(filter, systemImage: smartFilter == filter ? "checkmark" : "slider.horizontal.3")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(smartFilter == filter ? AppColors.verde : AppColors.tinta.opacity(0.7))
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
                                     .background(AppColors.superficieElevada, in: Capsule())
                             }
                             .buttonStyle(.plain)
@@ -307,82 +156,443 @@ struct CultureMapView: View {
                     }
                 }
             }
+
+            if searchFocused && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                suggestionPanel
+            }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+        .background {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.regularMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(AppColors.linea.opacity(0.55), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.14), radius: 16, y: 5)
+                .padding(.horizontal, 8)
+        }
+        .padding(.top, 4)
+        .zIndex(2)
+    }
+
+    private var presentationToggle: some View {
+        HStack(spacing: 2) {
+            toggleButton(.map, symbol: "map", label: "Mapa")
+            toggleButton(.list, symbol: "list.bullet", label: "Lista")
+        }
+        .padding(3)
+        .background(AppColors.superficieElevada, in: Capsule())
+        .overlay(Capsule().stroke(AppColors.linea.opacity(0.6), lineWidth: 1))
+    }
+
+    private func toggleButton(_ value: ExplorePresentation, symbol: String, label: String) -> some View {
+        Button {
+            searchFocused = false
+            presentation = value
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(presentation == value ? AppColors.crema : AppColors.tinta.opacity(0.65))
+                .frame(width: 38, height: 36)
+                .background(presentation == value ? AppColors.tinta : .clear, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(presentation == value ? .isSelected : [])
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(AppColors.verde)
+            TextField("Ciudad, estado o nombre", text: $query)
+                .font(.subheadline)
+                .textInputAutocapitalization(.words)
+                .submitLabel(.search)
+                .focused($searchFocused)
+                .onSubmit { applySearch(query) }
+                .accessibilityLabel("Buscar destinos y publicaciones")
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                    appliedQuery = ""
+                    searchFocused = true
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(AppColors.tinta.opacity(0.45))
+                        .frame(width: 30, height: 36)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Borrar búsqueda")
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 48)
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(AppColors.linea.opacity(0.65), lineWidth: 1))
+    }
+
+    private var suggestionPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if suggestions.isEmpty {
+                Button { applySearch(query) } label: {
+                    Label("Buscar «\(query)»", systemImage: "magnifyingglass")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppColors.tinta)
+                        .padding(12)
+                }
+                .buttonStyle(.plain)
+            } else {
+                ForEach(suggestions, id: \.self) { suggestion in
+                    Button { applySearch(suggestion) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "arrow.up.left")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppColors.verde)
+                            Text(suggestion)
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(AppColors.tinta)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func categoryButton(_ title: String, symbol: String, kind: ContributionKind?) -> some View {
+        let active = selectedKind == kind
+        return Button {
+            selectedKind = kind
+            smartFilter = nil
+            searchFocused = false
+        } label: {
+            Label(title, systemImage: symbol)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(active ? .white : AppColors.tinta.opacity(0.78))
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .background(active ? AppColors.verdeFondo : AppColors.superficie, in: Capsule())
+                .overlay(Capsule().stroke(active ? .clear : AppColors.linea.opacity(0.6), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private var map: some View {
+        Map(position: $position, selection: $selectedTargetID) {
+            ForEach(targets) { target in
+                Annotation(target.post.title, coordinate: target.location.coordinate, anchor: .bottom) {
+                    MapPinBadge(kind: target.post.kind, selected: selectedTargetID == target.id)
+                }
+                .tag(target.id)
+            }
+        }
+        .mapStyle(.standard(elevation: .realistic, emphasis: .muted))
+        .mapControls { MapCompass() }
+        .ignoresSafeArea(edges: .top)
+        .overlay(alignment: .bottomTrailing) {
+            VStack(alignment: .trailing, spacing: 12) {
+                Button {
+                    selectedTargetID = nil
+                    updateCamera()
+                } label: {
+                    Image(systemName: "viewfinder")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(AppColors.tinta)
+                        .frame(width: 44, height: 44)
+                        .background(.regularMaterial, in: Circle())
+                        .shadow(color: .black.opacity(0.14), radius: 7, y: 3)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Ajustar mapa a los resultados")
+                discoveryTray
+            }
+            .padding(.bottom, 12)
+        }
+    }
+
+    private var discoveryTray: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("\(targets.count) \(targets.count == 1 ? "hallazgo" : "hallazgos")", systemImage: "sparkle.magnifyingglass")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(AppColors.tinta)
+                Spacer()
+                Button { presentation = .list; searchFocused = false } label: {
+                    Label("Ver lista", systemImage: "list.bullet")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppColors.verde)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 18)
+
+            if targets.isEmpty {
+                Text("Prueba otro destino o cambia los filtros.")
+                    .font(.subheadline)
+                    .foregroundStyle(AppColors.tinta.opacity(0.65))
+                    .padding(.horizontal, 18)
+            } else if let selectedTarget {
+                Button { detail = selectedTarget } label: {
+                    MapDiscoveryCard(target: selectedTarget)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(targets) { target in
+                            Button {
+                                selectedTargetID = target.id
+                                focus(on: target)
+                            } label: {
+                                MapDiscoveryCard(target: target)
+                                    .frame(width: 285)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
+        }
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).stroke(AppColors.linea.opacity(0.6), lineWidth: 1))
+        .shadow(color: .black.opacity(0.15), radius: 16, y: 5)
+        .padding(.horizontal, 10)
+    }
+
+    private var resultsList: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                Text("\(targets.count) \(targets.count == 1 ? "hallazgo" : "hallazgos")")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(AppColors.tinta)
+                    .padding(.vertical, 5)
+                if targets.isEmpty {
+                    ContentUnavailableView("Sin resultados", systemImage: "map", description: Text("Prueba otro destino o cambia los filtros."))
+                }
+                ForEach(targets) { target in
+                    HStack(spacing: 8) {
+                        Button { detail = target } label: { MapDiscoveryCard(target: target) }
+                            .buttonStyle(.plain)
+                        Button {
+                            selectedTargetID = target.id
+                            presentation = .map
+                            focus(on: target)
+                        } label: {
+                            Image(systemName: "map")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(AppColors.verde)
+                                .frame(width: 42, height: 42)
+                                .background(AppColors.superficieElevada, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Ver \(target.post.title) en el mapa")
+                    }
+                    .padding(10)
+                    .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: 620)
+            .frame(maxWidth: .infinity)
+        }
         .background { PremiumPageBackground() }
     }
 
-    private func focusMapOnMatchingPosts() {
-        let coordinates = visibleMapTargets.map { $0.location.coordinate }
+    private func normalized(_ value: String) -> String {
+        value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+    }
+
+    private func applySearch(_ value: String) {
+        let clean = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        query = clean
+        appliedQuery = clean
+        searchFocused = false
+        selectedTargetID = nil
+    }
+
+    private func focus(on target: MapExperienceTarget) {
+        withAnimation(.easeInOut(duration: 0.3)) {
+            position = .region(MKCoordinateRegion(center: target.location.coordinate,
+                span: MKCoordinateSpan(latitudeDelta: 0.8, longitudeDelta: 0.8)))
+        }
+    }
+
+    private func updateCamera() {
+        selectedTargetID = nil
+        let coordinates = targets.map { $0.location.coordinate }
         guard !coordinates.isEmpty else { return }
         let latitudes = coordinates.map(\.latitude)
         let longitudes = coordinates.map(\.longitude)
-        guard let minLatitude = latitudes.min(), let maxLatitude = latitudes.max(),
-              let minLongitude = longitudes.min(), let maxLongitude = longitudes.max() else { return }
-
-        let center = CLLocationCoordinate2D(
-            latitude: (minLatitude + maxLatitude) / 2,
-            longitude: (minLongitude + maxLongitude) / 2
-        )
-        position = .region(MKCoordinateRegion(
-            center: center,
-            span: MKCoordinateSpan(
-                latitudeDelta: max(0.65, (maxLatitude - minLatitude) * 1.65),
-                longitudeDelta: max(0.65, (maxLongitude - minLongitude) * 1.65)
+        guard let minLat = latitudes.min(), let maxLat = latitudes.max(),
+              let minLon = longitudes.min(), let maxLon = longitudes.max() else { return }
+        let region: MKCoordinateRegion
+        if appliedQuery.isEmpty && selectedKind == nil && smartFilter == nil {
+            region = Self.mexicoRegion
+        } else {
+            region = MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLon + maxLon) / 2),
+                span: MKCoordinateSpan(latitudeDelta: max(0.8, (maxLat - minLat) * 1.8),
+                                       longitudeDelta: max(0.8, (maxLon - minLon) * 1.8))
             )
-        ))
-    }
-
-    private func matchingLocations(for post: FeedPost) -> [CulturalPlace] {
-        guard selectedKind == nil || post.kind == selectedKind,
-              selectedSmartFilter == nil || post.matchesSmartFilter(selectedSmartFilter ?? "") else { return [] }
-        let query = destinationQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return post.mapLocations }
-        if post.isNationwide { return post.mapLocations }
-        let searchablePost = [post.title, post.details, post.author, post.tags.joined(separator: " ")].joined(separator: " ")
-        if DestinationSearch.matchesText(query, in: searchablePost) {
-            return post.mapLocations
         }
-        return post.mapLocations.filter { DestinationSearch.matches(query, in: $0.displayName) }
+        withAnimation(.easeInOut(duration: 0.3)) { position = .region(region) }
     }
+}
 
-    private func filterChip(_ title: String, kind: ContributionKind?) -> some View {
-        let isSelected = selectedKind == kind
-        return Button {
-            selectedKind = isSelected ? nil : kind
-            selectedSmartFilter = nil
-            selectedPostID = nil
-            focusMapOnMatchingPosts()
-        } label: {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isSelected ? .white : AppColors.tinta.opacity(0.72))
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(isSelected ? AppColors.verdeFondo : AppColors.superficie, in: Capsule())
-                .overlay(Capsule().stroke(isSelected ? .clear : AppColors.linea.opacity(0.7), lineWidth: 1))
+private struct MapPinBadge: View {
+    let kind: ContributionKind
+    let selected: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Image(systemName: kind.symbol)
+                .font(.system(size: selected ? 18 : 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: selected ? 44 : 36, height: selected ? 44 : 36)
+                .background(kind.accentColor.gradient, in: RoundedRectangle(cornerRadius: selected ? 16 : 13, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: selected ? 16 : 13, style: .continuous).stroke(.white.opacity(0.75), lineWidth: 1.5))
+            Image(systemName: "triangle.fill")
+                .font(.system(size: 8))
+                .rotationEffect(.degrees(180))
+                .foregroundStyle(kind.accentColor)
+                .offset(y: -2)
         }
-        .buttonStyle(.plain)
+        .shadow(color: .black.opacity(0.24), radius: 4, y: 3)
     }
+}
 
-    private func smartFilterChip(_ title: String) -> some View {
-        let isSelected = selectedSmartFilter == title
-        return Button {
-            selectedSmartFilter = isSelected ? nil : title
-            selectedPostID = nil
-            focusMapOnMatchingPosts()
-        } label: {
-            HStack(spacing: 5) {
-                if isSelected { Image(systemName: "checkmark") }
-                Text(title)
+private struct MapDiscoveryCard: View {
+    let target: MapExperienceTarget
+
+    var body: some View {
+        HStack(spacing: 12) {
+            MapDiscoveryImage(post: target.post)
+                .frame(width: 68, height: 68)
+                .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(target.post.kind.title.uppercased())
+                    .font(.system(size: 9, weight: .bold))
+                    .tracking(1)
+                    .foregroundStyle(target.post.kind.accentColor)
+                Text(target.post.title)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(AppColors.tinta)
+                    .lineLimit(2)
+                Label(target.location.displayName.isEmpty ? "México" : target.location.displayName, systemImage: "mappin")
+                    .font(.caption)
+                    .foregroundStyle(AppColors.tinta.opacity(0.63))
+                    .lineLimit(1)
             }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(isSelected ? AppColors.crema : AppColors.tinta.opacity(0.65))
-            .padding(.horizontal, 11)
-            .padding(.vertical, 7)
-            .background(isSelected ? AppColors.verde : AppColors.superficieElevada, in: Capsule())
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(AppColors.tinta.opacity(0.38))
         }
-        .buttonStyle(.plain)
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+    }
+}
+
+private struct MapDiscoveryImage: View {
+    let post: FeedPost
+
+    var body: some View {
+        GeometryReader { geometry in
+            Group {
+                if let data = post.photoData, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else if let name = post.imageName {
+                    Image(name).resizable().scaledToFill()
+                } else {
+                    ZStack {
+                        Rectangle().fill(post.kind.accentColor.gradient)
+                        Image(systemName: post.kind.symbol)
+                            .font(.title2.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.9))
+                    }
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipped()
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct MapDiscoveryDetail: View {
+    let target: MapExperienceTarget
+    let memories: [CulturalMemory]
+    let onRecordExperience: (CulturalMemory) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var recording = false
+
+    private var existing: CulturalMemory? {
+        memories.first { $0.postID == target.post.id && $0.locationID == target.location.id }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    MapDiscoveryImage(post: target.post)
+                        .frame(height: 230)
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    Text(target.post.kind.title.uppercased())
+                        .font(.caption.weight(.bold))
+                        .tracking(1.5)
+                        .foregroundStyle(target.post.kind.accentColor)
+                    Text(target.post.title)
+                        .font(.largeTitle.weight(.bold))
+                        .tracking(-1)
+                        .foregroundStyle(AppColors.tinta)
+                    Label(target.location.displayName.isEmpty ? "México" : target.location.displayName, systemImage: "mappin.and.ellipse")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppColors.verde)
+                    Text(target.post.details)
+                        .font(.body)
+                        .lineSpacing(4)
+                        .foregroundStyle(AppColors.tinta)
+                    Text("Compartido por \(target.post.author)")
+                        .font(.footnote)
+                        .foregroundStyle(AppColors.tinta.opacity(0.62))
+                    Button { recording = true } label: {
+                        Label(existing != nil ? "Actualizar mi diario" : (target.post.kind == .place ? "Registrar visita" : "Registrar que lo probé"), systemImage: "star.circle")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(14)
+                            .foregroundStyle(.white)
+                            .background(AppColors.verdeFondo, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: 620)
+                .frame(maxWidth: .infinity)
+            }
+            .background { PremiumPageBackground() }
+            .navigationTitle("Descubrimiento")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Cerrar") { dismiss() } }
+            }
+            .sheet(isPresented: $recording) {
+                ExperienceRatingSheet(post: target.post, locationOverride: target.location.displayName,
+                                      locationID: target.location.id, existing: existing, onSave: onRecordExperience)
+            }
+        }
     }
 }
