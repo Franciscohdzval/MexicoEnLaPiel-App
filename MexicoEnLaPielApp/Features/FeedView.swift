@@ -760,7 +760,7 @@ struct FeedView: View {
                 Spacer(minLength: 0)
                 MexicaSerpentEmblem()
                     .frame(width: 82, height: 82)
-                    .background(.white.opacity(0.045), in: Circle())
+                        .background(Color(red: 0.43, green: 0.76, blue: 0.66).opacity(0.06), in: Circle())
             }
             .padding(17)
             .background {
@@ -1118,10 +1118,10 @@ private struct HomeHeritageBackdrop: View {
 // Original feathered-serpent artwork inspired by the Mexica tradition of Quetzalcóatl.
 // A ceremonial portrait of the feathered serpent, shown in profile.
 // A simplified feathered-serpent mark, drawn for clarity at icon size.
+// A single-ink, geometric feathered-serpent glyph.
 private struct MexicaSerpentEmblem: View {
     static let copper = Color(red: 0.82, green: 0.60, blue: 0.43)
-    private let jade = Color(red: 0.40, green: 0.70, blue: 0.57)
-    private let light = Color(red: 0.73, green: 0.86, blue: 0.74)
+    private let ink = Color(red: 0.43, green: 0.76, blue: 0.66)
 
     var body: some View {
         Canvas { context, size in
@@ -1130,8 +1130,14 @@ private struct MexicaSerpentEmblem: View {
             art.translateBy(x: (size.width - 100 * scale) / 2, y: (size.height - 100 * scale) / 2)
             art.scaleBy(x: scale, y: scale)
             func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-            func fill(_ shape: Path, _ color: Color) { art.fill(shape, with: .color(color)) }
-            func shape(_ points: [CGPoint]) -> Path {
+            func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
+                Path(ellipseIn: CGRect(x: x, y: y, width: w, height: h))
+            }
+            func line(_ path: Path, _ width: CGFloat = 2.2) {
+                art.stroke(path, with: .color(ink),
+                           style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            }
+            func polygon(_ points: [CGPoint]) -> Path {
                 Path { path in
                     guard let first = points.first else { return }
                     path.move(to: first)
@@ -1139,47 +1145,60 @@ private struct MexicaSerpentEmblem: View {
                     path.closeSubpath()
                 }
             }
+            func radial(_ angle: CGFloat, _ radius: CGFloat, _ center: CGPoint = CGPoint(x: 50, y: 50)) -> CGPoint {
+                p(center.x + cos(angle) * radius, center.y + sin(angle) * radius)
+            }
 
-            // Five flowing feathers form the crown.
-            let base = p(49, 42)
-            let tips: [CGPoint] = [p(25, 16), p(39, 8), p(56, 6), p(72, 12), p(85, 25)]
-            for (index, tip) in tips.enumerated() {
-                let offset = CGFloat(index - 2) * 2
-                let feather = Path { path in
+            // Eight simple quetzal feathers radiate around the face.
+            for i in 0..<8 {
+                let angle = CGFloat(i) * .pi / 4 - .pi / 2
+                let base = radial(angle, 28)
+                let tip = radial(angle, 46)
+                let petal = Path { path in
                     path.move(to: base)
-                    path.addQuadCurve(to: tip, control: p((base.x + tip.x) / 2 - 7, (base.y + tip.y) / 2 + offset))
-                    path.addQuadCurve(to: base, control: p((base.x + tip.x) / 2 + 8, (base.y + tip.y) / 2 - offset))
+                    path.addQuadCurve(to: tip, control: radial(angle - 0.27, 38))
+                    path.addQuadCurve(to: base, control: radial(angle + 0.27, 38))
                     path.closeSubpath()
                 }
-                fill(feather, index.isMultiple(of: 2) ? jade : light)
+                line(petal, 2)
+                line(Path { path in
+                    path.move(to: radial(angle, 31))
+                    path.addLine(to: radial(angle, 41))
+                }, 1.5)
             }
 
-            // A single sculpted profile with an open jaw.
-            let head = Path { path in
-                path.move(to: p(12, 47))
-                path.addQuadCurve(to: p(32, 38), control: p(18, 39))
-                path.addQuadCurve(to: p(50, 33), control: p(41, 30))
-                path.addQuadCurve(to: p(68, 49), control: p(65, 34))
-                path.addQuadCurve(to: p(70, 65), control: p(65, 58))
-                path.addLine(to: p(78, 73))
-                path.addQuadCurve(to: p(56, 72), control: p(67, 79))
-                path.addLine(to: p(45, 59))
-                path.addQuadCurve(to: p(22, 62), control: p(35, 66))
-                path.addLine(to: p(14, 56))
-                path.addLine(to: p(30, 55))
-                path.addQuadCurve(to: p(44, 51), control: p(38, 55))
-                path.addQuadCurve(to: p(13, 51), control: p(27, 49))
+            // Symmetrical brow, eyes and stepped muzzle.
+            let face = Path { path in
+                path.move(to: p(29, 42))
+                path.addQuadCurve(to: p(50, 29), control: p(37, 29))
+                path.addQuadCurve(to: p(71, 42), control: p(63, 29))
+                path.addLine(to: p(69, 61))
+                path.addLine(to: p(63, 68))
+                path.addLine(to: p(59, 76))
+                path.addLine(to: p(41, 76))
+                path.addLine(to: p(37, 68))
+                path.addLine(to: p(31, 61))
                 path.closeSubpath()
             }
-            art.fill(head, with: .linearGradient(Gradient(colors: [light, jade]),
-                                                 startPoint: p(15, 30), endPoint: p(75, 76)))
-            fill(shape([p(33, 43), p(42, 38), p(51, 40), p(44, 46), p(37, 46)]), Self.copper)
-            fill(shape([p(38, 43), p(43, 40), p(48, 41), p(43, 45)]), Color(red: 0.13, green: 0.15, blue: 0.16))
-            fill(shape([p(21, 51), p(26, 51), p(24, 57)]), Self.copper)
-            fill(shape([p(34, 52), p(39, 51), p(36, 57)]), Self.copper)
-            fill(Path(ellipseIn: CGRect(x: 18, y: 44, width: 4, height: 3)), Self.copper)
-            fill(Path(ellipseIn: CGRect(x: 53, y: 46, width: 11, height: 11)), Self.copper)
-            fill(Path(ellipseIn: CGRect(x: 55, y: 48, width: 7, height: 7)), jade)
+            line(face, 2.5)
+            for x in [37.0, 63.0] as [CGFloat] {
+                line(oval(x - 5, 39, 10, 10), 2)
+                art.fill(oval(x - 1.8, 42.2, 3.6, 3.6), with: .color(ink))
+            }
+            line(Path { path in
+                path.move(to: p(31, 37)); path.addQuadCurve(to: p(46, 37), control: p(39, 32))
+                path.move(to: p(54, 37)); path.addQuadCurve(to: p(69, 37), control: p(61, 32))
+            }, 1.8)
+            line(polygon([p(44, 44), p(56, 44), p(58, 55), p(55, 59), p(45, 59), p(42, 55)]), 2)
+            line(Path { path in
+                path.move(to: p(45, 53)); path.addLine(to: p(48, 53))
+                path.move(to: p(52, 53)); path.addLine(to: p(55, 53))
+                path.move(to: p(35, 57)); path.addLine(to: p(39, 63)); path.addLine(to: p(43, 63))
+                path.move(to: p(65, 57)); path.addLine(to: p(61, 63)); path.addLine(to: p(57, 63))
+                path.move(to: p(43, 66)); path.addLine(to: p(57, 66))
+            }, 2)
+            line(polygon([p(42, 63), p(46, 63), p(44, 70)]), 1.6)
+            line(polygon([p(54, 63), p(58, 63), p(56, 70)]), 1.6)
         }
         .accessibilityHidden(true)
     }
