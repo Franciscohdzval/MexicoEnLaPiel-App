@@ -39,7 +39,7 @@ enum ContributionKind: String, CaseIterable, Identifiable, Hashable {
     var accentColor: Color {
         switch self {
         case .recipe: return AppColors.chile
-        case .place: return AppColors.verde
+        case .place: return AppColors.jade
         case .drink: return Color(red: 0.68, green: 0.42, blue: 0.16)
         }
     }
@@ -378,16 +378,18 @@ struct FeedPost: Identifiable {
 }
 
 enum AppColors {
-    static let chile = adaptive(light: (0.65, 0.30, 0.22), dark: (0.95, 0.52, 0.39))
-    static let crema = adaptive(light: (0.96, 0.95, 0.93), dark: (0.035, 0.065, 0.055))
-    static let superficie = adaptive(light: (1.0, 0.995, 0.98), dark: (0.085, 0.125, 0.11))
-    static let superficieElevada = adaptive(light: (0.985, 0.98, 0.96), dark: (0.12, 0.17, 0.145))
-    static let verde = adaptive(light: (0.10, 0.32, 0.23), dark: (0.39, 0.84, 0.64))
-    static let verdeFondo = adaptive(light: (0.09, 0.25, 0.18), dark: (0.10, 0.31, 0.22))
-    static let tinta = adaptive(light: (0.09, 0.14, 0.11), dark: (0.96, 0.95, 0.91))
-    static let linea = adaptive(light: (0.85, 0.86, 0.81), dark: (0.21, 0.28, 0.24))
-    static let oro = adaptive(light: (0.57, 0.40, 0.19), dark: (0.87, 0.73, 0.48))
-    static let halo = adaptive(light: (0.56, 0.70, 0.59), dark: (0.13, 0.34, 0.23))
+    static let chile = adaptive(light: (0.65, 0.32, 0.23), dark: (0.82, 0.43, 0.32))
+    static let crema = adaptive(light: (0.961, 0.953, 0.937), dark: (0.063, 0.067, 0.078))
+    static let superficie = adaptive(light: (1.0, 0.996, 0.984), dark: (0.110, 0.114, 0.133))
+    static let superficieElevada = adaptive(light: (0.98, 0.972, 0.953), dark: (0.145, 0.149, 0.173))
+    // The primary accent is champagne in dark mode and bronze in light mode.
+    static let verde = adaptive(light: (0.48, 0.35, 0.18), dark: (0.79, 0.65, 0.42))
+    static let verdeFondo = adaptive(light: (0.16, 0.17, 0.20), dark: (0.23, 0.24, 0.28))
+    static let jade = adaptive(light: (0.20, 0.46, 0.37), dark: (0.36, 0.65, 0.54))
+    static let tinta = adaptive(light: (0.10, 0.11, 0.13), dark: (0.96, 0.95, 0.93))
+    static let linea = adaptive(light: (0.85, 0.84, 0.82), dark: (0.22, 0.23, 0.26))
+    static let oro = adaptive(light: (0.53, 0.39, 0.21), dark: (0.79, 0.65, 0.42))
+    static let halo = adaptive(light: (0.77, 0.69, 0.56), dark: (0.32, 0.26, 0.18))
 
     private static func adaptive(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
         Color(uiColor: UIColor { traits in

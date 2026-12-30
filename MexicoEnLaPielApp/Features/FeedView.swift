@@ -396,7 +396,7 @@ struct FeedView: View {
                 Button(action: onAdd) {
                     Image(systemName: "plus")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.10, green: 0.16, blue: 0.13))
+                        .foregroundStyle(Color(red: 0.10, green: 0.11, blue: 0.13))
                         .frame(width: 42, height: 42)
                         .background(
                             LinearGradient(colors: [Color(red: 0.95, green: 0.81, blue: 0.56), HomeHeritageBackdrop.champagne],
@@ -433,7 +433,7 @@ struct FeedView: View {
                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
                 .allowsHitTesting(false)
         }
-        .shadow(color: Color(red: 0.02, green: 0.09, blue: 0.06).opacity(0.22), radius: 18, y: 8)
+        .shadow(color: Color(red: 0.04, green: 0.04, blue: 0.05).opacity(0.22), radius: 18, y: 8)
         .padding(.horizontal, 16)
         .padding(.top, 12)
     }
@@ -681,7 +681,7 @@ private struct FeedPostCard: View {
         } else if let imageName = post.imageName {
             Image(imageName).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 220).clipped()
         } else {
-            let colors: [Color] = post.kind == .place ? [AppColors.verde, Color(red: 0.46, green: 0.62, blue: 0.44)] : [AppColors.chile, Color(red: 0.84, green: 0.46, blue: 0.25)]
+            let colors: [Color] = post.kind == .place ? [AppColors.jade, Color(red: 0.20, green: 0.31, blue: 0.28)] : [AppColors.chile, Color(red: 0.84, green: 0.46, blue: 0.25)]
             LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
                 .overlay(CulturalCategoryIcon(kind: post.kind, size: 60).foregroundStyle(.white.opacity(0.76)))
         }
@@ -697,12 +697,12 @@ private struct HomeHeritageBackdrop: View {
         GeometryReader { geometry in
             ZStack {
                 LinearGradient(
-                    colors: [Color(red: 0.04, green: 0.12, blue: 0.09),
-                             Color(red: 0.07, green: 0.23, blue: 0.17),
-                             Color(red: 0.04, green: 0.14, blue: 0.11)],
+                    colors: [Color(red: 0.063, green: 0.067, blue: 0.078),
+                             Color(red: 0.16, green: 0.16, blue: 0.19),
+                             Color(red: 0.08, green: 0.09, blue: 0.11)],
                     startPoint: .topLeading, endPoint: .bottomTrailing
                 )
-                RadialGradient(colors: [Color(red: 0.25, green: 0.48, blue: 0.34).opacity(0.50), .clear],
+                RadialGradient(colors: [Color(red: 0.51, green: 0.40, blue: 0.26).opacity(0.32), .clear],
                                center: .topTrailing, startRadius: 4, endRadius: 230)
 
                 Canvas { context, size in
@@ -732,7 +732,7 @@ private struct HomeHeritageBackdrop: View {
                 .mask {
                     LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
                 }
-                LinearGradient(colors: [Color(red: 0.04, green: 0.12, blue: 0.09).opacity(0.48), .clear],
+                LinearGradient(colors: [Color(red: 0.063, green: 0.067, blue: 0.078).opacity(0.48), .clear],
                                startPoint: .leading, endPoint: .trailing)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)

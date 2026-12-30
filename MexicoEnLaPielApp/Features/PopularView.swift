@@ -11,7 +11,7 @@ private enum PopularPalette {
     static func color(for kind: ContributionKind) -> Color {
         switch kind {
         case .recipe: return Color(red: 0.96, green: 0.48, blue: 0.37)
-        case .place: return Color(red: 0.20, green: 0.78, blue: 0.56)
+        case .place: return AppColors.jade
         case .drink: return Color(red: 0.91, green: 0.65, blue: 0.25)
         }
     }
