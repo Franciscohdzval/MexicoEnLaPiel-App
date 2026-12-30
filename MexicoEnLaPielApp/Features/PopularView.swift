@@ -310,47 +310,19 @@ struct PopularView: View {
                     .foregroundStyle(AppColors.tinta.opacity(0.65))
             }
 
-            ZStack {
-                Circle()
-                    .fill(RadialGradient(colors: [AppColors.verde.opacity(0.17), .clear],
-                                         center: .center, startRadius: 12, endRadius: 110))
-                RingTicks()
-                Circle()
-                    .stroke(AppColors.linea.opacity(0.45), lineWidth: 18)
-                    .padding(24)
-                ForEach(ContributionKind.allCases) { kind in
-                    let bounds = segmentBounds(for: kind)
-                    if bounds.upperBound > bounds.lowerBound {
-                        PopularRingSegment(start: bounds.lowerBound, end: bounds.upperBound,
-                                           gap: leadingKinds.isEmpty ? 0 : (ContributionKind.allCases.filter { likes(for: $0) > 0 }.count > 1 ? 0.006 : 0))
-                            .stroke(
-                                AngularGradient(
-                                    colors: [PopularPalette.color(for: kind).opacity(0.72),
-                                             PopularPalette.color(for: kind),
-                                             PopularPalette.color(for: kind).opacity(0.9)],
-                                    center: .center, startAngle: .degrees(-90), endAngle: .degrees(270)
-                                ),
-                                style: StrokeStyle(lineWidth: 18, lineCap: .butt)
-                            )
-                            .padding(24)
-                    }
-                }
-                Circle()
-                    .stroke(AppColors.linea.opacity(0.55), lineWidth: 1)
-                    .padding(39)
-                VStack(spacing: 3) {
-                    Text(totalLikes.formatted())
-                        .font(.system(size: 38, weight: .semibold, design: .rounded).monospacedDigit())
-                        .tracking(-1.5)
-                        .foregroundStyle(AppColors.tinta)
-                    Text("Me gusta")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(AppColors.tinta.opacity(0.65))
-                }
+            VStack(spacing: 8) {
+                PopularRadarChart(values: ContributionKind.allCases.map {
+                    Double(likes(for: $0)) / Double(totalLikes)
+                })
+                .frame(maxWidth: 310)
+                .frame(height: 236)
+                .accessibilityHidden(true)
+
+                Text("Escala de 0 a 100 %")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(AppColors.tinta.opacity(0.55))
             }
-            .frame(width: 200, height: 200)
             .frame(maxWidth: .infinity)
-            .accessibilityHidden(true)
 
             if let leader = leadingKinds.first {
                 HStack(spacing: 12) {
@@ -428,15 +400,6 @@ struct PopularView: View {
                 .allowsHitTesting(false)
         }
         .shadow(color: .black.opacity(0.09), radius: 18, y: 8)
-    }
-
-    private func segmentBounds(for kind: ContributionKind) -> ClosedRange<Double> {
-        guard totalLikes > 0 else { return 0...0 }
-        let kinds = ContributionKind.allCases
-        let preceding = kinds.prefix { $0 != kind }
-        let start = Double(preceding.reduce(0) { $0 + likes(for: $1) }) / Double(totalLikes)
-        let end = start + Double(likes(for: kind)) / Double(totalLikes)
-        return min(start, 1)...min(end, 1)
     }
 
     private var emptyState: some View {
@@ -541,40 +504,77 @@ private struct MitlaPattern: View {
 }
 
 
-private struct PopularRingSegment: Shape {
-    let start: Double
-    let end: Double
-    let gap: Double
+// Each axis represents a category's share of all recorded likes.
+private struct PopularRadarChart: View {
+    let values: [Double]
+    private let kinds = ContributionKind.allCases
 
-    func path(in rect: CGRect) -> Path {
-        let inset = min(gap / 2, (end - start) / 3)
-        let a = start + inset
-        let b = end - inset
-        var path = Path()
-        path.addArc(center: CGPoint(x: rect.midX, y: rect.midY),
-                    radius: min(rect.width, rect.height) / 2,
-                    startAngle: .degrees(a * 360 - 90),
-                    endAngle: .degrees(b * 360 - 90),
-                    clockwise: false)
-        return path
-    }
-}
-
-private struct RingTicks: View {
     var body: some View {
-        Canvas { context, size in
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let radius = min(size.width, size.height) / 2 - 5
-            for index in 0..<72 {
-                let angle = Double(index) * .pi / 36 - .pi / 2
-                let length: CGFloat = index.isMultiple(of: 6) ? 5 : 2
-                var tick = Path()
-                tick.move(to: CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius))
-                tick.addLine(to: CGPoint(x: center.x + cos(angle) * (radius - length),
-                                         y: center.y + sin(angle) * (radius - length)))
-                context.stroke(tick, with: .color(AppColors.oro.opacity(index.isMultiple(of: 6) ? 0.55 : 0.24)),
-                               lineWidth: 1)
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let center = CGPoint(x: width / 2, y: 120)
+            let radius = min(width * 0.34, 82)
+            ZStack {
+                RadialGradient(colors: [AppColors.verde.opacity(0.12), .clear],
+                               center: .center, startRadius: 5, endRadius: radius * 1.3)
+
+                Canvas { context, _ in
+                    for level in 1...4 {
+                        let grid = polygon(center: center, radius: radius, values: Array(repeating: Double(level) / 4, count: 3))
+                        context.stroke(grid, with: .color(AppColors.linea.opacity(level == 4 ? 0.85 : 0.48)), lineWidth: 1)
+                    }
+                    for index in 0..<3 {
+                        var axis = Path()
+                        axis.move(to: center)
+                        axis.addLine(to: point(index: index, fraction: 1, center: center, radius: radius))
+                        context.stroke(axis, with: .color(AppColors.linea.opacity(0.6)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    }
+                    let data = polygon(center: center, radius: radius, values: values)
+                    context.fill(data, with: .linearGradient(
+                        Gradient(colors: [AppColors.verde.opacity(0.40), PopularPalette.color(for: .drink).opacity(0.18)]),
+                        startPoint: CGPoint(x: center.x, y: center.y - radius),
+                        endPoint: CGPoint(x: center.x, y: center.y + radius)
+                    ))
+                    context.stroke(data, with: .color(AppColors.verde), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                    for index in 0..<min(values.count, 3) {
+                        let location = point(index: index, fraction: values[index], center: center, radius: radius)
+                        let dot = Path(ellipseIn: CGRect(x: location.x - 4, y: location.y - 4, width: 8, height: 8))
+                        context.fill(dot, with: .color(PopularPalette.color(for: kinds[index])))
+                        context.stroke(dot, with: .color(AppColors.superficie), lineWidth: 1.5)
+                    }
+                }
+
+                ForEach(Array(kinds.enumerated()), id: \.element.id) { index, kind in
+                    Text(kind.title)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(PopularPalette.color(for: kind))
+                        .position(labelPosition(index: index, width: width))
+                }
             }
         }
+    }
+
+    private func labelPosition(index: Int, width: CGFloat) -> CGPoint {
+        switch index {
+        case 0: return CGPoint(x: width / 2, y: 17)
+        case 1: return CGPoint(x: width * 0.79, y: 218)
+        default: return CGPoint(x: width * 0.21, y: 218)
+        }
+    }
+
+    private func point(index: Int, fraction: Double, center: CGPoint, radius: CGFloat) -> CGPoint {
+        let angle = -Double.pi / 2 + Double(index) * 2 * Double.pi / 3
+        return CGPoint(x: center.x + cos(angle) * radius * fraction,
+                       y: center.y + sin(angle) * radius * fraction)
+    }
+
+    private func polygon(center: CGPoint, radius: CGFloat, values: [Double]) -> Path {
+        var path = Path()
+        for index in 0..<min(values.count, 3) {
+            let vertex = point(index: index, fraction: values[index], center: center, radius: radius)
+            if index == 0 { path.move(to: vertex) } else { path.addLine(to: vertex) }
+        }
+        path.closeSubpath()
+        return path
     }
 }
