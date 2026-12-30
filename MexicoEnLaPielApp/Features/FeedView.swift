@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import CoreLocation
 
 private enum FeedOrder: String, CaseIterable, Identifiable {
     case forYou
@@ -23,6 +24,14 @@ private enum FeedOrder: String, CaseIterable, Identifiable {
     }
 }
 
+private struct NearbyFeedMatch: Identifiable {
+    let post: FeedPost
+    let distance: CLLocationDistance
+    let location: CulturalPlace
+    let rating: Int?
+    var id: String { post.id }
+}
+
 struct FeedView: View {
     let posts: [FeedPost]
     let likedPostIDs: Set<String>
@@ -40,8 +49,19 @@ struct FeedView: View {
     @State private var feedOrder: FeedOrder = .forYou
     @State private var destinationQuery = ""
     @State private var selectedExperiencePost: FeedPost?
+    @State private var selectedNearbyMatch: NearbyFeedMatch?
     @State private var selectedAuthor: SharedCultureProfile?
     @FocusState private var destinationSearchFocused: Bool
+    @StateObject private var locationService = NearbyLocationService()
+    @State private var nearbyEnabled = false
+    @State private var nearbyRadius = 15.0
+    @State private var nearbyOrder: NearbyOrder = .likes
+    @State private var locationAlert = false
+    @State private var nearbyVenues: [NearbyVenue] = []
+    @State private var venueDetail: NearbyVenue?
+    @State private var searchingVenues = false
+    @State private var venueSearchFailed = false
+    @State private var searchRevision = 0
 
     private var visiblePosts: [FeedPost] {
         let filtered = posts.filter { post in
@@ -71,6 +91,38 @@ struct FeedView: View {
                 return leftLikes == rightLikes ? lhs.offset < rhs.offset : leftLikes > rightLikes
             }.map(\.element)
         }
+    }
+
+    private var nearbyMatches: [NearbyFeedMatch] {
+        guard nearbyEnabled, let location = locationService.location else { return [] }
+        let matches = posts.compactMap { post -> NearbyFeedMatch? in
+            guard !post.isNationwide,
+                  selectedKind == nil || post.kind == selectedKind,
+                  selectedSmartFilter == nil || post.matchesSmartFilter(selectedSmartFilter ?? "") else { return nil }
+            let closest = post.mapLocations.compactMap { place -> (CulturalPlace, CLLocationDistance)? in
+                let coordinate = place.coordinate
+                let distance = location.distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
+                return distance <= nearbyRadius * 1000 ? (place, distance) : nil
+            }.min { $0.1 < $1.1 }
+            guard let (place, distance) = closest else { return nil }
+            let rating = memories.first { $0.postID == post.id && ($0.locationID == place.id || $0.locationID == nil) }?.rating
+            return NearbyFeedMatch(post: post, distance: distance, location: place, rating: rating)
+        }
+        return matches.sorted { lhs, rhs in
+            let leftLikes = max(0, likeCounts[lhs.id, default: 0])
+            let rightLikes = max(0, likeCounts[rhs.id, default: 0])
+            let leftRating = lhs.rating ?? 0
+            let rightRating = rhs.rating ?? 0
+            if nearbyOrder == .stars && leftRating != rightRating { return leftRating > rightRating }
+            if nearbyOrder != .distance && leftLikes != rightLikes { return leftLikes > rightLikes }
+            if nearbyOrder != .distance && leftRating != rightRating { return leftRating > rightRating }
+            return lhs.distance == rhs.distance ? lhs.id < rhs.id : lhs.distance < rhs.distance
+        }
+    }
+
+    private var nearbySearchKey: String {
+        guard nearbyEnabled, let location = locationService.location else { return "" }
+        return "\(location.timestamp.timeIntervalSince1970)|\(nearbyRadius)|\(selectedKind?.rawValue ?? "all")|\(searchRevision)"
     }
 
     private var smartFilters: [String] {
@@ -117,6 +169,10 @@ struct FeedView: View {
 
                     destinationSearch
 
+                    if destinationQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        nearbyHomeControl
+                    }
+
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 9) {
                             filterChip("Platillos", kind: .recipe)
@@ -126,14 +182,17 @@ struct FeedView: View {
                         .padding(.horizontal, 20)
                     }
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(FeedOrder.allCases) { order in
-                                orderChip(order)
+                    if !nearbyEnabled {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(FeedOrder.allCases) { order in
+                                    orderChip(order)
+                                }
                             }
+                            .padding(.horizontal, 20)
                         }
-                        .padding(.horizontal, 20)
                     }
+
 
                     if !smartFilters.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
@@ -146,53 +205,58 @@ struct FeedView: View {
                     }
 
                     if destinationQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        if let featuredPost {
-                            FeaturedStoryCard(
-                                post: featuredPost,
-                                likeCount: likeCounts[featuredPost.id, default: 0],
-                                isLiked: likedPostIDs.contains(featuredPost.id),
-                                onLike: { onToggleLike(featuredPost.id) },
-                                isInJournal: memories.contains { $0.postID == featuredPost.id },
-                                onRecord: { selectedExperiencePost = featuredPost },
-                                onOpenMap: onOpenMap,
-                                onOpenAuthor: { selectedAuthor = .author(of: featuredPost, in: posts) }
-                            )
-                                .padding(.horizontal, 18)
-                        }
-
-                        mapInvitation
-
-                        VStack(alignment: .leading, spacing: 14) {
-                            HStack(alignment: .lastTextBaseline) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("DE NUESTRA GENTE")
-                                        .font(.system(size: 10, weight: .bold)).tracking(1.7)
-                                        .foregroundStyle(AppColors.oro)
-                                    Text("Más historias")
-                                        .font(.system(size: 27, weight: .semibold, design: .serif))
-                                        .tracking(-0.7).foregroundStyle(AppColors.tinta)
-                                }
-                                Spacer()
-                                Text("\(remainingPosts.count) publicaciones")
-                                    .font(.caption.weight(.medium)).foregroundStyle(AppColors.tinta.opacity(0.52))
+                        if nearbyEnabled {
+                            nearbyHomeResults
+                            mapInvitation
+                        } else {
+                            if let featuredPost {
+                                FeaturedStoryCard(
+                                    post: featuredPost,
+                                    likeCount: likeCounts[featuredPost.id, default: 0],
+                                    isLiked: likedPostIDs.contains(featuredPost.id),
+                                    onLike: { onToggleLike(featuredPost.id) },
+                                    isInJournal: memories.contains { $0.postID == featuredPost.id },
+                                    onRecord: { selectedExperiencePost = featuredPost },
+                                    onOpenMap: onOpenMap,
+                                    onOpenAuthor: { selectedAuthor = .author(of: featuredPost, in: posts) }
+                                )
+                                    .padding(.horizontal, 18)
                             }
-                            .padding(.horizontal, 20)
-                            LazyVStack(spacing: 16) {
-                                ForEach(remainingPosts) { post in
-                                    FeedPostCard(
-                                        post: post,
-                                        likeCount: likeCounts[post.id, default: 0],
-                                        isLiked: likedPostIDs.contains(post.id),
-                                        isSaved: savedPostIDs.contains(post.id),
-                                        isInJournal: memories.contains { $0.postID == post.id },
-                                        onLike: { onToggleLike(post.id) },
-                                        onSave: { toggle(post.id, in: &savedPostIDs) },
-                                        onRecord: { selectedExperiencePost = post },
-                                        onOpenAuthor: { selectedAuthor = .author(of: post, in: posts) }
-                                    )
+
+                            mapInvitation
+
+                            VStack(alignment: .leading, spacing: 14) {
+                                HStack(alignment: .lastTextBaseline) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("DE NUESTRA GENTE")
+                                            .font(.system(size: 10, weight: .bold)).tracking(1.7)
+                                            .foregroundStyle(AppColors.oro)
+                                        Text("Más historias")
+                                            .font(.system(size: 27, weight: .semibold, design: .serif))
+                                            .tracking(-0.7).foregroundStyle(AppColors.tinta)
+                                    }
+                                    Spacer()
+                                    Text("\(remainingPosts.count) publicaciones")
+                                        .font(.caption.weight(.medium)).foregroundStyle(AppColors.tinta.opacity(0.52))
                                 }
+                                .padding(.horizontal, 20)
+                                LazyVStack(spacing: 16) {
+                                    ForEach(remainingPosts) { post in
+                                        FeedPostCard(
+                                            post: post,
+                                            likeCount: likeCounts[post.id, default: 0],
+                                            isLiked: likedPostIDs.contains(post.id),
+                                            isSaved: savedPostIDs.contains(post.id),
+                                            isInJournal: memories.contains { $0.postID == post.id },
+                                            onLike: { onToggleLike(post.id) },
+                                            onSave: { toggle(post.id, in: &savedPostIDs) },
+                                            onRecord: { selectedExperiencePost = post },
+                                            onOpenAuthor: { selectedAuthor = .author(of: post, in: posts) }
+                                        )
+                                    }
+                                }
+                                .padding(.horizontal, 16)
                             }
-                            .padding(.horizontal, 16)
                         }
                     } else {
                         destinationResultsSection
@@ -205,6 +269,37 @@ struct FeedView: View {
             .background { PremiumPageBackground() }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: $venueDetail) { venue in NearbyVenueDetail(venue: venue) }
+            .alert("Ubicación", isPresented: $locationAlert) {
+                if locationService.status == .denied {
+                    Button("Abrir Configuración") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                } else {
+                    Button("Reintentar") { locationService.request() }
+                }
+                Button("Cancelar", role: .cancel) { stopNearbyHome() }
+            } message: { Text(locationService.message) }
+            .onChange(of: locationService.status) { _, status in
+                if nearbyEnabled && (status == .denied || status == .failed) { locationAlert = true }
+            }
+            .onChange(of: destinationQuery) { _, query in
+                if nearbyEnabled && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { stopNearbyHome() }
+            }
+            .task(id: nearbySearchKey) {
+                guard !nearbySearchKey.isEmpty, let location = locationService.location else {
+                    nearbyVenues = []; searchingVenues = false; venueSearchFailed = false
+                    return
+                }
+                searchingVenues = true
+                venueSearchFailed = false
+                nearbyVenues = []
+                let result = await NearbyVenueSearch.search(around: location, radius: nearbyRadius, kind: selectedKind)
+                guard !Task.isCancelled else { return }
+                nearbyVenues = result.venues
+                venueSearchFailed = result.failed
+                searchingVenues = false
+            }
             .sheet(item: $selectedAuthor) { profile in
                 NavigationStack {
                     PublicCultureProfileView(profile: profile)
@@ -215,6 +310,13 @@ struct FeedView: View {
                         }
                 }
             }
+            .sheet(item: $selectedNearbyMatch) { match in
+                ExperienceRatingSheet(
+                    post: match.post, locationOverride: match.location.displayName, locationID: match.location.id,
+                    existing: memories.first { $0.postID == match.id && ($0.locationID == match.location.id || $0.locationID == nil) },
+                    onSave: onRecordExperience
+                )
+            }
             .sheet(item: $selectedExperiencePost) { post in
                 ExperienceRatingSheet(
                     post: post,
@@ -222,6 +324,180 @@ struct FeedView: View {
                         ?? memories.first { $0.postID == post.id },
                     onSave: onRecordExperience
                 )
+            }
+        }
+    }
+
+    private func startNearbyHome() {
+        destinationSearchFocused = false
+        destinationQuery = ""
+        nearbyEnabled = true
+        locationService.request()
+    }
+
+    private func stopNearbyHome() {
+        nearbyEnabled = false
+        locationService.stop()
+        nearbyVenues = []
+    }
+
+    private var nearbyHomeControl: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 13) {
+                Image(systemName: nearbyEnabled ? "location.fill" : "location")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(AppColors.verde)
+                    .frame(width: 46, height: 46)
+                    .background(AppColors.verde.opacity(0.13), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Cerca de ti")
+                        .font(.system(size: 19, weight: .semibold, design: .rounded))
+                        .foregroundStyle(AppColors.tinta)
+                    Text(nearbyEnabled && !locationService.locality.isEmpty
+                         ? locationService.locality : "Sabores y lugares a tu alrededor")
+                        .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.66))
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 0)
+                if nearbyEnabled {
+                    Button { stopNearbyHome() } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 21)).foregroundStyle(AppColors.tinta.opacity(0.44))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Desactivar ubicación cercana")
+                } else {
+                    Button(action: startNearbyHome) {
+                        Text("Activar")
+                            .font(.caption.weight(.bold)).foregroundStyle(AppColors.crema)
+                            .padding(.horizontal, 13).padding(.vertical, 9)
+                            .background(AppColors.verdeFondo, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Usar mi ubicación")
+                }
+            }
+            if nearbyEnabled {
+                if locationService.status == .locating || locationService.status == .requesting {
+                    ProgressView("Buscando tu ubicación…").font(.caption)
+                }
+                HStack {
+                    Menu {
+                        ForEach([5.0, 15.0, 50.0], id: \.self) { value in
+                            Button { nearbyRadius = value } label: {
+                                if value == nearbyRadius { Label("\(Int(value)) km", systemImage: "checkmark") }
+                                else { Text("\(Int(value)) km") }
+                            }
+                        }
+                    } label: {
+                        Label("\(Int(nearbyRadius)) km", systemImage: "scope")
+                    }
+                    Spacer()
+                    Menu {
+                        ForEach(NearbyOrder.allCases, id: \.self) { order in
+                            Button { nearbyOrder = order } label: {
+                                if order == nearbyOrder { Label(order.rawValue, systemImage: "checkmark") }
+                                else { Text(order.rawValue) }
+                            }
+                        }
+                    } label: {
+                        Label("Ordenar · \(nearbyOrder.rawValue)", systemImage: "arrow.up.arrow.down")
+                    }
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(AppColors.verde)
+            }
+        }
+        .padding(15)
+        .background {
+            RoundedRectangle(cornerRadius: 23, style: .continuous)
+                .fill(LinearGradient(colors: [AppColors.verde.opacity(0.12), AppColors.superficie],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(alignment: .trailing) { NearbyFretwork().frame(width: 92).clipped() }
+                .allowsHitTesting(false)
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 23, style: .continuous)
+                .strokeBorder(AppColors.verde.opacity(0.22), lineWidth: 1).allowsHitTesting(false)
+        }
+        .padding(.horizontal, 18)
+    }
+
+    private var nearbyHomeResults: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("GUÍA LOCAL")
+                    .font(.system(size: 10, weight: .bold)).tracking(1.6).foregroundStyle(AppColors.oro)
+                Text("Historias cerca de ti")
+                    .font(.system(size: 27, weight: .semibold, design: .serif))
+                    .tracking(-0.7).foregroundStyle(AppColors.tinta)
+                Text("Ordenadas por \(nearbyOrder.rawValue.lowercased()). Las notas son tus valoraciones locales.")
+                    .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.6))
+            }.padding(.horizontal, 20)
+            if let _ = locationService.location {
+                if nearbyMatches.isEmpty {
+                    Text("No hay historias de la comunidad en este radio. Prueba otro radio o categoría.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .padding(.horizontal, 20)
+                } else {
+                    LazyVStack(spacing: 16) {
+                        ForEach(nearbyMatches) { match in
+                            VStack(alignment: .leading, spacing: 7) {
+                                HStack(spacing: 12) {
+                                    Label(nearbyDistanceLabel(match.distance), systemImage: "location")
+                                    Label("\(max(0, likeCounts[match.id, default: 0]))", systemImage: "heart.fill")
+                                        .foregroundStyle(AppColors.chile)
+                                    if let rating = match.rating {
+                                        Label("\(rating)/5 · tu nota", systemImage: "star.fill")
+                                            .foregroundStyle(AppColors.oro)
+                                    } else {
+                                        Label("Sin nota", systemImage: "star").foregroundStyle(.secondary)
+                                    }
+                                }
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(AppColors.verde)
+                                .padding(.horizontal, 5)
+                                FeedPostCard(
+                                    post: match.post, likeCount: likeCounts[match.id, default: 0],
+                                    isLiked: likedPostIDs.contains(match.id), isSaved: savedPostIDs.contains(match.id),
+                                    isInJournal: memories.contains { $0.postID == match.id },
+                                    onLike: { onToggleLike(match.id) }, onSave: { toggle(match.id, in: &savedPostIDs) },
+                                    onRecord: { selectedNearbyMatch = match },
+                                    onOpenAuthor: { selectedAuthor = .author(of: match.post, in: posts) }
+                                )
+                            }
+                        }
+                    }.padding(.horizontal, 16)
+                }
+                if selectedSmartFilter == nil {
+                    if searchingVenues {
+                        ProgressView("Buscando lugares de Apple Maps…").font(.caption).padding(.horizontal, 20)
+                    }
+                    if venueSearchFailed {
+                        HStack {
+                            Text("No se pudieron consultar los lugares de Apple Maps.").font(.caption)
+                            Spacer()
+                            Button("Reintentar") { searchRevision += 1 }.font(.caption.weight(.semibold))
+                        }.padding(.horizontal, 20)
+                    }
+                    if !nearbyVenues.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("También cerca · Apple Maps")
+                                .font(.headline).foregroundStyle(AppColors.tinta).padding(.horizontal, 20)
+                            Text("Lugares sin likes ni notas de la app, ordenados por distancia.")
+                                .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 20)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 10) {
+                                    ForEach(nearbyVenues) { venue in
+                                        Button { venueDetail = venue } label: {
+                                            NearbyVenueCard(venue: venue).frame(width: 270)
+                                        }.buttonStyle(.plain)
+                                    }
+                                }.padding(.horizontal, 18)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -12,11 +12,6 @@ private enum ExplorePresentation {
     case map, list
 }
 
-private enum NearbyOrder: String, CaseIterable {
-    case likes = "Me gusta"
-    case stars = "Mi nota"
-    case distance = "Distancia"
-}
 
 struct CultureMapView: View {
     let posts: [FeedPost]
