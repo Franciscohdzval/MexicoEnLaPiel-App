@@ -47,6 +47,10 @@ struct ContributionForm: View {
     @State private var isCheckingModeration = false
     @State private var showingModerationAlert = false
     @State private var moderationMessage = ""
+    @State private var duplicateMatches: [DuplicateMatch] = []
+    @State private var duplicateCheckedKey = ""
+    @State private var duplicateError: String?
+    @State private var duplicateRetry = 0
     @FocusState private var placeSearchFocused: Bool
     private enum OriginField: Hashable { case state, municipality }
     @FocusState private var originFocus: OriginField?
@@ -56,6 +60,16 @@ struct ContributionForm: View {
     let defaultAuthorName: String
     let defaultOwnerID: String
     let onSave: (CommunityContribution) async throws -> Void
+    let onOpenExisting: (String) -> Void
+
+    private var duplicateSearchKey: String {
+        [kind.rawValue, title.trimmingCharacters(in: .whitespacesAndNewlines), region, municipality].joined(separator: "|")
+    }
+
+    private var visibleDuplicates: [DuplicateMatch] {
+        duplicateCheckedKey == duplicateSearchKey ? duplicateMatches : []
+    }
+
 
     private var canSave: Bool {
         let hasDestination = !region.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
@@ -75,6 +89,7 @@ struct ContributionForm: View {
         return !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         !details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         (kind == .place || !preparation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) &&
+        duplicateCheckedKey == duplicateSearchKey && !visibleDuplicates.contains(where: \.exact) &&
         photoData != nil && !isConvertingPhoto && selectedTags.count >= 3 &&
         hasValidScope && !isCheckingModeration &&
         ContributionModeration.textIssue(in: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation]) == nil
@@ -383,267 +398,15 @@ struct ContributionForm: View {
                     contributionHeader
                         .padding(.top, 12)
 
+                    categorySection
+
                     photoSection
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        sectionHeading("¿Qué vas a compartir?", eyebrow: "01")
-                        VStack(spacing: 0) {
-                            Picker("Categoría", selection: $kind) {
-                                ForEach(ContributionKind.allCases) { option in
-                                    Label(option.title, systemImage: option.symbol).tag(option)
-                                }
-                            }
-                            .pickerStyle(.menu)
-                            .tint(AppColors.verde)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 11)
-                            .onChange(of: kind) { _, newKind in
-                                selectedTags.removeAll()
-                                if newKind == .place {
-                                    locationScope = .single
-                                    additionalLocations.removeAll()
-                                }
-                            }
-                            HStack {
-                                Text("Palabras clave")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(AppColors.tinta)
-                                Spacer()
-                                Text("\(selectedTags.count) seleccionadas")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(selectedTags.count >= 3 ? AppColors.verde : .secondary)
-                            }
-                            .padding(.horizontal, 16)
-                            Text("Elige al menos 3 que describan tu publicación.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 16)
-                                .padding(.top, 4)
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 7)], alignment: .leading, spacing: 7) {
-                                ForEach(tagChoices) { tag in
-                                    let isSelected = selectedTags.contains(tag.title)
-                                    Button {
-                                        if isSelected { selectedTags.remove(tag.title) } else { selectedTags.insert(tag.title) }
-                                    } label: {
-                                        HStack(spacing: 5) {
-                                            Image(systemName: tag.symbol)
-                                                .font(.system(size: 13, weight: .semibold))
-                                            Text(tag.title)
-                                                .font(.caption.weight(.semibold))
-                                                .lineLimit(1)
-                                                .minimumScaleFactor(0.75)
-                                            Spacer(minLength: 0)
-                                        }
-                                        .foregroundStyle(isSelected ? AppColors.crema : AppColors.tinta.opacity(0.76))
-                                        .padding(.horizontal, 9)
-                                        .frame(minHeight: 36)
-                                        .background(isSelected ? AppColors.verde : AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.top, 10)
-                            .padding(.bottom, 12)
-                            Divider().padding(.leading, 16)
-                            TextField(titlePlaceholder, text: $title)
-                                .textInputAutocapitalization(.words)
-                                .padding(16)
-                            Divider().padding(.leading, 16)
-                            HStack(spacing: 10) {
-                                Image(systemName: "person.crop.circle.fill")
-                                    .foregroundStyle(AppColors.verde)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Se publicará en tu perfil")
-                                        .font(.caption)
-                                        .foregroundStyle(AppColors.tinta.opacity(0.55))
-                                    Text(defaultAuthorName)
-                                        .font(.subheadline.weight(.medium))
-                                        .foregroundStyle(AppColors.tinta)
-                                }
-                                Spacer()
-                            }
-                            .padding(16)
-                        }
-                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
-                    }
+                    locationSection
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        sectionHeading("De dónde viene", eyebrow: "02")
-                        VStack(spacing: 0) {
-                            if kind != .place {
-                                VStack(alignment: .leading, spacing: 9) {
-                                    Text("ALCANCE DE LA UBICACIÓN")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .tracking(1.1)
-                                        .foregroundStyle(AppColors.tinta.opacity(0.5))
-                                    Picker("Alcance", selection: $locationScope) {
-                                        ForEach(ContributionLocationScope.allCases) { scope in
-                                            Text(scope.title).tag(scope)
-                                        }
-                                    }
-                                    .pickerStyle(.segmented)
-                                    Text(locationScopeDescription)
-                                        .font(.caption)
-                                        .foregroundStyle(AppColors.tinta.opacity(0.55))
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                .padding(14)
-                                Divider().padding(.leading, 16)
-                            }
+                    detailsSection
 
-                            if kind == .place {
-                                touristPlaceSearch
-                                Divider().padding(.leading, 16)
-                            }
-                            if kind != .place && locationScope == .regional {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    ForEach(MexicoMacroregion.allCases) { area in
-                                        Button {
-                                            if selectedRegions.contains(area) { selectedRegions.remove(area) }
-                                            else { selectedRegions.insert(area) }
-                                        } label: {
-                                            HStack(spacing: 12) {
-                                                Image(systemName: "map")
-                                                    .foregroundStyle(AppColors.chile)
-                                                Text("En el \(area.title.lowercased()) de México")
-                                                    .font(.subheadline.weight(.semibold))
-                                                    .foregroundStyle(AppColors.tinta)
-                                                Spacer()
-                                                Image(systemName: selectedRegions.contains(area) ? "checkmark.circle.fill" : "circle")
-                                                    .foregroundStyle(selectedRegions.contains(area) ? AppColors.verde : .secondary)
-                                            }
-                                            .padding(12)
-                                            .background(AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 13))
-                                        }
-                                        .buttonStyle(.plain)
-                                        .accessibilityAddTraits(selectedRegions.contains(area) ? [.isSelected] : [])
-                                    }
-                                    Text("Puedes elegir varias regiones. El mapa mostrará zonas aproximadas.")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                .padding(16)
-                            } else if kind == .place || locationScope != .nationwide {
-                                originLocationSearch
-                                Divider().padding(.leading, 16)
-                                Button { showingMapPicker = true } label: {
-                                    HStack(spacing: 12) {
-                                        Image(systemName: "map")
-                                            .font(.system(size: 17, weight: .medium))
-                                            .foregroundStyle(AppColors.chile)
-                                            .frame(width: 24)
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text(latitude == nil ? (kind == .place ? "Marcar punto turístico" : "Marcar esta ubicación") : "Ubicación principal marcada")
-                                                .font(.subheadline.weight(.semibold))
-                                                .foregroundStyle(AppColors.tinta)
-                                            Text(kind == .place ? "Un solo punto para este lugar" : "Este punto aparecerá en el mapa")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                        Spacer()
-                                        Image(systemName: latitude == nil ? "arrow.up.right" : "checkmark.circle.fill")
-                                            .foregroundStyle(latitude == nil ? AppColors.chile : AppColors.verde)
-                                    }
-                                    .padding(16)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-
-                                if kind == .place && latitude == nil {
-                                    Text("Comparte solo sitios visitables: monumentos, museos, paisajes o atractivos culturales.")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .padding(.horizontal, 16)
-                                        .padding(.bottom, 12)
-                                }
-
-                                if kind != .place && locationScope == .multiple {
-                                    VStack(alignment: .leading, spacing: 9) {
-                                        ForEach(additionalLocations) { location in
-                                            HStack(spacing: 8) {
-                                                Image(systemName: "mappin.circle.fill").foregroundStyle(AppColors.verde)
-                                                Text(location.displayName).font(.caption.weight(.medium)).foregroundStyle(AppColors.tinta)
-                                                Spacer(minLength: 0)
-                                                Button {
-                                                    additionalLocations.removeAll { $0.id == location.id }
-                                                } label: {
-                                                    Image(systemName: "xmark.circle.fill").foregroundStyle(AppColors.tinta.opacity(0.42))
-                                                }
-                                                .buttonStyle(.plain)
-                                                .accessibilityLabel("Quitar ubicación")
-                                            }
-                                        }
-                                        Button { showingAdditionalLocationEditor = true } label: {
-                                            Label("Añadir otra ubicación", systemImage: "plus.circle.fill")
-                                                .font(.subheadline.weight(.semibold))
-                                                .foregroundStyle(AppColors.verde)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                    .padding(.horizontal, 16)
-                                    .padding(.top, 5)
-                                    .padding(.bottom, 14)
-                                } else if kind != .place && latitude == nil {
-                                    Text("Marca el punto donde se encuentra este platillo o bebida.")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .padding(.horizontal, 16)
-                                        .padding(.bottom, 14)
-                                }
-                            } else {
-                                Label("Este platillo o bebida se mostrará como disponible en todo México.", systemImage: "map.fill")
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(AppColors.verde)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .padding(16)
-                            }
-                        }
-                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
-                    }
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        sectionHeading(kind == .place ? "La historia" : "Historia y recuerdos", eyebrow: "03")
-                        TextEditor(text: $details)
-                            .scrollContentBackground(.hidden)
-                            .frame(minHeight: 140)
-                            .padding(12)
-                            .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
-                            .overlay(alignment: .topLeading) {
-                                if details.isEmpty {
-                                    Text(detailsPlaceholder)
-                                        .font(.body)
-                                        .foregroundStyle(.tertiary)
-                                        .padding(.horizontal, 17)
-                                        .padding(.vertical, 20)
-                                        .allowsHitTesting(false)
-                                }
-                            }
-                    }
-
-                    if kind != .place {
-                        VStack(alignment: .leading, spacing: 12) {
-                            sectionHeading("Preparación", eyebrow: "04")
-                            Text("Comparte brevemente los ingredientes y los pasos principales.")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            TextEditor(text: $preparation)
-                                .scrollContentBackground(.hidden)
-                                .frame(minHeight: 140)
-                                .padding(12)
-                                .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
-                                .overlay(alignment: .topLeading) {
-                                    if preparation.isEmpty {
-                                        Text("Ingredientes, cantidades y pasos breves…")
-                                            .font(.body).foregroundStyle(.tertiary)
-                                            .padding(.horizontal, 17).padding(.vertical, 20)
-                                            .allowsHitTesting(false)
-                                    }
-                                }
-                        }
-                    }
+                    preparationSection
 
                     ModerationNotice(fields: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation])
 
@@ -690,6 +453,24 @@ struct ContributionForm: View {
             .sheet(isPresented: $showingAdditionalLocationEditor) {
                 AdditionalLocationEditor { location in
                     additionalLocations.append(location)
+                }
+            }
+            .task(id: duplicateSearchKey + "|" + String(duplicateRetry)) {
+                duplicateCheckedKey = ""
+                duplicateMatches = []
+                duplicateError = nil
+                let key = duplicateSearchKey
+                let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard name.count >= 3 else { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(350))
+                    let matches = try await RemoteCommunity.shared.similarPosts(kind: kind, title: name,
+                                                                                 region: region, municipality: municipality)
+                    guard !Task.isCancelled, key == duplicateSearchKey else { return }
+                    duplicateMatches = matches
+                    duplicateCheckedKey = key
+                } catch {
+                    if !Task.isCancelled && key == duplicateSearchKey { duplicateError = error.localizedDescription }
                 }
             }
             .onChange(of: selectedPhoto) { _, item in
@@ -798,6 +579,328 @@ struct ContributionForm: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(AgaveEmblem.jade.opacity(0.28), lineWidth: 1)
                 .allowsHitTesting(false)
+        }
+    }
+
+    @ViewBuilder private var locationSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("De dónde viene", eyebrow: "02")
+            VStack(spacing: 0) {
+                if kind != .place {
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("ALCANCE DE LA UBICACIÓN")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.1)
+                            .foregroundStyle(AppColors.tinta.opacity(0.5))
+                        Picker("Alcance", selection: $locationScope) {
+                            ForEach(ContributionLocationScope.allCases) { scope in
+                                Text(scope.title).tag(scope)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        Text(locationScopeDescription)
+                            .font(.caption)
+                            .foregroundStyle(AppColors.tinta.opacity(0.55))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(14)
+                    Divider().padding(.leading, 16)
+                }
+
+                if kind == .place {
+                    touristPlaceSearch
+                    Divider().padding(.leading, 16)
+                }
+                if kind != .place && locationScope == .regional {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(MexicoMacroregion.allCases) { area in
+                            Button {
+                                if selectedRegions.contains(area) { selectedRegions.remove(area) }
+                                else { selectedRegions.insert(area) }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "map")
+                                        .foregroundStyle(AppColors.chile)
+                                    Text("En el \(area.title.lowercased()) de México")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(AppColors.tinta)
+                                    Spacer()
+                                    Image(systemName: selectedRegions.contains(area) ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(selectedRegions.contains(area) ? AppColors.verde : .secondary)
+                                }
+                                .padding(12)
+                                .background(AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 13))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selectedRegions.contains(area) ? [.isSelected] : [])
+                        }
+                        Text("Puedes elegir varias regiones. El mapa mostrará zonas aproximadas.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(16)
+                } else if kind == .place || locationScope != .nationwide {
+                    originLocationSearch
+                    Divider().padding(.leading, 16)
+                    Button { showingMapPicker = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "map")
+                                .font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(AppColors.chile)
+                                .frame(width: 24)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(latitude == nil ? (kind == .place ? "Marcar punto turístico" : "Marcar esta ubicación") : "Ubicación principal marcada")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(AppColors.tinta)
+                                Text(kind == .place ? "Un solo punto para este lugar" : "Este punto aparecerá en el mapa")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: latitude == nil ? "arrow.up.right" : "checkmark.circle.fill")
+                                .foregroundStyle(latitude == nil ? AppColors.chile : AppColors.verde)
+                        }
+                        .padding(16)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if kind == .place && latitude == nil {
+                        Text("Comparte solo sitios visitables: monumentos, museos, paisajes o atractivos culturales.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 12)
+                    }
+
+                    if kind != .place && locationScope == .multiple {
+                        VStack(alignment: .leading, spacing: 9) {
+                            ForEach(additionalLocations) { location in
+                                HStack(spacing: 8) {
+                                    Image(systemName: "mappin.circle.fill").foregroundStyle(AppColors.verde)
+                                    Text(location.displayName).font(.caption.weight(.medium)).foregroundStyle(AppColors.tinta)
+                                    Spacer(minLength: 0)
+                                    Button {
+                                        additionalLocations.removeAll { $0.id == location.id }
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill").foregroundStyle(AppColors.tinta.opacity(0.42))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Quitar ubicación")
+                                }
+                            }
+                            Button { showingAdditionalLocationEditor = true } label: {
+                                Label("Añadir otra ubicación", systemImage: "plus.circle.fill")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(AppColors.verde)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 5)
+                        .padding(.bottom, 14)
+                    } else if kind != .place && latitude == nil {
+                        Text("Marca el punto donde se encuentra este platillo o bebida.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 14)
+                    }
+                } else {
+                    Label("Este platillo o bebida se mostrará como disponible en todo México.", systemImage: "map.fill")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppColors.verde)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(16)
+                }
+            }
+            .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
+        }
+    }
+
+    @ViewBuilder private var detailsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading(kind == .place ? "La historia" : "Historia y recuerdos", eyebrow: "03")
+            TextEditor(text: $details)
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: 140)
+                .padding(12)
+                .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
+                .overlay(alignment: .topLeading) {
+                    if details.isEmpty {
+                        Text(detailsPlaceholder)
+                            .font(.body)
+                            .foregroundStyle(.tertiary)
+                            .padding(.horizontal, 17)
+                            .padding(.vertical, 20)
+                            .allowsHitTesting(false)
+                    }
+                }
+        }
+    }
+
+    @ViewBuilder private var categorySection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("¿Qué vas a compartir?", eyebrow: "01")
+            VStack(spacing: 0) {
+                Picker("Categoría", selection: $kind) {
+                    ForEach(ContributionKind.allCases) { option in
+                        Label(option.title, systemImage: option.symbol).tag(option)
+                    }
+                }
+                .pickerStyle(.menu)
+                .tint(AppColors.verde)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .onChange(of: kind) { _, newKind in
+                    selectedTags.removeAll()
+                    if newKind == .place {
+                        locationScope = .single
+                        additionalLocations.removeAll()
+                    }
+                }
+                Divider().padding(.leading, 16)
+                TextField(titlePlaceholder, text: $title)
+                    .textInputAutocapitalization(.words)
+                    .padding(16)
+                duplicateSuggestions.padding(.horizontal, 12)
+                HStack {
+                    Text("Palabras clave")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppColors.tinta)
+                    Spacer()
+                    Text("\(selectedTags.count) seleccionadas")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(selectedTags.count >= 3 ? AppColors.verde : .secondary)
+                }
+                .padding(.horizontal, 16)
+                Text("Elige al menos 3 que describan tu publicación.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 4)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 7)], alignment: .leading, spacing: 7) {
+                    ForEach(tagChoices) { tag in
+                        let isSelected = selectedTags.contains(tag.title)
+                        Button {
+                            if isSelected { selectedTags.remove(tag.title) } else { selectedTags.insert(tag.title) }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: tag.symbol)
+                                    .font(.system(size: 13, weight: .semibold))
+                                Text(tag.title)
+                                    .font(.caption.weight(.semibold))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.75)
+                                Spacer(minLength: 0)
+                            }
+                            .foregroundStyle(isSelected ? AppColors.crema : AppColors.tinta.opacity(0.76))
+                            .padding(.horizontal, 9)
+                            .frame(minHeight: 36)
+                            .background(isSelected ? AppColors.verde : AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 12)
+                Divider().padding(.leading, 16)
+                HStack(spacing: 10) {
+                    Image(systemName: "person.crop.circle.fill")
+                        .foregroundStyle(AppColors.verde)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Se publicará en tu perfil")
+                            .font(.caption)
+                            .foregroundStyle(AppColors.tinta.opacity(0.55))
+                        Text(defaultAuthorName)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(AppColors.tinta)
+                    }
+                    Spacer()
+                }
+                .padding(16)
+            }
+            .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
+        }
+    }
+
+    @ViewBuilder private var preparationSection: some View {
+        if kind != .place {
+            VStack(alignment: .leading, spacing: 12) {
+                sectionHeading("Preparación", eyebrow: "04")
+                Text("Comparte brevemente los ingredientes y los pasos principales.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                TextEditor(text: $preparation)
+                    .scrollContentBackground(.hidden)
+                    .frame(minHeight: 140)
+                    .padding(12)
+                    .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
+                    .overlay(alignment: .topLeading) {
+                        if preparation.isEmpty {
+                            Text("Ingredientes, cantidades y pasos breves…")
+                                .font(.body).foregroundStyle(.tertiary)
+                                .padding(.horizontal, 17).padding(.vertical, 20)
+                                .allowsHitTesting(false)
+                        }
+                    }
+            }
+        }
+    }
+
+    @ViewBuilder private var duplicateSuggestions: some View {
+        if !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            title.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 {
+            Text("Escribe al menos 3 caracteres para buscar coincidencias.")
+                .font(.caption).foregroundStyle(.secondary)
+                .padding(.bottom, 8)
+        } else if title.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 {
+            if let duplicateError {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("No se pudieron comprobar las publicaciones existentes.").font(.footnote)
+                    Button("Reintentar") { duplicateRetry += 1 }.font(.footnote.weight(.semibold))
+                    Text(duplicateError).font(.caption2).foregroundStyle(.secondary)
+                }
+                .foregroundStyle(AppColors.tinta)
+            } else if duplicateCheckedKey == duplicateSearchKey && !visibleDuplicates.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label(visibleDuplicates.contains(where: \.exact) ? "Este elemento ya existe" : "Publicaciones parecidas",
+                          systemImage: "magnifyingglass")
+                        .font(.subheadline.weight(.semibold))
+                    Text("Abre la publicación para comentar o registrar tu experiencia.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    ForEach(visibleDuplicates) { match in
+                        Button {
+                            onOpenExisting(match.id)
+                            dismiss()
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(match.title).font(.subheadline.weight(.semibold))
+                                    Text([match.municipality, match.region].filter { !$0.isEmpty }.joined(separator: ", "))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                            }
+                            .foregroundStyle(AppColors.tinta)
+                            .padding(12)
+                            .background(AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if visibleDuplicates.contains(where: \.exact) {
+                        Text("Para evitar duplicados, usa la publicación existente. Si es un elemento diferente, añade al nombre su característica distintiva.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20))
+            }
         }
     }
 

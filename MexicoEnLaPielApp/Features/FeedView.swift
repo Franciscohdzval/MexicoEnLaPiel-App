@@ -1366,7 +1366,7 @@ struct MexicaGlyphPattern: View {
     }
 }
 
-private struct FeedDiscoveryDetail: View {
+struct FeedDiscoveryDetail: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("community.comments.v1") private var commentsData = Data()
     @AppStorage("userProfile.name") private var profileName = ""

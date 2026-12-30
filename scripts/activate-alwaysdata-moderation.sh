@@ -24,7 +24,7 @@ fi
 echo "Huella verificada. Introduce la contraseña SSH de Alwaysdata."
 ssh -M -S "$socket" -fN -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
   -o UserKnownHostsFile="$known" -o PreferredAuthentications=password,keyboard-interactive "mexicoenlapiel@$host"
-tar -czf - backend/server.py backend/schema.sql backend/admin.py backend/alwaysdata_moderator.py |
+tar -czf - backend/server.py backend/schema.sql backend/admin.py backend/alwaysdata_moderator.py backend/duplicates.py |
   ssh -S "$socket" -o ControlMaster=no "mexicoenlapiel@$host" 'set -eu
     cd "$HOME/mexico-app"
     test -f alwaysdata_wsgi.py

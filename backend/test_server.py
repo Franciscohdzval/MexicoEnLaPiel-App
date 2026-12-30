@@ -26,7 +26,8 @@ class CommunityTests(unittest.TestCase):
 
     def call(self, method, path, body=None, token=None):
         data = json.dumps(body).encode() if body is not None else b""
-        env = {"REQUEST_METHOD": method, "PATH_INFO": path, "CONTENT_LENGTH": str(len(data)),
+        path, _, query = path.partition("?")
+        env = {"REQUEST_METHOD": method, "PATH_INFO": path, "QUERY_STRING": query, "CONTENT_LENGTH": str(len(data)),
                "wsgi.input": io.BytesIO(data), "REMOTE_ADDR": "127.0.0.1"}
         if token:
             env["HTTP_AUTHORIZATION"] = "Bearer " + token
@@ -76,6 +77,39 @@ class CommunityTests(unittest.TestCase):
         with closing(server.connect()) as db, db:
             db.execute("DELETE FROM moderators WHERE user_id=?", (admin_id,))
         self.assertEqual(self.call("GET", root, token=admin)[0], 403)
+
+    def test_duplicate_names_and_private_pending(self):
+        from .duplicates import title_key
+        self.assertEqual(title_key("Quesadillas de pollo"), title_key("quesadillas con pollo"))
+        self.assertEqual(title_key("Quesadilla de pollo"), title_key("quesadillas con pollo"))
+        self.assertNotEqual(title_key("quesadillas sin pollo"), title_key("quesadillas con pollo"))
+        author, _ = self.register(1)
+        other, _ = self.register(2)
+        body = dict(self.post_body(), kind="recipe", title="Quesadillas de pollo", preparation="Cocinar y servir.")
+        status, result = self.call("POST", "/v1/posts", body, author)
+        self.assertEqual(status, 201, result)
+        self.assertEqual(self.call("POST", "/v1/posts", dict(body, title="Quesadillas con pollo"), other)[0], 409)
+        from urllib.parse import urlencode
+        query = urlencode({"kind": "recipe", "title": "quesadillas con pollo"})
+        self.assertEqual(self.call("GET", "/v1/posts/similar?" + query, token=other)[1]["matches"], [])
+        self.assertTrue(self.call("GET", "/v1/posts/similar?" + query, token=author)[1]["matches"][0]["exact"])
+        with closing(server.connect()) as db, db:
+            db.execute("UPDATE posts SET status='published' WHERE id=?", (result["post"]["id"],))
+        self.assertTrue(self.call("GET", "/v1/posts/similar?" + query, token=other)[1]["matches"][0]["exact"])
+        self.assertEqual(self.call("POST", "/v1/posts", dict(body, title="Quesadillas con queso"), other)[0], 201)
+
+    def test_duplicate_places_are_scoped_to_city(self):
+        token, _ = self.register(1)
+        body = self.post_body()
+        self.assertEqual(self.call("POST", "/v1/posts", body, token)[0], 201)
+        self.assertEqual(self.call("POST", "/v1/posts", dict(body, title="Museo de textiles"), token)[0], 201)
+        self.assertEqual(self.call("POST", "/v1/posts", dict(body, municipality="Mérida", region="Yucatán"), token)[0], 201)
+        self.assertEqual(self.call("POST", "/v1/posts", body, token)[0], 409)
+
+    def test_builtin_duplicate(self):
+        token, _ = self.register(1)
+        body = dict(self.post_body(), kind="drink", title="Chocolate de agua", preparation="Batir y servir.")
+        self.assertEqual(self.call("POST", "/v1/posts", body, token)[0], 409)
 
     def test_auth_and_private_state(self):
         token, _ = self.register(1)

@@ -18,7 +18,7 @@ if [ "$actual" != "$expected" ]; then
   exit 1
 fi
 echo "Huella verificada. Introduce tu contraseña SSH cuando se solicite."
-tar -czf - backend/server.py backend/schema.sql backend/admin.py backend/alwaysdata_moderator.py |
+tar -czf - backend/server.py backend/schema.sql backend/admin.py backend/alwaysdata_moderator.py backend/duplicates.py |
   ssh -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
     -o UserKnownHostsFile="$known_hosts" -o PreferredAuthentications=password,keyboard-interactive \
     "$account@$host" 'set -eu

@@ -104,6 +104,16 @@ private struct AuthResponse: Decodable { let token: String; let user: RemoteUser
 private struct MeResponse: Decodable { let user: RemoteUser; let state: [String: String]? }
 private struct PostsResponse: Decodable { let posts: [RemotePost] }
 private struct PostResponse: Decodable { let post: RemotePost }
+struct DuplicateMatch: Decodable, Identifiable {
+    let id: String
+    let kind: String
+    let title: String
+    let region: String
+    let municipality: String
+    let status: String
+    let exact: Bool
+}
+private struct DuplicateResponse: Decodable { let matches: [DuplicateMatch] }
 private struct EngagementResponse: Decodable { let counts: [String: Int]; let liked: [String] }
 struct RemotePerson: Decodable, Identifiable {
     let id: String
@@ -344,6 +354,23 @@ final class RemoteCommunity: ObservableObject {
                         "saved": (d.data(forKey: "saved.postIDs.v1") ?? Data()).base64EncodedString()]
             _ = try? await request("/v1/me/state", method: "PUT", body: body)
         }
+    }
+
+    func similarPosts(kind: ContributionKind, title: String, region: String, municipality: String) async throws -> [DuplicateMatch] {
+        let data = try await request("/v1/posts/similar", query: [
+            URLQueryItem(name: "kind", value: kind.rawValue),
+            URLQueryItem(name: "title", value: title),
+            URLQueryItem(name: "region", value: region),
+            URLQueryItem(name: "municipality", value: municipality)
+        ])
+        return try JSONDecoder().decode(DuplicateResponse.self, from: data).matches
+    }
+
+    func existingPost(_ id: String) async throws -> FeedPost {
+        if let post = posts.first(where: { $0.id == id }) { return post }
+        let response = try await json(PostResponse.self, "/v1/posts/\(id)")
+        let image = try? await request("/v1/posts/\(id)/image")
+        return FeedPost(remote: response.post, image: image)
     }
 
     func publish(_ contribution: CommunityContribution) async throws {

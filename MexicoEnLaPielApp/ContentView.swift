@@ -30,6 +30,8 @@ struct ContentView: View {
 
     @State private var selectedTab: MainTab = .feed
     @State private var showingContributionForm = false
+    @State private var suggestedPostID: String?
+    @State private var suggestedPost: FeedPost?
     @State private var showingProfile = false
     @State private var openedSharedProfile: SharedCultureProfile?
     @State private var profileImportFailed = false
@@ -184,11 +186,19 @@ struct ContentView: View {
         } message: {
             Text("Comprueba que el archivo sea un perfil válido de México en la Piel.")
         }
-        .sheet(isPresented: $showingContributionForm) {
-            ContributionForm(defaultAuthorName: profileName, defaultOwnerID: profileID) { contribution in
+        .sheet(isPresented: $showingContributionForm, onDismiss: openSuggestedPost) {
+            ContributionForm(defaultAuthorName: profileName, defaultOwnerID: profileID, onSave: { contribution in
                 try await community.publish(contribution)
                 selectedTab = .feed
-            }
+            }, onOpenExisting: { id in
+                suggestedPostID = id
+            })
+        }
+        .sheet(item: $suggestedPost) { post in
+            FeedDiscoveryDetail(post: post, likes: engagement.likeCounts[post.id, default: 0],
+                                isLiked: engagement.likedPostIDs.contains(post.id),
+                                existing: journalEntries.first { $0.postID == post.id },
+                                onLike: { toggleLike(post.id) }, onRecordExperience: saveMemory)
         }
         .sheet(isPresented: $showingCommunityAccount, onDismiss: {
             if continueAfterCommunityLogin && community.user != nil {
@@ -313,6 +323,19 @@ struct ContentView: View {
             ProfileTabView(posts: posts, savedPostIDs: savedPostIDs, onEditProfile: openProfile, onAdd: requestContribution, onSignOut: signOut, onRecordExperience: saveMemory)
                 .tabItem { Label("Perfil", systemImage: "person.crop.circle") }
                 .tag(MainTab.profile)
+        }
+    }
+
+    private func openSuggestedPost() {
+        guard let id = suggestedPostID else { return }
+        suggestedPostID = nil
+        if let post = posts.first(where: { $0.id == id }) {
+            suggestedPost = post
+        } else {
+            Task {
+                do { suggestedPost = try await community.existingPost(id) }
+                catch { communityError = error.localizedDescription }
+            }
         }
     }
 

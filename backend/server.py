@@ -8,6 +8,7 @@ import os
 import re
 import secrets
 from .database import open_database, using_postgres, IntegrityError
+from .duplicates import candidates as duplicate_candidates, lock_identity
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -410,6 +411,19 @@ def route(env, db):
             db.execute("INSERT INTO moderation_decisions VALUES(?,?,?,?,?)",
                        (uid(), post_id, reviewer["id"], decision, int(time.time())))
             return 200, {"ok": True}
+    if path == "/v1/posts/similar" and method == "GET":
+        user = authenticated(db, env)
+        params = parse_qs(env.get("QUERY_STRING", ""))
+        kind = clean(params.get("kind", [""])[0], 20)
+        title = clean(params.get("title", [""])[0], 120)
+        region = clean(params.get("region", [""])[0], 100)
+        municipality = clean(params.get("municipality", [""])[0], 100)
+        if kind not in ("recipe", "drink", "place"):
+            raise APIError(400, "Categoría inválida.")
+        if len(title) < 3:
+            return 200, {"matches": []}
+        limit(db, "similar:" + user["id"], 120, 60)
+        return 200, {"matches": duplicate_candidates(db, kind, title, region, municipality, user["id"])}
     if path == "/v1/posts" and method == "GET":
         rows = db.execute("SELECT * FROM posts WHERE builtin=0 AND (status='published' OR user_id=?) "
                           "ORDER BY created DESC LIMIT 300", (viewer["id"] if viewer else "",)).fetchall()
@@ -419,6 +433,11 @@ def route(env, db):
         user = authenticated(db, env)
         limit(db, "post:" + user["id"], 20, 3600)
         payload = validate_post(body)
+        lock_identity(db, payload["kind"], payload["title"], payload["region"], payload["municipality"], using_postgres())
+        matches = duplicate_candidates(db, payload["kind"], payload["title"], payload["region"],
+                                       payload["municipality"], user["id"], include_private=True)
+        if any(match["exact"] for match in matches):
+            raise APIError(409, "Este elemento ya existe o está en revisión. Busca la publicación existente para aportar un comentario.")
         image = image_bytes(body.get("photo", ""))
         post_id = uid()
         db.execute("INSERT INTO posts(id,user_id,payload,image,status,created) VALUES(?,?,?,?,?,?)",
@@ -430,6 +449,11 @@ def route(env, db):
         liked = [r[0] for r in db.execute("SELECT post_id FROM likes WHERE user_id=?", (viewer["id"],))] if viewer else []
         return 200, {"counts": counts, "liked": liked}
     match = re.fullmatch(r"/v1/posts/([^/]+)", path)
+    if match and method == "GET":
+        row = db.execute("SELECT * FROM posts WHERE id=? AND builtin=0", (match.group(1),)).fetchone()
+        if not row or (row["status"] != "published" and (not viewer or row["user_id"] != viewer["id"])):
+            raise APIError(404, "Publicación no disponible.")
+        return 200, {"post": post_json(db, row, viewer)}
     if match and method == "DELETE":
         user = authenticated(db, env)
         row = db.execute("SELECT user_id,builtin FROM posts WHERE id=?", (match.group(1),)).fetchone()
