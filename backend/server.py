@@ -27,7 +27,7 @@ BAD = {"puta", "puto", "mierda", "pendejo", "pendeja", "cabron", "chingar", "chi
        "shit", "bitch", "asshole", "cunt"}
 # Keep original presets valid for older app builds.
 AVATAR_PRESETS = ("mapache", "guajolote", "aguila", "tlacuache", "coyote", "ajolote",
-                  "agave", "talavera", "sol", "jaguar", "cacao", "monarca")
+                  "agave", "talavera", "sol", "jaguar", "cacao", "monarca", "colibri", "xolo")
 BUILTINS = ("mole-poblano", "cochinita-pibil", "oaxaca", "bacalar", "agua-jamaica", "chocolate-agua")
 
 

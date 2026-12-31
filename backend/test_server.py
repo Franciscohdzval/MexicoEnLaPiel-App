@@ -113,7 +113,7 @@ class CommunityTests(unittest.TestCase):
         status, result = self.call("PATCH", "/v1/me", {"avatar_preset": "mapache"}, author)
         self.assertEqual(status, 200, result)
         self.assertEqual(result["user"]["avatar_preset"], "mapache")
-        for preset in ("guajolote", "aguila", "tlacuache", "coyote", "ajolote"):
+        for preset in ("guajolote", "aguila", "tlacuache", "coyote", "ajolote", "colibri", "jaguar", "xolo", "monarca"):
             status, result = self.call("PATCH", "/v1/me", {"avatar_preset": preset}, author)
             self.assertEqual(status, 200, result)
             self.assertEqual(result["user"]["avatar_preset"], preset)

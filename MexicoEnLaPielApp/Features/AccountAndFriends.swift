@@ -392,8 +392,17 @@ struct InviteFriendsSheet: View {
 
 enum MexicanAvatarPreset: String, CaseIterable, Identifiable {
     case mapache, guajolote, aguila, tlacuache, coyote, ajolote
+    case colibri, jaguar, xolo, monarca
     var id: String { rawValue }
-    var title: String { self == .aguila ? "Águila" : rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .aguila: return "Águila"
+        case .colibri: return "Colibrí"
+        case .xolo: return "Xoloitzcuintle"
+        case .monarca: return "Mariposa monarca"
+        default: return rawValue.capitalized
+        }
+    }
     var artwork: String { "AnimalAvatar" + rawValue.capitalized }
 
     static func resolve(_ value: String?) -> Self {
