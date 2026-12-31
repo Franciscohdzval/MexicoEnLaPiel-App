@@ -342,6 +342,9 @@ final class RemoteCommunity: ObservableObject {
 
     func refresh() async {
         guard let currentToken = token, sessionState == .signedIn else { return }
+        if UserDefaults.standard.bool(forKey: "userProfile.avatarDirty") {
+            try? await syncProfile()
+        }
         do {
             let remote = try await json(PostsResponse.self, "/v1/posts")
             let engagement = try await json(EngagementResponse.self, "/v1/engagement")
@@ -418,12 +421,15 @@ final class RemoteCommunity: ObservableObject {
         d.set(user.city, forKey: "userProfile.city")
         d.set(user.website, forKey: "userProfile.website")
         d.set(user.email, forKey: "userProfile.email")
+        // Keep a locally selected avatar until the server confirms it.
+        if d.bool(forKey: "userProfile.avatarDirty") { return }
         d.set(user.avatar_preset ?? "mapache", forKey: "userProfile.avatarPreset")
         if user.avatar_preset != "photo" { d.removeObject(forKey: "userProfile.avatar") }
     }
 
     private func refreshOwnAvatar() async {
-        guard let current = user, current.avatar_preset == "photo" else { return }
+        guard !UserDefaults.standard.bool(forKey: "userProfile.avatarDirty"),
+              let current = user, current.avatar_preset == "photo" else { return }
         guard let data = try? await request("/v1/users/\(current.id)/avatar"),
               user?.id == current.id, user?.avatar_version == current.avatar_version else { return }
         UserDefaults.standard.set(data, forKey: "userProfile.avatar")
@@ -457,8 +463,20 @@ final class RemoteCommunity: ObservableObject {
                 body["avatar_photo"] = (d.data(forKey: "userProfile.avatar") ?? Data()).base64EncodedString()
             }
         }
-        let response = try await json(MeResponse.self, "/v1/me", method: "PATCH", body: body)
-        d.removeObject(forKey: "userProfile.avatarDirty")
+        let response: MeResponse
+        do {
+            response = try await json(MeResponse.self, "/v1/me", method: "PATCH", body: body)
+            d.removeObject(forKey: "userProfile.avatarDirty")
+        } catch {
+            let failure = error as NSError
+            // Older servers do not recognize the animal presets. Save other
+            // profile fields and retry the avatar when the server is updated.
+            guard body["avatar_preset"] != nil, failure.domain == "MexicoCommunity",
+                  failure.code == 400, failure.localizedDescription == "Avatar inválido." else { throw error }
+            body.removeValue(forKey: "avatar_preset")
+            body.removeValue(forKey: "avatar_photo")
+            response = try await json(MeResponse.self, "/v1/me", method: "PATCH", body: body)
+        }
         user = response.user
         applyProfile(response.user)
     }

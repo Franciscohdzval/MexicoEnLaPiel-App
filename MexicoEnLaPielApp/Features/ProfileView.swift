@@ -436,6 +436,7 @@ struct ProfileTabView: View {
     @AppStorage("userProfile.website") private var website = ""
     @AppStorage("userProfile.avatar") private var avatar = Data()
     @AppStorage("userProfile.avatarPreset") private var avatarPreset = "mapache"
+    @AppStorage("userProfile.avatarDirty") private var avatarPendingSync = false
     @AppStorage("userProfile.id") private var ownerID = ""
     @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
     @State private var section: ProfileSection = .posts
@@ -483,6 +484,12 @@ struct ProfileTabView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     identityHeader
+
+                    if avatarPendingSync {
+                        Label("Avatar guardado en este dispositivo. La sincronización con la comunidad está pendiente.", systemImage: "arrow.triangle.2.circlepath")
+                            .font(.footnote)
+                            .foregroundStyle(AppColors.tinta.opacity(0.7))
+                    }
 
                     if RemoteCommunity.shared.user == nil {
                         NavigationLink {
