@@ -25,7 +25,9 @@ BAD = {"puta", "puto", "mierda", "pendejo", "pendeja", "cabron", "chingar", "chi
        "ojete", "pinche", "mamon", "mamadas", "maricon", "imbecil", "estupido", "idiota",
        "porno", "pornografia", "putain", "merde", "connard", "salope", "fuck", "fucking",
        "shit", "bitch", "asshole", "cunt"}
-AVATAR_PRESETS = ("agave", "talavera", "sol", "jaguar", "cacao", "monarca")
+# Keep original presets valid for older app builds.
+AVATAR_PRESETS = ("mapache", "guajolote", "aguila", "tlacuache", "coyote", "ajolote",
+                  "agave", "talavera", "sol", "jaguar", "cacao", "monarca")
 BUILTINS = ("mole-poblano", "cochinita-pibil", "oaxaca", "bacalar", "agua-jamaica", "chocolate-agua")
 
 
@@ -112,7 +114,7 @@ def public_user(row):
 def avatar_info(db, user_id, own=False):
     row = db.execute("SELECT preset,image,pending_image FROM user_avatars WHERE user_id=?", (user_id,)).fetchone()
     if not row:
-        return {"avatar_preset": "agave", "avatar_version": "", "avatar_pending": False}
+        return {"avatar_preset": "mapache", "avatar_version": "", "avatar_pending": False}
     image = row["pending_image"] if own and row["pending_image"] else row["image"]
     preset = "photo" if own and row["pending_image"] else row["preset"]
     return {"avatar_preset": preset, "avatar_version": hashlib.sha256(bytes(image)).hexdigest()[:16] if image else "",
@@ -133,7 +135,7 @@ def save_avatar(db, user_id, body):
             output = io.BytesIO()
             photo.save(output, "JPEG", quality=86, optimize=True)
             image = output.getvalue()
-        db.execute("INSERT INTO user_avatars(user_id,preset,pending_image) VALUES(?,'agave',?) "
+        db.execute("INSERT INTO user_avatars(user_id,preset,pending_image) VALUES(?,'mapache',?) "
                    "ON CONFLICT(user_id) DO UPDATE SET pending_image=excluded.pending_image", (user_id, image))
     elif preset in AVATAR_PRESETS:
         db.execute("INSERT INTO user_avatars(user_id,preset) VALUES(?,?) ON CONFLICT(user_id) "

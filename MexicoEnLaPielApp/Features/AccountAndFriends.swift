@@ -391,110 +391,24 @@ struct InviteFriendsSheet: View {
 }
 
 enum MexicanAvatarPreset: String, CaseIterable, Identifiable {
-    case agave, talavera, sol, jaguar, cacao, monarca
+    case mapache, guajolote, aguila, tlacuache, coyote, ajolote
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
-    var base: Color {
-        switch self {
-        case .agave: return Color(red: 0.06, green: 0.24, blue: 0.22)
-        case .talavera: return Color(red: 0.10, green: 0.18, blue: 0.39)
-        case .sol: return Color(red: 0.40, green: 0.17, blue: 0.14)
-        case .jaguar: return Color(red: 0.27, green: 0.16, blue: 0.31)
-        case .cacao: return Color(red: 0.29, green: 0.17, blue: 0.15)
-        case .monarca: return Color(red: 0.38, green: 0.13, blue: 0.22)
-        }
-    }
-    var ink: Color {
-        switch self {
-        case .agave: return Color(red: 0.49, green: 0.82, blue: 0.70)
-        case .talavera: return Color(red: 0.66, green: 0.77, blue: 0.98)
-        case .sol: return Color(red: 0.98, green: 0.73, blue: 0.39)
-        case .jaguar: return Color(red: 0.94, green: 0.68, blue: 0.40)
-        case .cacao: return Color(red: 0.93, green: 0.65, blue: 0.43)
-        case .monarca: return Color(red: 1.0, green: 0.67, blue: 0.33)
-        }
+    var title: String { self == .aguila ? "Águila" : rawValue.capitalized }
+    var artwork: String { "AnimalAvatar" + rawValue.capitalized }
+
+    static func resolve(_ value: String?) -> Self {
+        guard let value else { return .mapache }
+        return Self(rawValue: value) ?? .mapache
     }
 }
 
 struct MexicanAvatarArt: View {
     let preset: MexicanAvatarPreset
     var body: some View {
-        GeometryReader { geo in
-            let side = min(geo.size.width, geo.size.height)
-            ZStack {
-                LinearGradient(colors: [preset.base.opacity(0.82), preset.base, .black.opacity(0.88)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                Canvas { context, size in
-                    let k = min(size.width, size.height) / 100
-                    func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x*k, y: y*k) }
-                    func poly(_ pts: [(CGFloat, CGFloat)], color: Color, outline: Bool = false) {
-                        guard let first = pts.first else { return }
-                        var path = Path()
-                        path.move(to: point(first.0, first.1))
-                        for p in pts.dropFirst() { path.addLine(to: point(p.0, p.1)) }
-                        path.closeSubpath()
-                        if outline { context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: 1.6*k, lineJoin: .round)) }
-                        else { context.fill(path, with: .color(color)) }
-                    }
-                    func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ c: Color, stroke: Bool = false) {
-                        let path = Path(ellipseIn: CGRect(x: x*k, y: y*k, width: w*k, height: h*k))
-                        if stroke { context.stroke(path, with: .color(c), lineWidth: 1.5*k) }
-                        else { context.fill(path, with: .color(c)) }
-                    }
-                    let c = preset.ink
-                    oval(8, 8, 84, 84, c.opacity(0.22), stroke: true)
-                    switch preset {
-                    case .agave:
-                        for (tip, base) in [(CGPoint(x:18,y:47),CGFloat(41)), (CGPoint(x:26,y:30),46),
-                                            (CGPoint(x:38,y:19),49), (CGPoint(x:50,y:13),50),
-                                            (CGPoint(x:62,y:19),51), (CGPoint(x:74,y:30),54),
-                                            (CGPoint(x:82,y:47),59)] {
-                            poly([(base,82),(tip.x-5,tip.y+13),(tip.x,tip.y),(tip.x+5,tip.y+13)], color: c)
-                        }
-                        poly([(29,80),(50,86),(71,80),(50,90)], color: c.opacity(0.7))
-                    case .talavera:
-                        for n in 0..<8 {
-                            let a = Double(n) * .pi / 4
-                            func radial(_ r: Double, _ angle: Double) -> (CGFloat, CGFloat) {
-                                (50 + r*cos(angle), 50 + r*sin(angle))
-                            }
-                            poly([radial(9,a),radial(25,a-0.20),radial(36,a),radial(25,a+0.20)], color: c)
-                        }
-                        oval(41,41,18,18,c); oval(46,46,8,8,preset.base)
-                    case .sol:
-                        for n in 0..<12 {
-                            let a = Double(n)*Double.pi/6
-                            func r(_ d: Double, _ t: Double) -> (CGFloat, CGFloat) { (50+d*cos(t),50+d*sin(t)) }
-                            poly([r(24,a-0.13),r(38,a),r(24,a+0.13)], color: c)
-                        }
-                        oval(29,29,42,42,c); oval(34,34,32,32,preset.base)
-                        poly([(50,38),(61,50),(50,62),(39,50)],color:c)
-                    case .jaguar:
-                        poly([(23,39),(23,22),(37,30),(50,26),(63,30),(77,22),(77,39),(72,62),(60,76),(50,82),(40,76),(28,62)],color:c)
-                        poly([(29,40),(42,42),(46,49),(34,48)],color:preset.base)
-                        poly([(71,40),(58,42),(54,49),(66,48)],color:preset.base)
-                        poly([(42,58),(50,55),(58,58),(50,65)],color:preset.base)
-                        poly([(38,68),(50,72),(62,68),(50,76)],color:preset.base)
-                        for x in [CGFloat(32), 46, 60] { oval(x,32,5,4,preset.base) }
-                    case .cacao:
-                        poly([(48,16),(62,23),(71,38),(73,54),(66,70),(51,83),(37,75),(28,59),(29,40),(36,25)],color:c)
-                        poly([(49,23),(42,39),(39,55),(48,75),(45,54),(49,38)],color:preset.base)
-                        poly([(55,25),(61,41),(62,55),(54,75),(57,54),(54,38)],color:preset.base)
-                    case .monarca:
-                        poly([(48,47),(37,25),(19,22),(23,43),(37,54),(26,60),(30,74),(42,76),(49,57)],color:c)
-                        poly([(52,47),(63,25),(81,22),(77,43),(63,54),(74,60),(70,74),(58,76),(51,57)],color:c)
-                        poly([(26,29),(43,46),(30,38)],color:preset.base)
-                        poly([(74,29),(57,46),(70,38)],color:preset.base)
-                        poly([(33,62),(45,55),(37,68)],color:preset.base)
-                        poly([(67,62),(55,55),(63,68)],color:preset.base)
-                        oval(47,39,6,30,c)
-                    }
-                }
-            }
-            .frame(width: side, height: side)
-            .clipShape(Circle())
-        }
-        .accessibilityHidden(true)
+        Image(preset.artwork)
+            .resizable()
+            .scaledToFill()
+            .accessibilityHidden(true)
     }
 }
 
@@ -508,7 +422,7 @@ struct ProfileAvatar: View {
             if let data, let image = UIImage(data: data), preset == "photo" {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                MexicanAvatarArt(preset: MexicanAvatarPreset(rawValue: preset) ?? .agave)
+                MexicanAvatarArt(preset: MexicanAvatarPreset.resolve(preset))
             }
         }
         .frame(width: size, height: size).clipShape(Circle())
@@ -761,7 +675,7 @@ struct RemoteAvatarView: View {
     var size: CGFloat = 44
     @State private var image: Data?
     var body: some View {
-        ProfileAvatar(name: name, data: image, preset: preset ?? "agave", size: size)
+        ProfileAvatar(name: name, data: image, preset: preset ?? "mapache", size: size)
             .task(id: id + (version ?? "")) {
                 image = nil
                 guard preset == "photo" else { return }

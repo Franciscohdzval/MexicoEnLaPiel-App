@@ -13,7 +13,7 @@ struct ProfileView: View {
     @AppStorage("userProfile.website") private var savedWebsite = ""
     @AppStorage("userProfile.email") private var savedEmail = ""
     @AppStorage("userProfile.avatar") private var savedAvatar = Data()
-    @AppStorage("userProfile.avatarPreset") private var savedPreset = "agave"
+    @AppStorage("userProfile.avatarPreset") private var savedPreset = "mapache"
     @AppStorage("appearance.darkMode") private var isDarkAppearance = true
     @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
 
@@ -24,7 +24,7 @@ struct ProfileView: View {
     @State private var website = ""
     @State private var email = ""
     @State private var avatar = Data()
-    @State private var avatarPreset = "agave"
+    @State private var avatarPreset = "mapache"
     @State private var photoError = false
     @State private var photoItem: PhotosPickerItem?
     @State private var photoLoading = false
@@ -326,7 +326,7 @@ struct ProfileView: View {
                 website = savedWebsite
                 email = savedEmail
                 avatar = savedAvatar
-                avatarPreset = savedPreset
+                avatarPreset = savedPreset == "photo" ? "photo" : MexicanAvatarPreset.resolve(savedPreset).rawValue
             }
             .task(id: photoItem) {
                 guard let photoItem else { return }
@@ -435,7 +435,7 @@ struct ProfileTabView: View {
     @AppStorage("userProfile.city") private var city = ""
     @AppStorage("userProfile.website") private var website = ""
     @AppStorage("userProfile.avatar") private var avatar = Data()
-    @AppStorage("userProfile.avatarPreset") private var avatarPreset = "agave"
+    @AppStorage("userProfile.avatarPreset") private var avatarPreset = "mapache"
     @AppStorage("userProfile.id") private var ownerID = ""
     @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
     @State private var section: ProfileSection = .posts

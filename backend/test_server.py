@@ -63,6 +63,13 @@ class CommunityTests(unittest.TestCase):
         photo = self.post_body()["photo"]
         with closing(server.connect()) as db, db:
             db.execute("INSERT INTO moderators(user_id) VALUES(?)", (admin_id,))
+        status, result = self.call("PATCH", "/v1/me", {"avatar_preset": "mapache"}, author)
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result["user"]["avatar_preset"], "mapache")
+        for preset in ("guajolote", "aguila", "tlacuache", "coyote", "ajolote"):
+            status, result = self.call("PATCH", "/v1/me", {"avatar_preset": preset}, author)
+            self.assertEqual(status, 200, result)
+            self.assertEqual(result["user"]["avatar_preset"], preset)
         status, result = self.call("PATCH", "/v1/me", {"avatar_preset": "talavera"}, author)
         self.assertEqual(status, 200, result)
         self.assertEqual(result["user"]["avatar_preset"], "talavera")

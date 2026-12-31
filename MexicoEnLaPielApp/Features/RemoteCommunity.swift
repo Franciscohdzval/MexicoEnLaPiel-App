@@ -418,7 +418,7 @@ final class RemoteCommunity: ObservableObject {
         d.set(user.city, forKey: "userProfile.city")
         d.set(user.website, forKey: "userProfile.website")
         d.set(user.email, forKey: "userProfile.email")
-        d.set(user.avatar_preset ?? "agave", forKey: "userProfile.avatarPreset")
+        d.set(user.avatar_preset ?? "mapache", forKey: "userProfile.avatarPreset")
         if user.avatar_preset != "photo" { d.removeObject(forKey: "userProfile.avatar") }
     }
 
@@ -451,7 +451,7 @@ final class RemoteCommunity: ObservableObject {
                     "city": d.string(forKey: "userProfile.city") ?? "",
                     "website": d.string(forKey: "userProfile.website") ?? ""]
         if d.bool(forKey: "userProfile.avatarDirty") {
-            let preset = d.string(forKey: "userProfile.avatarPreset") ?? "agave"
+            let preset = d.string(forKey: "userProfile.avatarPreset") ?? "mapache"
             body["avatar_preset"] = preset
             if preset == "photo" {
                 body["avatar_photo"] = (d.data(forKey: "userProfile.avatar") ?? Data()).base64EncodedString()

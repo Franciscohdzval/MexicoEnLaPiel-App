@@ -59,6 +59,6 @@ La app solicita iniciar sesión o crear una cuenta antes de mostrar el contenido
 
 ### Avatares de perfil
 
-En **Perfil → Editar perfil**, el usuario puede elegir uno de seis avatares ilustrados de inspiración mexicana o seleccionar una foto de su fototeca. Las fotos se convierten a JPEG y quedan pendientes hasta que un moderador las apruebe en **Perfil → Cuenta → Administración → Revisar fotos de perfil**. Mientras tanto, la comunidad sigue viendo el avatar anterior.
+En **Perfil → Editar perfil**, el usuario puede elegir uno de seis retratos de animales mexicanos en estilo 3D ilustrado (mapache, guajolote, águila, tlacuache, coyote y ajolote) o seleccionar una foto de su fototeca. Las fotos se convierten a JPEG y quedan pendientes hasta que un moderador las apruebe en **Perfil → Cuenta → Administración → Revisar fotos de perfil**. Mientras tanto, la comunidad sigue viendo el avatar anterior.
 
 Para probarlo con Alwaysdata, despliega los archivos de backend actualizados y reinicia el sitio WSGI. La inicialización crea la tabla de avatares sin borrar las cuentas existentes.
