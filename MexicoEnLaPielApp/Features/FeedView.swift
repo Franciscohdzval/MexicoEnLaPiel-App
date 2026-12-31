@@ -908,7 +908,78 @@ private struct FeaturedStoryCard: View {
     let onOpenAuthor: () -> Void
     let onOpenDetail: () -> Void
 
+    private var isBundledMole: Bool { post.imageName == "RecipeCover" && post.photoData == nil }
+
     var body: some View {
+        if isBundledMole {
+            fittedMoleCard
+        } else {
+            overlayCard
+        }
+    }
+
+    private var fittedMoleCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: onOpenDetail) {
+                Image("RecipeCover")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel("Mole poblano servido con arroz")
+            }
+            .buttonStyle(.plain)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 6) {
+                    CulturalCategoryIcon(kind: post.kind, size: 16)
+                    Text(post.sponsored ? "PATROCINADO" : "HISTORIA DESTACADA")
+                        .font(.system(size: 9, weight: .bold)).tracking(1.3)
+                }
+                .foregroundStyle(AppColors.oro)
+                Button(action: onOpenDetail) {
+                    Text(post.title)
+                        .font(.system(size: 31, weight: .semibold, design: .serif))
+                        .tracking(-0.8).foregroundStyle(AppColors.tinta)
+                        .multilineTextAlignment(.leading)
+                }.buttonStyle(.plain)
+                Label(post.location.isEmpty ? post.kind.title : post.location, systemImage: "mappin.and.ellipse")
+                    .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.65))
+                Button(action: onOpenAuthor) {
+                    Label(post.author, systemImage: "person.crop.circle")
+                        .font(.caption.weight(.semibold)).foregroundStyle(AppColors.tinta.opacity(0.8))
+                }.buttonStyle(.plain)
+                if !post.tags.isEmpty {
+                    KeywordStrip(tags: post.tags)
+                }
+                HStack(spacing: 16) {
+                    Button(action: onLike) {
+                        Label("\(likeCount)", systemImage: isLiked ? "heart.fill" : "heart")
+                    }
+                    .accessibilityLabel(isLiked ? "Quitar me gusta" : "Me gusta")
+                    Button(action: onOpenDetail) {
+                        Label("Comentar", systemImage: "bubble.left")
+                    }
+                    Button(action: onRecord) {
+                        Image(systemName: isInJournal ? "checkmark.circle" : "plus.circle")
+                    }
+                    .accessibilityLabel(isInJournal ? "Editar experiencia registrada" : "Registrar experiencia")
+                    Spacer()
+                    Button(action: onOpenMap) { Image(systemName: "map") }
+                        .accessibilityLabel("Abrir el mapa")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(AppColors.verde)
+                .buttonStyle(.plain)
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(AppColors.superficie)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 27, style: .continuous).stroke(AppColors.linea.opacity(0.48), lineWidth: 1))
+        .shadow(color: AppColors.verde.opacity(0.14), radius: 22, y: 12)
+    }
+
+    private var overlayCard: some View {
         VStack(alignment: .leading, spacing: 0) {
         ZStack(alignment: .bottomLeading) {
             cover
@@ -1129,7 +1200,7 @@ private struct FeedPostCard: View {
                     Text(post.title).font(.system(size: 23, weight: .semibold, design: .serif)).tracking(-0.45).foregroundStyle(.white)
                 }.padding(16)
             }
-            .frame(height: 220).clipped()
+            .frame(height: isBundledMole ? nil : 220).clipped()
             .contentShape(Rectangle())
             .onTapGesture(perform: onOpenDetail)
             .accessibilityAddTraits(.isButton)
@@ -1200,8 +1271,12 @@ private struct FeedPostCard: View {
         .shadow(color: AppColors.tinta.opacity(0.045), radius: 16, y: 7)
     }
 
+    private var isBundledMole: Bool { post.imageName == "RecipeCover" && post.photoData == nil }
+
     @ViewBuilder private var cover: some View {
-        if let data = post.photoData, let image = UIImage(data: data) {
+        if isBundledMole {
+            Image("RecipeCover").resizable().scaledToFit().frame(maxWidth: .infinity)
+        } else if let data = post.photoData, let image = UIImage(data: data) {
             Image(uiImage: image).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 220).clipped()
         } else if let imageName = post.imageName {
             Image(imageName).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 220).clipped()
