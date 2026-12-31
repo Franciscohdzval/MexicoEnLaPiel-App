@@ -512,7 +512,8 @@ def route(env, db):
                        (uid(), post_id, reviewer["id"], decision, int(time.time())))
             return 200, {"ok": True}
     if path == "/v1/posts/similar" and method == "GET":
-        user = authenticated(db, env)
+        # Published catalog entries are public. Pending entries remain private to their author.
+        user = viewer
         params = parse_qs(env.get("QUERY_STRING", ""))
         kind = clean(params.get("kind", [""])[0], 20)
         title = clean(params.get("title", [""])[0], 120)
@@ -522,8 +523,8 @@ def route(env, db):
             raise APIError(400, "Categoría inválida.")
         if len(title) < 3:
             return 200, {"matches": []}
-        limit(db, "similar:" + user["id"], 120, 60)
-        return 200, {"matches": duplicate_candidates(db, kind, title, region, municipality, user["id"])}
+        limit(db, "similar:" + (user["id"] if user else env.get("REMOTE_ADDR", "unknown")), 120, 60)
+        return 200, {"matches": duplicate_candidates(db, kind, title, region, municipality, user["id"] if user else None)}
     if path == "/v1/posts" and method == "GET":
         rows = db.execute("SELECT * FROM posts WHERE builtin=0 AND (status='published' OR user_id=?) "
                           "ORDER BY created DESC LIMIT 300", (viewer["id"] if viewer else "",)).fetchall()

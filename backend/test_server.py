@@ -98,6 +98,18 @@ class CommunityTests(unittest.TestCase):
         self.assertTrue(self.call("GET", "/v1/posts/similar?" + query, token=other)[1]["matches"][0]["exact"])
         self.assertEqual(self.call("POST", "/v1/posts", dict(body, title="Quesadillas con queso"), other)[0], 201)
 
+    def test_public_partial_catalog_lookup(self):
+        token, _ = self.register(1)
+        status, response = self.call("GET", "/v1/posts/similar?kind=recipe&title=Mole")
+        self.assertEqual(status, 200)
+        self.assertEqual(response["matches"][0]["id"], "mole-poblano")
+        self.assertFalse(response["matches"][0]["exact"])
+        body = dict(self.post_body(), kind="recipe", title="Quesadillas de pollo", preparation="Cocinar.")
+        self.assertEqual(self.call("POST", "/v1/posts", body, token)[0], 201)
+        query = "/v1/posts/similar?kind=recipe&title=Quesadillas"
+        self.assertEqual(self.call("GET", query)[1]["matches"], [])
+        self.assertTrue(self.call("GET", query, token=token)[1]["matches"])
+
     def test_duplicate_places_are_scoped_to_city(self):
         token, _ = self.register(1)
         body = self.post_body()

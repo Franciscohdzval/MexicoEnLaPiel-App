@@ -66,8 +66,30 @@ struct ContributionForm: View {
         [kind.rawValue, title.trimmingCharacters(in: .whitespacesAndNewlines), region, municipality].joined(separator: "|")
     }
 
+    private func lookupKey(_ value: String) -> String {
+        value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_MX"))
+            .lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    private var bundledDuplicates: [DuplicateMatch] {
+        let query = lookupKey(title)
+        guard query.count >= 3 else { return [] }
+        return CulturalEntry.examples.compactMap { entry in
+            guard entry.kind == kind else { return nil }
+            let name = lookupKey(entry.title)
+            guard name == query || name.split(separator: " ").contains(where: { $0.hasPrefix(query) }) else { return nil }
+            let sameLocation = kind != .place || (!region.isEmpty && !municipality.isEmpty &&
+                lookupKey(region) == lookupKey(entry.region) && lookupKey(municipality) == lookupKey(entry.municipality))
+            return DuplicateMatch(id: entry.id, kind: entry.kind.rawValue, title: entry.title,
+                                  region: entry.region, municipality: entry.municipality,
+                                  status: "published", exact: name == query && sameLocation)
+        }
+    }
+
     private var visibleDuplicates: [DuplicateMatch] {
-        duplicateCheckedKey == duplicateSearchKey ? duplicateMatches : []
+        let remote = duplicateCheckedKey == duplicateSearchKey ? duplicateMatches : []
+        return remote + bundledDuplicates.filter { local in !remote.contains(where: { $0.id == local.id }) }
     }
 
 
@@ -865,7 +887,8 @@ struct ContributionForm: View {
                     Text(duplicateError).font(.caption2).foregroundStyle(.secondary)
                 }
                 .foregroundStyle(AppColors.tinta)
-            } else if duplicateCheckedKey == duplicateSearchKey && !visibleDuplicates.isEmpty {
+            }
+            if !visibleDuplicates.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Label(visibleDuplicates.contains(where: \.exact) ? "Este elemento ya existe" : "Publicaciones parecidas",
                           systemImage: "magnifyingglass")

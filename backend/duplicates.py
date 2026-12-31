@@ -63,7 +63,9 @@ def candidates(db, kind, title, region="", municipality="", viewer_id=None, incl
     for entry in entries:
         other = title_key(entry["title"])
         exact = key == other and same_place(kind, region, municipality, entry["region"], entry["municipality"])
-        if exact or key == other or (len(key) >= 5 and (other.startswith(key) or SequenceMatcher(None, key, other).ratio() >= .86)):
+        prefix = len(key) >= 3 and any(word.startswith(key) for word in other.split())
+        fuzzy = len(key) >= 5 and SequenceMatcher(None, key, other).ratio() >= .86
+        if exact or key == other or prefix or fuzzy:
             entry["exact"] = exact
             results.append(entry)
     return sorted(results, key=lambda x: (not x["exact"], x["title"]))[:8]
