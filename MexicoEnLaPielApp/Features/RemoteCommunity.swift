@@ -171,11 +171,9 @@ final class RemoteCommunity: ObservableObject {
         let configured = Bundle.main.object(forInfoDictionaryKey: "CommunityAPIBaseURL") as? String ?? ""
         let saved = UserDefaults.standard.string(forKey: "community.apiURL") ?? configured
         baseURL = Self.validURL(saved)
-        #if DEBUG && targetEnvironment(simulator)
-        if baseURL == nil { baseURL = URL(string: "http://localhost:8080") }
-        #elseif DEBUG
-        if baseURL == nil { baseURL = URL(string: "https://mexicoenlapiel.alwaysdata.net") }
-        #endif
+        if baseURL == nil {
+            baseURL = URL(string: "https://mexicoenlapiel.alwaysdata.net")
+        }
     }
 
     private static func validURL(_ value: String) -> URL? {

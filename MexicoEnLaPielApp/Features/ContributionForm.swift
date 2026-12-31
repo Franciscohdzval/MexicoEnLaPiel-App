@@ -874,39 +874,36 @@ struct ContributionForm: View {
     }
 
     @ViewBuilder private var duplicateSuggestions: some View {
-        if !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-            title.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 {
-            Text("Escribe al menos 3 caracteres para buscar coincidencias.")
+        let count = title.trimmingCharacters(in: .whitespacesAndNewlines).count
+        let matches = visibleDuplicates
+        let hasExact = matches.contains(where: \.exact)
+        if count > 0 && count < 3 {
+            Text("Escribe al menos 3 caracteres para buscar.")
                 .font(.caption).foregroundStyle(.secondary)
                 .padding(.bottom, 8)
-        } else if title.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 {
-            if let duplicateError {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("No se pudieron comprobar las publicaciones existentes.").font(.footnote)
-                    Button("Reintentar") { duplicateRetry += 1 }.font(.footnote.weight(.semibold))
-                    Text(duplicateError).font(.caption2).foregroundStyle(.secondary)
-                }
-                .foregroundStyle(AppColors.tinta)
-            }
-            if !visibleDuplicates.isEmpty {
+        } else if count >= 3 {
+            if !matches.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label(visibleDuplicates.contains(where: \.exact) ? "Este elemento ya existe" : "Publicaciones parecidas",
-                          systemImage: "magnifyingglass")
+                    Label(hasExact ? "Ya está en el catálogo" : "¿Es uno de estos elementos?",
+                          systemImage: hasExact ? "checkmark.circle" : "magnifyingglass")
                         .font(.subheadline.weight(.semibold))
-                    Text("Abre la publicación para comentar o registrar tu experiencia.")
+                        .foregroundStyle(AppColors.tinta)
+                    Text(hasExact ? "Abre la publicación para añadir fotos, comentarios o una experiencia." :
+                                    "Abre una sugerencia si coincide con lo que quieres compartir.")
                         .font(.caption).foregroundStyle(.secondary)
-                    ForEach(visibleDuplicates) { match in
+                    ForEach(matches) { match in
                         Button {
                             onOpenExisting(match.id)
                             dismiss()
                         } label: {
-                            HStack {
+                            HStack(spacing: 10) {
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(match.title).font(.subheadline.weight(.semibold))
                                     Text([match.municipality, match.region].filter { !$0.isEmpty }.joined(separator: ", "))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
+                                Text("Abrir").font(.caption.weight(.semibold)).foregroundStyle(AppColors.verde)
                                 Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                             }
                             .foregroundStyle(AppColors.tinta)
@@ -915,14 +912,22 @@ struct ContributionForm: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    if visibleDuplicates.contains(where: \.exact) {
-                        Text("Para evitar duplicados, usa la publicación existente. Si es un elemento diferente, añade al nombre su característica distintiva.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20))
+            }
+            if duplicateError != nil && !hasExact {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(matches.isEmpty ? "No se pudo consultar el catálogo en línea." :
+                                          "Sugerencias del catálogo incluido.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Button("Reintentar") { duplicateRetry += 1 }
+                        .font(.caption.weight(.semibold))
+                }
+            } else if matches.isEmpty && duplicateCheckedKey != duplicateSearchKey {
+                ProgressView("Buscando coincidencias…").font(.caption)
             }
         }
     }

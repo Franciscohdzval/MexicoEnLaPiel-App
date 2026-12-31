@@ -20,7 +20,7 @@ Desde la raíz del repositorio, con Python 3 instalado
 bash scripts/start-community-dev.sh
 ~~~
 
-Deja esa terminal abierta. El script prepara el entorno e inicia el servicio local. Abre `MexicoEnLaPielApp.xcodeproj` en Xcode, selecciona un simulador iPhone y pulsa Run con la configuración Debug. En Perfil → Cuenta comunitaria verás el estado de conexión. En un iPhone físico, Debug usa la dirección HTTPS de Alwaysdata por defecto. Puedes cambiarla en Cuenta comunitaria. Las publicaciones nuevas esperan aprobación.
+Deja esa terminal abierta. El script prepara el entorno e inicia el servicio local. Abre `MexicoEnLaPielApp.xcodeproj` en Xcode, selecciona un simulador iPhone y pulsa Run con la configuración Debug. En Perfil → Cuenta comunitaria verás el estado de conexión. La dirección predeterminada es Alwaysdata, también en el simulador. Para usar el servicio local, cambia la dirección a http://localhost:8080 en Cuenta comunitaria (Debug). Cambiar de servidor cierra la sesión actual. Las publicaciones nuevas esperan aprobación.
 
 En otra terminal, desde la raíz y con el mismo entorno virtual
 
