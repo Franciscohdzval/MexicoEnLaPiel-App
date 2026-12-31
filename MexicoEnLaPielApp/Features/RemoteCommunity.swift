@@ -407,7 +407,7 @@ final class RemoteCommunity: ObservableObject {
     }
 
     func restoreProfile() {
-        UserDefaults.standard.removeObject(forKey: "userProfile.avatarDirty")
+        // A failed profile request must not discard the avatar chosen locally.
         if let user { applyProfile(user) }
         Task { await refreshOwnAvatar() }
     }
@@ -456,17 +456,18 @@ final class RemoteCommunity: ObservableObject {
                     "bio": d.string(forKey: "userProfile.bio") ?? "",
                     "city": d.string(forKey: "userProfile.city") ?? "",
                     "website": d.string(forKey: "userProfile.website") ?? ""]
-        if d.bool(forKey: "userProfile.avatarDirty") {
-            let preset = d.string(forKey: "userProfile.avatarPreset") ?? "mapache"
+        let requestedPreset = d.bool(forKey: "userProfile.avatarDirty")
+            ? (d.string(forKey: "userProfile.avatarPreset") ?? "mapache") : nil
+        let requestedPhoto = requestedPreset == "photo" ? d.data(forKey: "userProfile.avatar") : nil
+        if let preset = requestedPreset {
             body["avatar_preset"] = preset
             if preset == "photo" {
-                body["avatar_photo"] = (d.data(forKey: "userProfile.avatar") ?? Data()).base64EncodedString()
+                body["avatar_photo"] = (requestedPhoto ?? Data()).base64EncodedString()
             }
         }
         let response: MeResponse
         do {
             response = try await json(MeResponse.self, "/v1/me", method: "PATCH", body: body)
-            d.removeObject(forKey: "userProfile.avatarDirty")
         } catch {
             let failure = error as NSError
             // Older servers do not recognize the animal presets. Save other
@@ -476,6 +477,13 @@ final class RemoteCommunity: ObservableObject {
             body.removeValue(forKey: "avatar_preset")
             body.removeValue(forKey: "avatar_photo")
             response = try await json(MeResponse.self, "/v1/me", method: "PATCH", body: body)
+        }
+        // Older deployments may return 200 while ignoring avatar fields. Only
+        // clear the local selection when the server confirms the same choice.
+        if let requestedPreset, response.user.avatar_preset == requestedPreset,
+           d.string(forKey: "userProfile.avatarPreset") == requestedPreset,
+           (requestedPreset != "photo" || d.data(forKey: "userProfile.avatar") == requestedPhoto) {
+            d.removeObject(forKey: "userProfile.avatarDirty")
         }
         user = response.user
         applyProfile(response.user)
