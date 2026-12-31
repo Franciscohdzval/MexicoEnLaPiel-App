@@ -1138,8 +1138,12 @@ private struct FeedPostCard: View {
                 HStack(spacing: 8) {
                     Button(action: onOpenAuthor) {
                         HStack(spacing: 8) {
-                            Text(String(post.author.prefix(1)).uppercased()).font(.caption.weight(.bold)).foregroundStyle(AppColors.verde)
-                                .frame(width: 29, height: 29).background(AppColors.verde.opacity(0.08), in: Circle())
+                            if let owner = post.ownerID, !owner.hasPrefix("local-") {
+                                RemoteAvatarView(id: owner, preset: post.authorAvatarPreset, version: post.authorAvatarVersion,
+                                                 name: post.author, size: 29)
+                            } else {
+                                ProfileAvatar(name: post.author, data: nil, size: 29)
+                            }
                             Text(post.author).font(.caption.weight(.semibold)).foregroundStyle(AppColors.tinta)
                         }
                     }

@@ -56,3 +56,9 @@ The moderator can review these submissions under **Perfil → Cuenta → Adminis
 ### Acceso a la comunidad
 
 La app solicita iniciar sesión o crear una cuenta antes de mostrar el contenido. La API exige una sesión válida para consultar y publicar contenido comunitario. Si la sesión caduca, se solicita iniciar sesión de nuevo. Si el servidor no está disponible, la app ofrece reintentar la verificación.
+
+### Avatares de perfil
+
+En **Perfil → Editar perfil**, el usuario puede elegir uno de seis avatares ilustrados de inspiración mexicana o seleccionar una foto de su fototeca. Las fotos se convierten a JPEG y quedan pendientes hasta que un moderador las apruebe en **Perfil → Cuenta → Administración → Revisar fotos de perfil**. Mientras tanto, la comunidad sigue viendo el avatar anterior.
+
+Para probarlo con Alwaysdata, despliega los archivos de backend actualizados y reinicia el sitio WSGI. La inicialización crea la tabla de avatares sin borrar las cuentas existentes.

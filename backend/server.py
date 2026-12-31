@@ -25,6 +25,7 @@ BAD = {"puta", "puto", "mierda", "pendejo", "pendeja", "cabron", "chingar", "chi
        "ojete", "pinche", "mamon", "mamadas", "maricon", "imbecil", "estupido", "idiota",
        "porno", "pornografia", "putain", "merde", "connard", "salope", "fuck", "fucking",
        "shit", "bitch", "asshole", "cunt"}
+AVATAR_PRESETS = ("agave", "talavera", "sol", "jaguar", "cacao", "monarca")
 BUILTINS = ("mole-poblano", "cochinita-pibil", "oaxaca", "bacalar", "agua-jamaica", "chocolate-agua")
 
 
@@ -108,12 +109,45 @@ def public_user(row):
     return {k: row[k] for k in ("id", "email", "name", "handle", "bio", "city", "website")}
 
 
+def avatar_info(db, user_id, own=False):
+    row = db.execute("SELECT preset,image,pending_image FROM user_avatars WHERE user_id=?", (user_id,)).fetchone()
+    if not row:
+        return {"avatar_preset": "agave", "avatar_version": "", "avatar_pending": False}
+    image = row["pending_image"] if own and row["pending_image"] else row["image"]
+    preset = "photo" if own and row["pending_image"] else row["preset"]
+    return {"avatar_preset": preset, "avatar_version": hashlib.sha256(bytes(image)).hexdigest()[:16] if image else "",
+            "avatar_pending": bool(own and row["pending_image"])}
+
+
+def save_avatar(db, user_id, body):
+    if "avatar_preset" not in body and "avatar_photo" not in body:
+        return
+    preset = body.get("avatar_preset", "photo")
+    if preset == "photo":
+        if not body.get("avatar_photo"):
+            raise APIError(400, "Selecciona una foto de perfil.")
+        from PIL import Image
+        normalized = image_bytes(body["avatar_photo"])
+        with Image.open(io.BytesIO(normalized)) as photo:
+            photo.thumbnail((512, 512))
+            output = io.BytesIO()
+            photo.save(output, "JPEG", quality=86, optimize=True)
+            image = output.getvalue()
+        db.execute("INSERT INTO user_avatars(user_id,preset,pending_image) VALUES(?,'agave',?) "
+                   "ON CONFLICT(user_id) DO UPDATE SET pending_image=excluded.pending_image", (user_id, image))
+    elif preset in AVATAR_PRESETS:
+        db.execute("INSERT INTO user_avatars(user_id,preset) VALUES(?,?) ON CONFLICT(user_id) "
+                   "DO UPDATE SET preset=excluded.preset,image=NULL,pending_image=NULL", (user_id, preset))
+    else:
+        raise APIError(400, "Avatar inválido.")
+
+
 def is_moderator(db, user_id):
     return bool(db.execute("SELECT 1 FROM moderators WHERE user_id=?", (user_id,)).fetchone())
 
 
 def account_user(db, row):
-    return dict(public_user(row), is_moderator=is_moderator(db, row["id"]))
+    return dict(public_user(row), is_moderator=is_moderator(db, row["id"]), **avatar_info(db, row["id"], own=True))
 
 
 def moderator(db, env):
@@ -218,8 +252,10 @@ def post_json(db, row, viewer):
     count = db.execute("SELECT count(*) FROM likes WHERE post_id=?", (row["id"],)).fetchone()[0]
     liked = bool(viewer and db.execute("SELECT 1 FROM likes WHERE post_id=? AND user_id=?",
                                       (row["id"], viewer["id"])).fetchone())
+    avatar = avatar_info(db, row["user_id"]) if owner else {}
     return dict(payload, id=row["id"], owner_id=row["user_id"], author=owner["name"] if owner else "",
-                author_handle=owner["handle"] if owner else "", status=row["status"], created=row["created"],
+                author_handle=owner["handle"] if owner else "", author_avatar=avatar.get("avatar_preset"),
+                author_avatar_version=avatar.get("avatar_version"), status=row["status"], created=row["created"],
                 like_count=count, liked=liked, sponsored=bool(row["sponsored"]), sponsor_url=row["sponsor_url"])
 
 
@@ -429,6 +465,7 @@ def route(env, db):
                            (name, handle, bio, city, website, user["id"]))
             except IntegrityError:
                 raise APIError(409, "Ese seudónimo ya está en uso.")
+            save_avatar(db, user["id"], body)
             row = db.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
             return 200, {"user": account_user(db, row)}
     if path == "/v1/me/password" and method == "POST":
@@ -454,12 +491,58 @@ def route(env, db):
         rows = db.execute("SELECT users.id,users.name,users.handle,users.bio,users.city,users.website FROM blocks "
                           "JOIN users ON users.id=blocks.blocked_id WHERE blocks.user_id=?", (user["id"],))
         return 200, {"users": [dict(dict(row), following=False) for row in rows]}
+    match = re.fullmatch(r"/v1/users/([^/]+)/avatar", path)
+    if match and method == "GET":
+        target = match.group(1)
+        if viewer and db.execute("SELECT 1 FROM blocks WHERE user_id=? AND blocked_id=?", (viewer["id"], target)).fetchone():
+            raise APIError(404, "Perfil no disponible.")
+        row = db.execute("SELECT image,pending_image FROM user_avatars WHERE user_id=?", (target,)).fetchone()
+        image = (row["pending_image"] if viewer and viewer["id"] == target and row and row["pending_image"]
+                 else row["image"] if row else None)
+        if not image:
+            raise APIError(404, "Foto no disponible.")
+        return 200, ("image/jpeg", bytes(image))
+    if path == "/v1/moderation/avatars" and method == "GET":
+        moderator(db, env)
+        rows = db.execute("SELECT u.id,u.name,u.handle,a.pending_image FROM users u JOIN user_avatars a ON a.user_id=u.id "
+                          "WHERE a.pending_image IS NOT NULL ORDER BY u.name LIMIT 100").fetchall()
+        return 200, {"avatars": [{"id": row["id"], "name": row["name"], "handle": row["handle"],
+                                  "version": hashlib.sha256(bytes(row["pending_image"])).hexdigest()[:16]} for row in rows]}
+    match = re.fullmatch(r"/v1/moderation/avatars/([^/]+)/(image|decision)", path)
+    if match:
+        moderator(db, env)
+        target, action = match.groups()
+        row = db.execute("SELECT pending_image FROM user_avatars WHERE user_id=?", (target,)).fetchone()
+        if not row or not row["pending_image"]:
+            raise APIError(404, "Foto pendiente no disponible.")
+        if action == "image" and method == "GET":
+            version = hashlib.sha256(bytes(row["pending_image"])).hexdigest()[:16]
+            requested = parse_qs(env.get("QUERY_STRING", "")).get("version", [""])[0]
+            if requested != version:
+                raise APIError(409, "La foto cambió. Vuelve a abrir la revisión.")
+            return 200, ("image/jpeg", bytes(row["pending_image"]))
+        if action == "decision" and method == "POST":
+            decision = body.get("decision")
+            if decision not in ("approve", "reject"):
+                raise APIError(400, "Decisión inválida.")
+            version = hashlib.sha256(bytes(row["pending_image"])).hexdigest()[:16]
+            if body.get("version") != version:
+                raise APIError(409, "La foto cambió. Vuelve a abrir la revisión.")
+            if decision == "approve":
+                changed = db.execute("UPDATE user_avatars SET preset='photo',image=pending_image,pending_image=NULL "
+                                     "WHERE user_id=? AND pending_image=? RETURNING user_id", (target, row["pending_image"])).fetchone()
+            else:
+                changed = db.execute("UPDATE user_avatars SET pending_image=NULL WHERE user_id=? AND pending_image=? RETURNING user_id",
+                                     (target, row["pending_image"])).fetchone()
+            if not changed:
+                raise APIError(409, "La foto cambió. Vuelve a abrir la revisión.")
+            return 200, {"ok": True}
     if path == "/v1/users" and method == "GET":
         query = search_key(parse_qs(env.get("QUERY_STRING", "")).get("q", [""])[0].strip()[:80])
         blocked = set(r[0] for r in db.execute("SELECT blocked_id FROM blocks WHERE user_id=?", (viewer["id"],))) if viewer else set()
         rows = db.execute("SELECT id,name,handle,bio,city,website FROM users ORDER BY name").fetchall()
         following = set(r[0] for r in db.execute("SELECT followed_id FROM follows WHERE follower_id=?", (viewer["id"],))) if viewer else set()
-        return 200, {"users": [dict(dict(r), following=r["id"] in following) for r in rows
+        return 200, {"users": [dict(dict(r), following=r["id"] in following, **avatar_info(db, r["id"])) for r in rows
                               if r["id"] not in blocked and (not query or query in search_key(r["name"] + " " + r["handle"]))][:100]}
     match = re.fullmatch(r"/v1/users/([^/]+)", path)
     if match and method == "GET":
@@ -471,7 +554,7 @@ def route(env, db):
             raise APIError(404, "Perfil no disponible.")
         following = bool(viewer and db.execute("SELECT 1 FROM follows WHERE follower_id=? AND followed_id=?",
                                                (viewer["id"], target)).fetchone())
-        return 200, {"person": dict(dict(row), following=following)}
+        return 200, {"person": dict(dict(row), following=following, **avatar_info(db, target))}
     match = re.fullmatch(r"/v1/users/([^/]+)/follow", path)
     if match and method in ("PUT", "DELETE"):
         user = authenticated(db, env)

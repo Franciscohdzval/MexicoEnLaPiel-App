@@ -200,6 +200,7 @@ struct SharedCultureProfile: Codable, Identifiable, Transferable {
     let completion: Double?
     var exportedAt = Date()
     var avatar: Data? = nil
+    var avatarPreset: String? = nil
     var city: String? = nil
     var website: String? = nil
 
@@ -258,7 +259,7 @@ struct ProfileShareSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 18) {
                 CulturalLevelBadge(level: CulturalLevel.all[min(9, max(0, (profile.level ?? 1) - 1))], size: 78)
-                ProfileAvatar(name: profile.name, data: profile.avatar, size: 74)
+                ProfileAvatar(name: profile.name, data: profile.avatar, preset: profile.avatarPreset ?? "photo", size: 74)
                 Text(profile.name).font(.system(size: 30, weight: .semibold, design: .rounded))
                 Text("Comparte tu perfil con tus amigos. Podrán abrir tus publicaciones y tu nivel en México en la Piel.")
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -408,7 +409,7 @@ struct SharedProfilesDirectory: View {
             PublicCultureProfileView(profile: profile)
         } label: {
             HStack(spacing: 12) {
-                ProfileAvatar(name: profile.name, data: profile.avatar, size: 44)
+                ProfileAvatar(name: profile.name, data: profile.avatar, preset: profile.avatarPreset ?? "photo", size: 44)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(profile.name).font(.headline)
                     Text("\(profile.posts.count) publicaciones").font(.caption).foregroundStyle(.secondary)

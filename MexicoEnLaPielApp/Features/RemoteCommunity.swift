@@ -35,6 +35,9 @@ struct RemoteUser: Codable {
     let city: String
     let website: String
     let is_moderator: Bool?
+    let avatar_preset: String?
+    let avatar_version: String?
+    let avatar_pending: Bool?
 }
 
 struct RemotePost: Decodable {
@@ -55,6 +58,8 @@ struct RemotePost: Decodable {
     let created: Int
     let sponsored: Bool
     let sponsor_url: String?
+    let author_avatar: String?
+    let author_avatar_version: String?
 }
 
 extension FeedPost {
@@ -96,6 +101,8 @@ extension FeedPost {
         publicationStatus = remote.status
         sponsored = remote.sponsored
         sponsorURL = remote.sponsor_url
+        authorAvatarPreset = remote.author_avatar
+        authorAvatarVersion = remote.author_avatar_version
     }
 }
 
@@ -143,7 +150,16 @@ struct RemotePerson: Decodable, Identifiable {
     let city: String
     let website: String
     var following: Bool
+    let avatar_preset: String?
+    let avatar_version: String?
 }
+struct AvatarReviewItem: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let handle: String
+    let version: String
+}
+private struct AvatarReviewResponse: Decodable { let avatars: [AvatarReviewItem] }
 private struct PeopleResponse: Decodable { let users: [RemotePerson] }
 private struct PersonResponse: Decodable { let person: RemotePerson }
 private struct EmptyResponse: Decodable {}
@@ -254,6 +270,19 @@ final class RemoteCommunity: ObservableObject {
         if let response = try? await json(MeResponse.self, "/v1/me") { user = response.user }
     }
 
+    func avatarReviewQueue() async throws -> [AvatarReviewItem] {
+        try await json(AvatarReviewResponse.self, "/v1/moderation/avatars").avatars
+    }
+
+    func avatarReviewImage(_ id: String, version: String) async throws -> Data {
+        try await request("/v1/moderation/avatars/\(id)/image", query: [URLQueryItem(name: "version", value: version)])
+    }
+
+    func reviewAvatar(_ id: String, version: String, approve: Bool) async throws {
+        _ = try await request("/v1/moderation/avatars/\(id)/decision", method: "POST",
+                              body: ["decision": approve ? "approve" : "reject", "version": version])
+    }
+
     func moderationQueue() async throws -> [RemotePost] {
         try await json(PostsResponse.self, "/v1/moderation/posts").posts
     }
@@ -293,6 +322,7 @@ final class RemoteCommunity: ObservableObject {
             user = response.user
             applyProfile(response.user)
             sessionState = .signedIn
+            await refreshOwnAvatar()
             await refresh()
         } catch {
             guard token == currentToken else { return }
@@ -370,11 +400,13 @@ final class RemoteCommunity: ObservableObject {
         let remoteSaved = (try? JSONDecoder().decode(Set<String>.self, from: Data(base64Encoded: response.state?["saved"] ?? "") ?? Data())) ?? []
         defaults.set((try? JSONEncoder().encode(localSaved.union(remoteSaved))) ?? Data(), forKey: "saved.postIDs.v1")
         schedulePrivateState()
-        Task { await refresh() }
+        Task { await refreshOwnAvatar(); await refresh() }
     }
 
     func restoreProfile() {
+        UserDefaults.standard.removeObject(forKey: "userProfile.avatarDirty")
         if let user { applyProfile(user) }
+        Task { await refreshOwnAvatar() }
     }
 
     private func applyProfile(_ user: RemoteUser) {
@@ -386,18 +418,47 @@ final class RemoteCommunity: ObservableObject {
         d.set(user.city, forKey: "userProfile.city")
         d.set(user.website, forKey: "userProfile.website")
         d.set(user.email, forKey: "userProfile.email")
+        d.set(user.avatar_preset ?? "agave", forKey: "userProfile.avatarPreset")
+        if user.avatar_preset != "photo" { d.removeObject(forKey: "userProfile.avatar") }
+    }
+
+    private func refreshOwnAvatar() async {
+        guard let current = user, current.avatar_preset == "photo" else { return }
+        guard let data = try? await request("/v1/users/\(current.id)/avatar"),
+              user?.id == current.id, user?.avatar_version == current.avatar_version else { return }
+        UserDefaults.standard.set(data, forKey: "userProfile.avatar")
+    }
+
+    private var avatarCache: [String: Data] = [:]
+    func avatarImage(_ id: String, version: String = "") async throws -> Data {
+        let key = id + ":" + version
+        if !version.isEmpty, let cached = avatarCache[key] { return cached }
+        let data = try await request("/v1/users/\(id)/avatar")
+        if !version.isEmpty {
+            if avatarCache.count >= 200 { avatarCache.removeAll() }
+            avatarCache[key] = data
+        }
+        return data
     }
 
     func syncProfile() async throws {
         guard user != nil else { return }
         let d = UserDefaults.standard
         let localHandle = d.string(forKey: "userProfile.handle") ?? ""
-        let body = ["name": d.string(forKey: "userProfile.name") ?? "",
+        var body: [String: Any] = ["name": d.string(forKey: "userProfile.name") ?? "",
                     "handle": localHandle.isEmpty ? (user?.handle ?? "") : localHandle,
                     "bio": d.string(forKey: "userProfile.bio") ?? "",
                     "city": d.string(forKey: "userProfile.city") ?? "",
                     "website": d.string(forKey: "userProfile.website") ?? ""]
+        if d.bool(forKey: "userProfile.avatarDirty") {
+            let preset = d.string(forKey: "userProfile.avatarPreset") ?? "agave"
+            body["avatar_preset"] = preset
+            if preset == "photo" {
+                body["avatar_photo"] = (d.data(forKey: "userProfile.avatar") ?? Data()).base64EncodedString()
+            }
+        }
         let response = try await json(MeResponse.self, "/v1/me", method: "PATCH", body: body)
+        d.removeObject(forKey: "userProfile.avatarDirty")
         user = response.user
         applyProfile(response.user)
     }
@@ -577,13 +638,15 @@ final class RemoteCommunity: ObservableObject {
         user = nil
         SessionKeychain.write(nil)
         sessionState = .signedOut
-        posts = []; sharedLocations = []; counts = [:]; liked = []; images = [:]
+        posts = []; sharedLocations = []; counts = [:]; liked = []; images = [:]; avatarCache = [:]
     }
 
     private func prepareLocalState(for id: String) {
         let defaults = UserDefaults.standard
         let previousID = defaults.string(forKey: "userProfile.id") ?? ""
         guard previousID != id else { return }
+        defaults.removeObject(forKey: "userProfile.avatarDirty")
+        defaults.removeObject(forKey: "userProfile.avatarPreset")
         if !previousID.isEmpty { parkLocalState(for: previousID) }
         if !previousID.isEmpty || defaults.data(forKey: accountCacheKey(id)) != nil {
             clearLocalState()
@@ -628,6 +691,8 @@ final class RemoteCommunity: ObservableObject {
         let d = UserDefaults.standard
         for key in ["name", "id", "handle", "bio", "city", "website", "email"] { d.removeObject(forKey: "userProfile." + key) }
         d.removeObject(forKey: "userProfile.avatar")
+        d.removeObject(forKey: "userProfile.avatarDirty")
+        d.removeObject(forKey: "userProfile.avatarPreset")
         d.removeObject(forKey: "userProfile.culturalJournal.v1")
         d.removeObject(forKey: "saved.postIDs.v1")
         d.removeObject(forKey: "community.comments.v1")
@@ -1070,9 +1135,12 @@ struct RemotePeopleView: View {
                 NavigationLink {
                     RemotePersonView(id: person.id)
                 } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(person.name).font(.headline)
-                        Text("@" + person.handle).font(.caption).foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        RemoteAvatarView(id: person.id, preset: person.avatar_preset, version: person.avatar_version, name: person.name)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(person.name).font(.headline)
+                            Text("@" + person.handle).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -1107,6 +1175,7 @@ struct RemotePersonView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let person {
+                    RemoteAvatarView(id: person.id, preset: person.avatar_preset, version: person.avatar_version, name: person.name, size: 88)
                     Text(person.name).font(.largeTitle.bold())
                     Text("@" + person.handle).foregroundStyle(.secondary)
                     if !person.bio.isEmpty { Text(person.bio) }

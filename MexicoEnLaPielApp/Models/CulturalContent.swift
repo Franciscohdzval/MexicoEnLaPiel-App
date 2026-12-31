@@ -536,6 +536,8 @@ struct FeedPost: Identifiable {
     var publicationStatus = "published"
     var sponsored = false
     var sponsorURL: String? = nil
+    var authorAvatarPreset: String? = nil
+    var authorAvatarVersion: String? = nil
 
     init(entry: CulturalEntry) {
         id = entry.id

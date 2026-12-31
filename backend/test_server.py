@@ -56,6 +56,39 @@ class CommunityTests(unittest.TestCase):
                 "photo": base64.b64encode(image.getvalue()).decode()}
 
 
+    def test_profile_avatars_are_private_until_reviewed(self):
+        admin, admin_id = self.register(1)
+        author, author_id = self.register(2)
+        other, _ = self.register(3)
+        photo = self.post_body()["photo"]
+        with closing(server.connect()) as db, db:
+            db.execute("INSERT INTO moderators(user_id) VALUES(?)", (admin_id,))
+        status, result = self.call("PATCH", "/v1/me", {"avatar_preset": "talavera"}, author)
+        self.assertEqual(status, 200, result)
+        self.assertEqual(result["user"]["avatar_preset"], "talavera")
+        self.assertEqual(self.call("PATCH", "/v1/me", {"avatar_preset": "invalid"}, author)[0], 400)
+        status, result = self.call("PATCH", "/v1/me", {"avatar_preset": "photo", "avatar_photo": photo}, author)
+        self.assertEqual(status, 200, result)
+        self.assertTrue(result["user"]["avatar_pending"])
+        avatar = f"/v1/users/{author_id}/avatar"
+        review = f"/v1/moderation/avatars/{author_id}"
+        self.assertEqual(self.call("GET", avatar, token=author)[0], 200)
+        self.assertEqual(self.call("GET", avatar, token=other)[0], 404)
+        self.assertEqual(self.call("GET", "/v1/moderation/avatars", token=other)[0], 403)
+        self.assertEqual(self.call("POST", review + "/decision", {"decision": "approve"}, other)[0], 403)
+        self.assertEqual(len(self.call("GET", "/v1/moderation/avatars", token=admin)[1]["avatars"]), 1)
+        version = self.call("GET", "/v1/moderation/avatars", token=admin)[1]["avatars"][0]["version"]
+        self.assertEqual(self.call("GET", review + "/image?version=" + version, token=admin)[0], 200)
+        self.assertEqual(self.call("GET", review + "/image?version=stale", token=admin)[0], 409)
+        self.assertEqual(self.call("POST", review + "/decision", {"decision": "approve", "version": "stale"}, admin)[0], 409)
+        self.assertEqual(self.call("POST", review + "/decision", {"decision": "approve", "version": version}, admin)[0], 200)
+        self.assertEqual(self.call("GET", avatar, token=other)[0], 200)
+        person = self.call("GET", f"/v1/users/{author_id}", token=other)[1]["person"]
+        self.assertEqual(person["avatar_preset"], "photo")
+        self.assertTrue(person["avatar_version"])
+        self.assertEqual(self.call("PATCH", "/v1/me", {"avatar_preset": "agave"}, author)[0], 200)
+        self.assertEqual(self.call("GET", avatar, token=other)[0], 404)
+
     def test_moderator_permissions(self):
         admin, admin_id = self.register(1)
         author, _ = self.register(2)

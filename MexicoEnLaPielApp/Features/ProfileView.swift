@@ -13,6 +13,7 @@ struct ProfileView: View {
     @AppStorage("userProfile.website") private var savedWebsite = ""
     @AppStorage("userProfile.email") private var savedEmail = ""
     @AppStorage("userProfile.avatar") private var savedAvatar = Data()
+    @AppStorage("userProfile.avatarPreset") private var savedPreset = "agave"
     @AppStorage("appearance.darkMode") private var isDarkAppearance = true
     @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
 
@@ -23,6 +24,8 @@ struct ProfileView: View {
     @State private var website = ""
     @State private var email = ""
     @State private var avatar = Data()
+    @State private var avatarPreset = "agave"
+    @State private var photoError = false
     @State private var photoItem: PhotosPickerItem?
     @State private var photoLoading = false
     @State private var loadedDraft = false
@@ -77,7 +80,7 @@ struct ProfileView: View {
 
                     HStack(spacing: 15) {
                         PhotosPicker(selection: $photoItem, matching: .images) {
-                            ProfileAvatar(name: name, data: avatar)
+                            ProfileAvatar(name: name, data: avatar, preset: avatarPreset)
                                 .overlay(alignment: .bottomTrailing) {
                                     Image(systemName: "camera.fill")
                                         .font(.system(size: 10, weight: .semibold))
@@ -100,14 +103,45 @@ struct ProfileView: View {
                     .padding(18)
                     .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(AppColors.linea.opacity(0.6), lineWidth: 1))
-                    if !avatar.isEmpty {
-                        Button("Quitar foto") {
-                            photoItem = nil
-                            avatar = Data()
-                        }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(AppColors.verde)
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Label("Elegir foto de perfil", systemImage: "photo.on.rectangle")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                            .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16))
                     }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(AppColors.verde)
+
+                    VStack(alignment: .leading, spacing: 14) {
+                        fieldLabel("Elige tu avatar", note: "Arte mexicano")
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 14) {
+                            ForEach(MexicanAvatarPreset.allCases) { preset in
+                                Button {
+                                    avatarPreset = preset.rawValue
+                                    avatar = Data()
+                                    photoItem = nil
+                                } label: {
+                                    VStack(spacing: 5) {
+                                        ProfileAvatar(name: preset.title, data: nil, preset: preset.rawValue, size: 60)
+                                            .overlay(Circle().stroke(avatarPreset == preset.rawValue ? AppColors.verde : .clear, lineWidth: 3).padding(-3))
+                                        Text(preset.title).font(.caption.weight(.medium)).foregroundStyle(AppColors.tinta)
+                                    }.frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(avatarPreset == preset.rawValue ? .isSelected : [])
+                            }
+                        }
+                        if avatarPreset == "photo" {
+                            Label("Tu foto se enviará a revisión antes de aparecer a otras personas.", systemImage: "checkmark.shield")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if photoError {
+                            Text("No se pudo leer la foto. Prueba con otra imagen.").font(.footnote).foregroundStyle(.red)
+                        }
+                    }
+                    .padding(16)
+                    .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 22))
 
                     NavigationLink {
                         LocalPasswordSettings()
@@ -292,6 +326,7 @@ struct ProfileView: View {
                 website = savedWebsite
                 email = savedEmail
                 avatar = savedAvatar
+                avatarPreset = savedPreset
             }
             .task(id: photoItem) {
                 guard let photoItem else { return }
@@ -300,6 +335,10 @@ struct ProfileView: View {
                 if let data = try? await photoItem.loadTransferable(type: Data.self),
                    let resized = ProfileAvatar.resized(data), !Task.isCancelled {
                     avatar = resized
+                    avatarPreset = "photo"
+                    photoError = false
+                } else if !Task.isCancelled {
+                    photoError = true
                 }
             }
         }
@@ -334,7 +373,11 @@ struct ProfileView: View {
         savedCity = city.trimmingCharacters(in: .whitespacesAndNewlines)
         savedWebsite = Self.validWebsite(website) ?? ""
         savedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        if savedAvatar != avatar || savedPreset != avatarPreset {
+            UserDefaults.standard.set(true, forKey: "userProfile.avatarDirty")
+        }
         savedAvatar = avatar
+        savedPreset = avatarPreset
         onSave()
     }
 
@@ -392,6 +435,7 @@ struct ProfileTabView: View {
     @AppStorage("userProfile.city") private var city = ""
     @AppStorage("userProfile.website") private var website = ""
     @AppStorage("userProfile.avatar") private var avatar = Data()
+    @AppStorage("userProfile.avatarPreset") private var avatarPreset = "agave"
     @AppStorage("userProfile.id") private var ownerID = ""
     @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
     @State private var section: ProfileSection = .posts
@@ -593,7 +637,7 @@ struct ProfileTabView: View {
                         Image("BrandEmblem").resizable().scaledToFill()
                             .frame(width: 68, height: 68).clipShape(Circle())
                     } else {
-                        ProfileAvatar(name: name, data: avatar)
+                        ProfileAvatar(name: name, data: avatar, preset: avatarPreset)
                     }
                 }
                 .overlay(Circle().stroke(AppColors.crema, lineWidth: 3))
