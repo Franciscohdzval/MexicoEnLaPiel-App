@@ -15,6 +15,13 @@ CATALOG = (
     ("chocolate-agua", "drink", "Chocolate de agua", "Oaxaca", "Oaxaca de Juárez"),
 )
 
+# The bundled iOS catalog shares these stable IDs with the API.
+from pathlib import Path
+_regional = json.loads(Path(__file__).with_name("regional_catalog.json").read_text(encoding="utf-8"))
+_catalog_ids = {row[0] for row in CATALOG}
+CATALOG += tuple((entry["id"], entry["kind"], entry["title"], entry["regions"][0]["region"], "")
+                 for entry in _regional if entry["id"] not in _catalog_ids)
+
 
 def normalized(value):
     text = "".join(c for c in unicodedata.normalize("NFKD", value.casefold())

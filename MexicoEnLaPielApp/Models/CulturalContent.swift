@@ -63,10 +63,12 @@ struct CulturalKeyword: Identifiable, Hashable {
         .init(title: "Picante", symbol: "flame"),
         .init(title: "Con carne", symbol: "fork.knife"),
         .init(title: "Puerco", symbol: "pawprint"),
+        .init(title: "Res", symbol: "fork.knife"),
         .init(title: "Pollo", symbol: "bird"),
         .init(title: "Pescado", symbol: "fish"),
         .init(title: "Mariscos", symbol: "water.waves"),
         .init(title: "Vegetariano", symbol: "leaf"),
+        .init(title: "Vegano", symbol: "leaf.circle"),
         .init(title: "Dulce", symbol: "sparkles"),
         .init(title: "Postre", symbol: "birthday.cake"),
         .init(title: "Maíz", symbol: "circle.grid.3x3"),
@@ -83,6 +85,7 @@ struct CulturalKeyword: Identifiable, Hashable {
         .init(title: "Ácida", symbol: "circle.lefthalf.filled"),
         .init(title: "Agave", symbol: "leaf"),
         .init(title: "Cacao", symbol: "cup.and.heat.waves"),
+        .init(title: "Vegano", symbol: "leaf.circle"),
         .init(title: "Tradicional", symbol: "book.closed")
     ]
     static let places: [Self] = [
@@ -225,15 +228,75 @@ struct CulturalEntry: Identifiable {
     var tags: [String] = []
     var additionalLocations: [CulturalPlace] = []
     var publishedAt: Date? = nil
+    var isRegional: Bool = false
+    var sampleComments: [CatalogSampleComment] = []
+    var photoCredit: CatalogPhotoCredit? = nil
+    var samplePhoto: CatalogSamplePhoto? = nil
 
-    static let examples: [CulturalEntry] = [
-        .init(id: "mole-poblano", kind: .recipe, title: "Mole poblano", region: "Puebla", municipality: "Puebla", author: "Cocina de mi tierra", details: "Salsa de chiles, especias y semillas, servida con pollo en celebraciones. Cada familia guarda su propia mezcla.", latitude: 19.0414, longitude: -98.2063, imageName: "RecipeCover", tags: ["Picante", "Con carne", "Pollo", "Tradicional"], additionalLocations: [CulturalPlace(id: "mole-poblano-oaxaca", municipality: "Oaxaca de Juárez", region: "Oaxaca", latitude: 17.0732, longitude: -96.7266)]),
-        .init(id: "cochinita-pibil", kind: .recipe, title: "Cochinita pibil", region: "Yucatán", municipality: "Mérida", author: "Sabores yucatecos", details: "Cerdo adobado con achiote y cocinado lentamente. Se suele acompañar con cebolla morada.", latitude: 20.9674, longitude: -89.5926, imageName: "CochinitaCover", tags: ["Picante", "Con carne", "Puerco", "Tradicional"]),
-        .init(id: "oaxaca", kind: .place, title: "Mercados de Oaxaca", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Rutas de Oaxaca", details: "Un recorrido por mercados, cocinas y oficios que cuentan historias de los Valles Centrales.", latitude: 17.0732, longitude: -96.7266, imageName: "PlaceCover", tags: ["Mercado", "Cultural", "Gastronómico"]),
-        .init(id: "bacalar", kind: .place, title: "Bacalar", region: "Quintana Roo", municipality: "Bacalar", author: "México por descubrir", details: "Un pueblo junto a una laguna de agua dulce, con paisajes y experiencias de la región.", latitude: 18.6783, longitude: -88.3953, imageName: "BacalarCover", tags: ["Naturaleza", "Aire libre", "Tradicional"]),
-        .init(id: "agua-jamaica", kind: .drink, title: "Agua de jamaica", region: "Veracruz", municipality: "Xalapa", author: "Recetas de familia", details: "Infusión de flor de jamaica, agua y azúcar al gusto. Una bebida presente en muchas mesas mexicanas.", latitude: 19.5438, longitude: -96.9102, imageName: "DrinkCover", tags: ["Sin alcohol", "Agua fresca", "Fría", "Dulce"]),
-        .init(id: "chocolate-agua", kind: .drink, title: "Chocolate de agua", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Sabores de Oaxaca", details: "Chocolate preparado con agua y batido hasta formar espuma, compartido en reuniones y celebraciones.", latitude: 17.0732, longitude: -96.7266, imageName: "ChocolateCover", tags: ["Sin alcohol", "Caliente", "Cacao", "Tradicional"])
-    ]
+    static let examples: [CulturalEntry] = {
+        let places: [CulturalEntry] = [
+            .init(id: "oaxaca", kind: .place, title: "Mercados de Oaxaca", region: "Oaxaca", municipality: "Oaxaca de Juárez", author: "Rutas de Oaxaca", details: "Un recorrido por mercados, cocinas y oficios que cuentan historias de los Valles Centrales.", latitude: 17.0732, longitude: -96.7266, imageName: "PlaceCover", tags: ["Mercado", "Cultural", "Gastronómico"]),
+            .init(id: "bacalar", kind: .place, title: "Bacalar", region: "Quintana Roo", municipality: "Bacalar", author: "México por descubrir", details: "Un pueblo junto a una laguna de agua dulce, con paisajes y experiencias de la región.", latitude: 18.6783, longitude: -88.3953, imageName: "BacalarCover", tags: ["Naturaleza", "Aire libre", "Tradicional"])
+        ]
+        guard let data = NSDataAsset(name: "RegionalCatalog")?.data,
+              let catalog = try? JSONDecoder().decode([RegionalCatalogEntry].self, from: data) else { return places }
+        let entries = catalog.compactMap { $0.entry }
+        return entries + places
+    }()
+
+}
+
+struct CatalogSampleComment: Codable, Identifiable {
+    let author: String
+    let location: String
+    let message: String
+    var id: String { author + "|" + location }
+}
+
+struct CatalogPhotoCredit: Codable {
+    let source: String
+    let author: String
+    let license: String
+    let licenseURL: String
+    let title: String
+    let changes: String
+}
+
+struct CatalogSamplePhoto: Codable {
+    let imageName: String
+    let credit: CatalogPhotoCredit
+}
+
+private struct RegionalCatalogEntry: Decodable {
+    struct Region: Decodable {
+        let region: String
+        let latitude: Double
+        let longitude: Double
+    }
+    let id: String
+    let kind: String
+    let title: String
+    let regions: [Region]
+    let tags: [String]
+    let details: String
+    let preparation: String
+    let sampleComments: [CatalogSampleComment]
+    let imageName: String?
+    let photoCredit: CatalogPhotoCredit?
+    let samplePhoto: CatalogSamplePhoto?
+
+    var entry: CulturalEntry? {
+        guard let kind = ContributionKind(rawValue: kind), let first = regions.first else { return nil }
+        let locations = regions.enumerated().map { index, region in
+            CulturalPlace(id: "\(id)-regional-\(index)", municipality: "Cobertura aproximada",
+                          region: region.region, latitude: region.latitude, longitude: region.longitude)
+        }
+        return CulturalEntry(id: id, kind: kind, title: title, region: first.region, municipality: "",
+                             author: "México en la Piel", details: details, preparation: preparation,
+                             latitude: nil, longitude: nil, imageName: imageName, tags: tags,
+                             additionalLocations: locations, isRegional: true,
+                             sampleComments: sampleComments, photoCredit: photoCredit, samplePhoto: samplePhoto)
+    }
 }
 
 struct CulturalPlace: Identifiable, Hashable, Codable {
@@ -543,6 +606,10 @@ struct FeedPost: Identifiable {
     var authorAvatarPreset: String? = nil
     var authorAvatarVersion: String? = nil
     var communityRating: CommunityRatingSummary? = nil
+    var sampleComments: [CatalogSampleComment] = []
+    var photoCredit: CatalogPhotoCredit? = nil
+    var samplePhoto: CatalogSamplePhoto? = nil
+    var isEditorialRegional: Bool = false
 
     func communityRating(at location: CulturalPlace) -> CommunityLocationRating? {
         guard let communityRating else { return nil }
@@ -574,6 +641,10 @@ struct FeedPost: Identifiable {
         isNationwide = false
         macroregions = []
         publishedAt = entry.publishedAt
+        sampleComments = entry.sampleComments
+        photoCredit = entry.photoCredit
+        samplePhoto = entry.samplePhoto
+        isEditorialRegional = entry.isRegional
         var entryLocations = entry.additionalLocations
         if let latitude = entry.latitude, let longitude = entry.longitude {
             entryLocations.insert(CulturalPlace(id: "\(entry.id)-primary", municipality: entry.municipality, region: entry.region, latitude: latitude, longitude: longitude), at: 0)
@@ -621,7 +692,7 @@ struct FeedPost: Identifiable {
     }
 
     var hasRegionalCoverage: Bool { !macroregions.isEmpty }
-    var hasBroadCoverage: Bool { isNationwide || hasRegionalCoverage }
+    var hasBroadCoverage: Bool { isNationwide || hasRegionalCoverage || isEditorialRegional }
 
     func matchesRegionLocation(_ query: String, location: CulturalPlace) -> Bool {
         guard hasRegionalCoverage else { return false }
@@ -632,6 +703,7 @@ struct FeedPost: Identifiable {
 
     var coverageStates: [String] {
         if isNationwide { return MexicanStates.names }
+        if isEditorialRegional { return mapLocations.map(\.region) }
         return macroregions.flatMap(\.states)
     }
 

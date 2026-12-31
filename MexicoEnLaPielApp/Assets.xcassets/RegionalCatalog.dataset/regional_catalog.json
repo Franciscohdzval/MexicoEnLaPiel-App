@@ -1,0 +1,1773 @@
+[
+  {
+    "id": "lechon-aguascalientes",
+    "kind": "recipe",
+    "title": "Lechón al horno",
+    "regions": [
+      {
+        "region": "Aguascalientes",
+        "latitude": 21.8818,
+        "longitude": -102.2916
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Puerco",
+      "Tradicional"
+    ],
+    "details": "En Aguascalientes el lechón horneado aparece en mesas de fiesta, con carne suave y piel dorada.",
+    "preparation": "Sazona el cerdo con ajo, sal y pimienta. Hornea hasta que esté bien cocido y dora la piel al final.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Aguascalientes, Aguascalientes",
+        "message": "Me gustó el contraste entre la piel crujiente y la carne suave."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Aguascalientes, Aguascalientes",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "tacos-pescado",
+    "kind": "recipe",
+    "title": "Tacos de pescado estilo Baja",
+    "regions": [
+      {
+        "region": "Baja California",
+        "latitude": 32.6245,
+        "longitude": -115.4523
+      }
+    ],
+    "tags": [
+      "Pescado",
+      "Con carne",
+      "Tradicional"
+    ],
+    "details": "En la costa bajacaliforniana los tacos de pescado se sirven con col, limón y salsas. El pescado capeado es una de sus versiones más conocidas.",
+    "preparation": "Pasa filetes de pescado por una mezcla de harina y agua fría. Fríe hasta que estén cocidos y sirve en tortillas con col y limón.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Mexicali, Baja California",
+        "message": "La col fresca le dio un contraste delicioso al pescado."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Mexicali, Baja California",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "almejas-chocolatas",
+    "kind": "recipe",
+    "title": "Almejas chocolatas asadas",
+    "regions": [
+      {
+        "region": "Baja California Sur",
+        "latitude": 24.1426,
+        "longitude": -110.3128
+      }
+    ],
+    "tags": [
+      "Mariscos",
+      "Sin chile",
+      "Tradicional"
+    ],
+    "details": "Las almejas chocolatas son parte de la cocina costera sudcaliforniana. Se preparan de distintas maneras, entre ellas al fuego.",
+    "preparation": "Usa almejas de procedencia autorizada. Ábrelas y cocínalas completamente sobre la parrilla con ajo y limón.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "La Paz, Baja California Sur",
+        "message": "El ajo acompañó muy bien el sabor del mar."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "La Paz, Baja California Sur",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "pan-cazon",
+    "kind": "recipe",
+    "title": "Pan de cazón",
+    "regions": [
+      {
+        "region": "Campeche",
+        "latitude": 19.8301,
+        "longitude": -90.5349
+      }
+    ],
+    "tags": [
+      "Pescado",
+      "Con carne",
+      "Tradicional"
+    ],
+    "details": "El pan de cazón campechano se arma en capas de tortilla, pescado y salsa de tomate. La preparación comparte ingredientes con otras cocinas de la península.",
+    "preparation": "Cocina pescado de origen autorizado y desmenúzalo. Alterna tortillas, frijoles y pescado; baña con salsa de tomate y calienta.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Campeche, Campeche",
+        "message": "Las capas de tortilla guardaron muy bien la salsa."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Campeche, Campeche",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": "Catalog-pan-cazon",
+    "photoCredit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Pan_de_Cazon_Fried_tortilla_and_shark_meat_Campeche_Mexico.jpg",
+      "author": "amanderson2",
+      "license": "CC BY 2.0",
+      "licenseURL": "https://creativecommons.org/licenses/by/2.0/",
+      "title": "Pan de Cazon Fried tortilla and shark meat Campeche Mexico.jpg",
+      "changes": "Redimensionada y convertida a JPEG"
+    }
+  },
+  {
+    "id": "cochito-horneado",
+    "kind": "recipe",
+    "title": "Cochito horneado",
+    "regions": [
+      {
+        "region": "Chiapas",
+        "latitude": 16.7516,
+        "longitude": -93.1021
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Puerco",
+      "Picante"
+    ],
+    "details": "En Chiapas el cochito se prepara con un adobo de chile y especias. El horneado lento concentra sus sabores.",
+    "preparation": "Licúa chile guajillo hidratado con ajo y especias. Marina el cerdo y hornéalo hasta que esté completamente cocido.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Tuxtla Gutiérrez, Chiapas",
+        "message": "El adobo tenía un aroma muy rico a especias."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Tuxtla Gutiérrez, Chiapas",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "caldillo-carne-seca",
+    "kind": "recipe",
+    "title": "Caldillo de carne seca",
+    "regions": [
+      {
+        "region": "Chihuahua",
+        "latitude": 28.633,
+        "longitude": -106.0691
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Res",
+      "Picante"
+    ],
+    "details": "La carne seca se conserva y cocina en distintas zonas del norte. En Chihuahua se combina con chile verde y caldo en un caldillo casero.",
+    "preparation": "Hidrata la carne seca y sofríela con cebolla. Añade chile verde asado, tomate y caldo; cocina hasta suavizar.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Chihuahua, Chihuahua",
+        "message": "El chile verde le dio mucho carácter al caldo."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Chihuahua, Chihuahua",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "caldo-tlalpeno",
+    "kind": "recipe",
+    "title": "Caldo tlalpeño",
+    "regions": [
+      {
+        "region": "Ciudad de México",
+        "latitude": 19.4326,
+        "longitude": -99.1332
+      },
+      {
+        "region": "Estado de México",
+        "latitude": 19.2826,
+        "longitude": -99.6557
+      }
+    ],
+    "tags": [
+      "Pollo",
+      "Con carne",
+      "Picante"
+    ],
+    "details": "El caldo tlalpeño se asocia con Tlalpan y la cocina del centro de México. El chipotle, los garbanzos y el pollo le dan un sabor reconocible.",
+    "preparation": "Cuece pollo con zanahoria y garbanzos. Añade chipotle al gusto y sirve con aguacate y limón.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Ciudad de México, Ciudad de México",
+        "message": "Una cucharada de chipotle bastó para darle un toque ahumado."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Toluca, Estado de México",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "discada",
+    "kind": "recipe",
+    "title": "Discada norteña",
+    "regions": [
+      {
+        "region": "Coahuila",
+        "latitude": 25.4383,
+        "longitude": -100.9737
+      },
+      {
+        "region": "Chihuahua",
+        "latitude": 28.633,
+        "longitude": -106.0691
+      },
+      {
+        "region": "Nuevo León",
+        "latitude": 25.6866,
+        "longitude": -100.3161
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Res",
+      "Puerco",
+      "Picante"
+    ],
+    "details": "La discada reúne carnes y verduras cocinadas en un disco metálico. Es una comida compartida en varias regiones del norte.",
+    "preparation": "Dora por separado carne de res y cerdo. Agrega cebolla, pimiento y tomate; mezcla y cocina completamente antes de servir en tortillas.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Saltillo, Coahuila",
+        "message": "Me encantó armar los tacos con todos los ingredientes."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Monterrey, Nuevo León",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "sopitos-colimenses",
+    "kind": "recipe",
+    "title": "Sopitos colimenses",
+    "regions": [
+      {
+        "region": "Colima",
+        "latitude": 19.2433,
+        "longitude": -103.724
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Res",
+      "Tradicional"
+    ],
+    "details": "Los sopitos de Colima son tortillas pequeñas y gruesas que se sirven con guiso y verduras frescas. Cada familia ajusta las salsas a su gusto.",
+    "preparation": "Forma tortillas pequeñas de masa y cuécelas en comal. Cubre con carne molida cocida, col picada y salsa.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Colima, Colima",
+        "message": "Los sopitos pequeños son ideales para probar varias salsas."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Colima, Colima",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "caldillo-durangueño",
+    "kind": "recipe",
+    "title": "Caldillo durangueño",
+    "regions": [
+      {
+        "region": "Durango",
+        "latitude": 24.0277,
+        "longitude": -104.6532
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Res",
+      "Picante"
+    ],
+    "details": "El caldillo durangueño combina carne de res con chiles asados. Su caldo se sirve caliente y suele acompañarse con tortillas.",
+    "preparation": "Dora cubos de res con cebolla. Añade chile poblano asado, tomate y caldo; cocina a fuego lento hasta que la carne esté tierna.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Durango, Durango",
+        "message": "El poblano asado perfumó todo el plato."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Durango, Durango",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "enchiladas-mineras",
+    "kind": "recipe",
+    "title": "Enchiladas mineras",
+    "regions": [
+      {
+        "region": "Guanajuato",
+        "latitude": 21.019,
+        "longitude": -101.2574
+      }
+    ],
+    "tags": [
+      "Vegetariano",
+      "Maíz",
+      "Picante"
+    ],
+    "details": "Las enchiladas mineras son emblemáticas de Guanajuato. Su nombre recuerda la tradición minera de la región y se sirven con papa y zanahoria.",
+    "preparation": "Cuece papa y zanahoria en cubos. Pasa tortillas por salsa de chile rojo, dóralas y rellénalas de queso; acompaña con verduras.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Guanajuato, Guanajuato",
+        "message": "Las papas doradas combinaron muy bien con la salsa."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Guanajuato, Guanajuato",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": "Catalog-enchiladas-mineras",
+    "photoCredit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Enchiladas_mineras.jpg",
+      "author": "Martha Silva",
+      "license": "CC BY-SA 2.0",
+      "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "title": "Enchiladas mineras.jpg",
+      "changes": "Redimensionada y convertida a JPEG"
+    }
+  },
+  {
+    "id": "pescado-talla",
+    "kind": "recipe",
+    "title": "Pescado a la talla",
+    "regions": [
+      {
+        "region": "Guerrero",
+        "latitude": 17.5515,
+        "longitude": -99.5006
+      }
+    ],
+    "tags": [
+      "Pescado",
+      "Con carne",
+      "Picante"
+    ],
+    "details": "En la costa de Guerrero, especialmente alrededor de Acapulco, el pescado a la talla se abre y cocina a las brasas con adobo.",
+    "preparation": "Abre un pescado limpio y úntalo con chile guajillo, ajo y limón. Asa hasta que la carne esté opaca y se separe fácilmente.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Chilpancingo, Guerrero",
+        "message": "El adobo quedó ahumado sin ocultar el sabor del pescado."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Chilpancingo, Guerrero",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "barbacoa-borrego",
+    "kind": "recipe",
+    "title": "Barbacoa de borrego",
+    "regions": [
+      {
+        "region": "Hidalgo",
+        "latitude": 20.1011,
+        "longitude": -98.7591
+      },
+      {
+        "region": "Estado de México",
+        "latitude": 19.2826,
+        "longitude": -99.6557
+      },
+      {
+        "region": "Puebla",
+        "latitude": 19.0414,
+        "longitude": -98.2063
+      },
+      {
+        "region": "Tlaxcala",
+        "latitude": 19.3182,
+        "longitude": -98.2375
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Tradicional",
+      "Sin chile"
+    ],
+    "details": "La barbacoa de borrego se comparte en muchas mesas del centro. La cocción lenta con pencas de maguey forma parte de sus técnicas tradicionales.",
+    "preparation": "Sazona el borrego y envuélvelo en pencas aptas para cocinar. Cocina lentamente hasta que esté tierno y completamente cocido; sirve con consomé.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Pachuca, Hidalgo",
+        "message": "El consomé fue perfecto para acompañar la barbacoa."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Tlaxcala, Tlaxcala",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "torta-ahogada",
+    "kind": "recipe",
+    "title": "Torta ahogada",
+    "regions": [
+      {
+        "region": "Jalisco",
+        "latitude": 20.6597,
+        "longitude": -103.3496
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Puerco",
+      "Picante"
+    ],
+    "details": "En Guadalajara la torta ahogada se prepara con birote y carnitas, bañados en salsa de tomate. El chile puede servirse aparte para ajustar el picor.",
+    "preparation": "Rellena un birote con carnitas cocidas. Baña con salsa caliente de tomate y ajo; añade salsa de chile al gusto.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Guadalajara, Jalisco",
+        "message": "El pan conservó su textura incluso con la salsa."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Guadalajara, Jalisco",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "carnitas",
+    "kind": "recipe",
+    "title": "Carnitas",
+    "regions": [
+      {
+        "region": "Michoacán",
+        "latitude": 19.706,
+        "longitude": -101.195
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Puerco",
+      "Tradicional"
+    ],
+    "details": "Las carnitas michoacanas se cocinan lentamente y se sirven en tacos o en platos para compartir. La tradición también se disfruta en otras partes de México.",
+    "preparation": "Cocina trozos de cerdo con sal y un poco de agua a fuego lento hasta que estén tiernos. Dora al final y sirve con tortillas, cebolla y limón.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Morelia, Michoacán",
+        "message": "Las partes doradas quedaron estupendas con cebolla y limón."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Morelia, Michoacán",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "itacates",
+    "kind": "recipe",
+    "title": "Itacates de Tepoztlán",
+    "regions": [
+      {
+        "region": "Morelos",
+        "latitude": 18.9242,
+        "longitude": -99.2216
+      }
+    ],
+    "tags": [
+      "Vegetariano",
+      "Maíz",
+      "Tradicional"
+    ],
+    "details": "Los itacates de Tepoztlán son piezas de masa de maíz, reconocibles por su forma triangular. Se sirven solos o rellenos con diferentes guisos.",
+    "preparation": "Mezcla masa nixtamalizada con sal y queso. Forma triángulos gruesos y cuécelos en comal hasta dorar por ambos lados.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Cuernavaca, Morelos",
+        "message": "La forma triangular hace que cada bocado tenga un borde crujiente."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Cuernavaca, Morelos",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "pescado-zarandeado",
+    "kind": "recipe",
+    "title": "Pescado zarandeado",
+    "regions": [
+      {
+        "region": "Nayarit",
+        "latitude": 21.5042,
+        "longitude": -104.8946
+      },
+      {
+        "region": "Sinaloa",
+        "latitude": 24.8091,
+        "longitude": -107.394
+      }
+    ],
+    "tags": [
+      "Pescado",
+      "Con carne",
+      "Picante"
+    ],
+    "details": "El pescado zarandeado se relaciona con la cocina de las costas del Pacífico, en particular Nayarit. Se asa abierto y suele llevar un adobo rojizo.",
+    "preparation": "Unta pescado abierto con chile, ajo y limón. Asa a fuego medio hasta que esté bien cocido, volteando con cuidado.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Tepic, Nayarit",
+        "message": "El pescado tomó un sabor muy agradable a las brasas."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Culiacán, Sinaloa",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "cabrito",
+    "kind": "recipe",
+    "title": "Cabrito al pastor",
+    "regions": [
+      {
+        "region": "Nuevo León",
+        "latitude": 25.6866,
+        "longitude": -100.3161
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Tradicional",
+      "Sin chile"
+    ],
+    "details": "El cabrito al pastor se asocia con la cocina de Monterrey. Se asa lentamente y se acompaña con tortillas y salsas.",
+    "preparation": "Sazona el cabrito con sal y asa a fuego indirecto hasta que esté completamente cocido y tierno. Sirve con tortillas calientes.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Monterrey, Nuevo León",
+        "message": "Las tortillas calientes acompañaron muy bien la carne."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Monterrey, Nuevo León",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "tlayuda",
+    "kind": "recipe",
+    "title": "Tlayuda",
+    "regions": [
+      {
+        "region": "Oaxaca",
+        "latitude": 17.0732,
+        "longitude": -96.7266
+      }
+    ],
+    "tags": [
+      "Maíz",
+      "Con carne",
+      "Tradicional"
+    ],
+    "details": "La tlayuda oaxaqueña utiliza una tortilla grande y delgada que se tuesta hasta quedar firme. Lleva frijoles, verduras y, según la versión, quesillo y carne.",
+    "preparation": "Tuesta una tortilla grande, unta frijoles y agrega col, quesillo y tasajo cocido. Calienta hasta fundir el queso.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Oaxaca de Juárez, Oaxaca",
+        "message": "Me gustó escuchar cómo crujía la tortilla al partirla."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Oaxaca de Juárez, Oaxaca",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": "Catalog-tlayuda",
+    "photoCredit": {
+      "source": "https://commons.wikimedia.org/wiki/File:TLAYUDA.jpg",
+      "author": "Gomez.erick",
+      "license": "CC BY-SA 4.0",
+      "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "title": "TLAYUDA.jpg",
+      "changes": "Redimensionada y convertida a JPEG"
+    }
+  },
+  {
+    "id": "gorditas-migajas",
+    "kind": "recipe",
+    "title": "Gorditas de migajas",
+    "regions": [
+      {
+        "region": "Querétaro",
+        "latitude": 20.5888,
+        "longitude": -100.3899
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Puerco",
+      "Maíz"
+    ],
+    "details": "En Querétaro las gorditas de migajas se rellenan con pequeños trozos de chicharrón prensado. Se acompañan con salsa y verduras.",
+    "preparation": "Mezcla masa con migajas de cerdo cocidas. Forma discos gruesos, cuece en comal y abre para añadir salsa y cebolla.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Querétaro, Querétaro",
+        "message": "El relleno de migajas tenía una textura muy particular."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Querétaro, Querétaro",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "tikin-xic",
+    "kind": "recipe",
+    "title": "Tikin xic",
+    "regions": [
+      {
+        "region": "Quintana Roo",
+        "latitude": 18.5001,
+        "longitude": -88.2961
+      },
+      {
+        "region": "Yucatán",
+        "latitude": 20.9674,
+        "longitude": -89.5926
+      }
+    ],
+    "tags": [
+      "Pescado",
+      "Con carne",
+      "Picante"
+    ],
+    "details": "El tikin xic pertenece a la cocina maya de la península de Yucatán. El pescado se marina con achiote y se cocina envuelto en hoja de plátano o sobre brasas.",
+    "preparation": "Mezcla achiote con naranja agria y ajo. Marina el pescado, envuélvelo en hoja de plátano y hornea hasta que esté cocido.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Chetumal, Quintana Roo",
+        "message": "La hoja de plátano aportó un aroma delicado."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Mérida, Yucatán",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "enchiladas-potosinas",
+    "kind": "recipe",
+    "title": "Enchiladas potosinas",
+    "regions": [
+      {
+        "region": "San Luis Potosí",
+        "latitude": 22.1565,
+        "longitude": -100.9855
+      }
+    ],
+    "tags": [
+      "Maíz",
+      "Vegetariano",
+      "Picante"
+    ],
+    "details": "Las enchiladas potosinas se distinguen por la masa teñida con chile y el relleno de queso. Se sirven dobladas y doradas.",
+    "preparation": "Mezcla masa con chile rojo hidratado y molido. Rellena tortillas pequeñas con queso, dóblalas y dóralas en comal o sartén.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "San Luis Potosí, San Luis Potosí",
+        "message": "El color de la masa y el queso hacen una combinación preciosa."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "San Luis Potosí, San Luis Potosí",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "aguachile",
+    "kind": "recipe",
+    "title": "Aguachile de camarón",
+    "regions": [
+      {
+        "region": "Sinaloa",
+        "latitude": 24.8091,
+        "longitude": -107.394
+      }
+    ],
+    "tags": [
+      "Mariscos",
+      "Picante",
+      "Con carne"
+    ],
+    "details": "El aguachile sinaloense combina camarón, limón y chile con pepino y cebolla morada. El nivel de picor cambia según la preparación.",
+    "preparation": "Cuece el camarón hasta que esté opaco y firme; enfríalo. Mezcla limón, chile y cilantro, y sirve con pepino y cebolla morada.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Culiacán, Sinaloa",
+        "message": "El pepino fresco equilibró el chile de la salsa."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Culiacán, Sinaloa",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "carne-asada-sonora",
+    "kind": "recipe",
+    "title": "Carne asada estilo Sonora",
+    "regions": [
+      {
+        "region": "Sonora",
+        "latitude": 29.0729,
+        "longitude": -110.9559
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Res",
+      "Tradicional"
+    ],
+    "details": "En Sonora la carne asada suele reunirse con tortillas de harina, cebollitas y salsas. Es una comida de encuentro familiar y de amigos.",
+    "preparation": "Asa cortes de res sazonados hasta alcanzar una cocción segura. Calienta tortillas de harina y sirve con cebollitas y salsa.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Hermosillo, Sonora",
+        "message": "Las tortillas de harina recién calentadas fueron el mejor acompañamiento."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Hermosillo, Sonora",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "pejelagarto-asado",
+    "kind": "recipe",
+    "title": "Pejelagarto asado",
+    "regions": [
+      {
+        "region": "Tabasco",
+        "latitude": 17.9895,
+        "longitude": -92.9475
+      }
+    ],
+    "tags": [
+      "Pescado",
+      "Con carne",
+      "Tradicional"
+    ],
+    "details": "El pejelagarto es un pescado emblemático de Tabasco. Se suele asar y acompañar con tortillas y salsa de chile amashito. Conviene elegir pescado de origen legal.",
+    "preparation": "Limpia el pescado de procedencia autorizada, sazona con sal y asa hasta que esté completamente cocido. Sirve con tortillas y salsa.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Villahermosa, Tabasco",
+        "message": "El sabor del pescado asado se disfruta mucho con tortilla."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Villahermosa, Tabasco",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "carne-tampiquena",
+    "kind": "recipe",
+    "title": "Carne a la tampiqueña",
+    "regions": [
+      {
+        "region": "Tamaulipas",
+        "latitude": 23.7369,
+        "longitude": -99.1411
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Res",
+      "Picante"
+    ],
+    "details": "La carne a la tampiqueña se vincula con Tampico y suele servirse con frijoles, guacamole y una enchilada. Las guarniciones varían.",
+    "preparation": "Asa un filete de res sazonado hasta una cocción segura. Acompaña con frijoles, guacamole y una enchilada de tortilla con salsa.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Ciudad Victoria, Tamaulipas",
+        "message": "Los acompañamientos hicieron muy completo el plato."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Ciudad Victoria, Tamaulipas",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "mueganos-huamantla",
+    "kind": "recipe",
+    "title": "Muéganos de Huamantla",
+    "regions": [
+      {
+        "region": "Tlaxcala",
+        "latitude": 19.3182,
+        "longitude": -98.2375
+      }
+    ],
+    "tags": [
+      "Dulce",
+      "Postre",
+      "Vegetariano"
+    ],
+    "details": "Los muéganos de Huamantla son dulces de pequeñas piezas crujientes unidas con miel de piloncillo. Se encuentran en celebraciones y dulcerías de la región.",
+    "preparation": "Prepara pequeños cuadritos de masa y fríelos hasta dorar. Baña con jarabe de piloncillo y canela y deja enfriar en porciones.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Tlaxcala, Tlaxcala",
+        "message": "El piloncillo dejó un sabor profundo y cálido."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Tlaxcala, Tlaxcala",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "arroz-tumbada",
+    "kind": "recipe",
+    "title": "Arroz a la tumbada",
+    "regions": [
+      {
+        "region": "Veracruz",
+        "latitude": 19.5438,
+        "longitude": -96.9102
+      }
+    ],
+    "tags": [
+      "Mariscos",
+      "Pescado",
+      "Con carne"
+    ],
+    "details": "En la costa veracruzana, el arroz a la tumbada se cocina con caldo de mariscos y se sirve caldoso. La mezcla de especies depende de la pesca disponible.",
+    "preparation": "Sofríe arroz con tomate, ajo y cebolla. Añade caldo de pescado y mariscos limpios; cocina hasta que el arroz y los mariscos estén bien cocidos.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Xalapa, Veracruz",
+        "message": "El caldo de tomate le dio al arroz mucho sabor."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Xalapa, Veracruz",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "asado-boda",
+    "kind": "recipe",
+    "title": "Asado de boda",
+    "regions": [
+      {
+        "region": "Zacatecas",
+        "latitude": 22.7709,
+        "longitude": -102.5832
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Puerco",
+      "Picante"
+    ],
+    "details": "El asado de boda zacatecano se prepara para celebraciones. El cerdo se cocina en una salsa de chiles secos y especias.",
+    "preparation": "Dora el cerdo y añade salsa de chile ancho hidratado con ajo y especias. Cocina lentamente hasta que esté bien cocido y tierno.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Zacatecas, Zacatecas",
+        "message": "La salsa de chile ancho quedó espesa y aromática."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Zacatecas, Zacatecas",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": "Catalog-asado-boda",
+    "photoCredit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Asado_de_boda.JPG",
+      "author": "ProtoplasmaKid",
+      "license": "CC BY-SA 4.0",
+      "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "title": "Asado de boda.JPG",
+      "changes": "Recortada, redimensionada y convertida a JPEG"
+    }
+  },
+  {
+    "id": "tacos-pastor",
+    "kind": "recipe",
+    "title": "Tacos al pastor",
+    "regions": [
+      {
+        "region": "Ciudad de México",
+        "latitude": 19.4326,
+        "longitude": -99.1332
+      },
+      {
+        "region": "Puebla",
+        "latitude": 19.0414,
+        "longitude": -98.2063
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Puerco",
+      "Picante"
+    ],
+    "details": "Los tacos al pastor se asocian con las taquerías del centro de México. La carne adobada y asada en trompo tiene vínculos con técnicas de cocina de inmigrantes del Mediterráneo oriental.",
+    "preparation": "Adoba láminas de cerdo con achiote, chile y ajo. Cocínalas completamente en sartén y sirve en tortillas con cebolla, cilantro y piña.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Tlalpan, Ciudad de México",
+        "message": "La piña fresca equilibró el adobo en cada taco."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Coyoacán, Ciudad de México",
+        "message": "Me gustó pedir la salsa aparte y ajustar el picante."
+      },
+      {
+        "author": "Ana del Norte",
+        "location": "Monterrey, Nuevo León",
+        "message": "Los probé en Monterrey y disfruté el toque de cilantro."
+      },
+      {
+        "author": "Diego Comal",
+        "location": "Iztapalapa, Ciudad de México",
+        "message": "La tortilla recién caliente hizo toda la diferencia."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "tamales",
+    "kind": "recipe",
+    "title": "Tamales",
+    "regions": [
+      {
+        "region": "Oaxaca",
+        "latitude": 17.0732,
+        "longitude": -96.7266
+      },
+      {
+        "region": "Chiapas",
+        "latitude": 16.7516,
+        "longitude": -93.1021
+      },
+      {
+        "region": "Puebla",
+        "latitude": 19.0414,
+        "longitude": -98.2063
+      },
+      {
+        "region": "Michoacán",
+        "latitude": 19.706,
+        "longitude": -101.195
+      },
+      {
+        "region": "Ciudad de México",
+        "latitude": 19.4326,
+        "longitude": -99.1332
+      },
+      {
+        "region": "Yucatán",
+        "latitude": 20.9674,
+        "longitude": -89.5926
+      }
+    ],
+    "tags": [
+      "Maíz",
+      "Tradicional"
+    ],
+    "details": "Los tamales son una familia de preparaciones de masa con raíces mesoamericanas. En distintas regiones se envuelven en hojas de maíz o de plátano y llevan rellenos muy variados.",
+    "preparation": "Bate masa de maíz con caldo y grasa al gusto. Rellena hojas hidratadas, envuelve y cuece al vapor hasta que la masa esté firme y cocida.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Oaxaca de Juárez, Oaxaca",
+        "message": "Las hojas de plátano me recordaron los tamales de mi familia."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Mérida, Yucatán",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "mole-poblano",
+    "kind": "recipe",
+    "title": "Mole poblano",
+    "regions": [
+      {
+        "region": "Puebla",
+        "latitude": 19.0414,
+        "longitude": -98.2063
+      },
+      {
+        "region": "Oaxaca",
+        "latitude": 17.0732,
+        "longitude": -96.7266
+      }
+    ],
+    "tags": [
+      "Picante",
+      "Con carne",
+      "Pollo",
+      "Tradicional"
+    ],
+    "details": "El mole poblano combina chiles secos, semillas y especias. En Puebla se sirve con frecuencia en celebraciones. Las recetas cambian entre cocinas familiares.",
+    "preparation": "Tuesta e hidrata chiles secos. Licúa con semillas, especias y caldo; cocina la salsa lentamente y sirve sobre pollo bien cocido.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Puebla, Puebla",
+        "message": "La salsa tenía un aroma profundo a chile y especias."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Oaxaca de Juárez, Oaxaca",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": "Catalog-mole-poblano",
+    "photoCredit": {
+      "source": "https://www.flickr.com/photos/36957368@N00/13908888291",
+      "author": "jay galvin",
+      "license": "CC BY 2.0",
+      "licenseURL": "https://creativecommons.org/licenses/by/2.0/",
+      "title": "2014-03-30-231053",
+      "changes": "Redimensionada y convertida a JPEG"
+    }
+  },
+  {
+    "id": "cochinita-pibil",
+    "kind": "recipe",
+    "title": "Cochinita pibil",
+    "regions": [
+      {
+        "region": "Yucatán",
+        "latitude": 20.9674,
+        "longitude": -89.5926
+      },
+      {
+        "region": "Quintana Roo",
+        "latitude": 18.5001,
+        "longitude": -88.2961
+      },
+      {
+        "region": "Campeche",
+        "latitude": 19.8301,
+        "longitude": -90.5349
+      }
+    ],
+    "tags": [
+      "Con carne",
+      "Puerco",
+      "Tradicional"
+    ],
+    "details": "La cochinita pibil se relaciona con la cocina maya de la península de Yucatán. El achiote y la naranja agria dan sabor al cerdo cocinado lentamente en hoja de plátano.",
+    "preparation": "Marina cerdo con achiote y naranja agria. Envuelve en hoja de plátano y hornea hasta que esté completamente cocido. Sirve con cebolla morada.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Mérida, Yucatán",
+        "message": "La cebolla morada acompañó muy bien la carne."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Campeche, Campeche",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": "Catalog-cochinita-pibil",
+    "photoCredit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Cochinita_pibil_mercado_de_santa_ana.jpg",
+      "author": "jpmezzara",
+      "license": "CC0 1.0",
+      "licenseURL": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Cochinita pibil mercado de santa ana.jpg",
+      "changes": "Recortada, redimensionada y convertida a JPEG"
+    }
+  },
+  {
+    "id": "nopales-frijol",
+    "kind": "recipe",
+    "title": "Ensalada de nopales con frijol",
+    "regions": [
+      {
+        "region": "Ciudad de México",
+        "latitude": 19.4326,
+        "longitude": -99.1332
+      },
+      {
+        "region": "Estado de México",
+        "latitude": 19.2826,
+        "longitude": -99.6557
+      },
+      {
+        "region": "Hidalgo",
+        "latitude": 20.1011,
+        "longitude": -98.7591
+      }
+    ],
+    "tags": [
+      "Vegano",
+      "Vegetariano",
+      "Sin chile",
+      "Tradicional"
+    ],
+    "details": "Los nopales cocidos y el frijol forman parte de muchas mesas del altiplano. Esta ensalada vegetal es una manera sencilla de combinarlos.",
+    "preparation": "Cuece nopales picados y escúrrelos. Mezcla con frijoles cocidos, jitomate, cebolla, cilantro y limón.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Ciudad de México, Ciudad de México",
+        "message": "El limón y el cilantro dieron frescura a los nopales."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Pachuca, Hidalgo",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "horchata",
+    "kind": "drink",
+    "title": "Agua de horchata de arroz",
+    "regions": [
+      {
+        "region": "Ciudad de México",
+        "latitude": 19.4326,
+        "longitude": -99.1332
+      },
+      {
+        "region": "Puebla",
+        "latitude": 19.0414,
+        "longitude": -98.2063
+      },
+      {
+        "region": "Jalisco",
+        "latitude": 20.6597,
+        "longitude": -103.3496
+      }
+    ],
+    "tags": [
+      "Sin alcohol",
+      "Fría",
+      "Dulce",
+      "Vegano"
+    ],
+    "details": "El agua de horchata de arroz se sirve fría en muchas fondas mexicanas. La canela aporta su aroma característico y las recetas familiares varían.",
+    "preparation": "Remoja arroz con canela en agua potable. Licúa, cuela y mezcla con agua fría y azúcar al gusto. Refrigera antes de servir.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Ciudad de México, Ciudad de México",
+        "message": "La canela se notaba sin resultar demasiado dulce."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Guadalajara, Jalisco",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "pozol-cacao",
+    "kind": "drink",
+    "title": "Pozol de cacao",
+    "regions": [
+      {
+        "region": "Chiapas",
+        "latitude": 16.7516,
+        "longitude": -93.1021
+      },
+      {
+        "region": "Tabasco",
+        "latitude": 17.9895,
+        "longitude": -92.9475
+      }
+    ],
+    "tags": [
+      "Sin alcohol",
+      "Fría",
+      "Cacao",
+      "Vegano"
+    ],
+    "details": "El pozol es una bebida de masa de maíz presente en el sureste. Algunas versiones incorporan cacao y se sirven en jícaras.",
+    "preparation": "Mezcla masa de maíz nixtamalizado cocida con cacao molido y agua potable fría. Bate bien y sirve al momento.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Tuxtla Gutiérrez, Chiapas",
+        "message": "Me gustó la textura del maíz con el cacao."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Villahermosa, Tabasco",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "tejuino",
+    "kind": "drink",
+    "title": "Tejuino",
+    "regions": [
+      {
+        "region": "Jalisco",
+        "latitude": 20.6597,
+        "longitude": -103.3496
+      },
+      {
+        "region": "Nayarit",
+        "latitude": 21.5042,
+        "longitude": -104.8946
+      }
+    ],
+    "tags": [
+      "Sin alcohol",
+      "Fría",
+      "Tradicional"
+    ],
+    "details": "El tejuino de maíz se asocia especialmente con Jalisco. Su fermentación tradicional puede producir algo de alcohol, por lo que conviene consultar la preparación.",
+    "preparation": "Mezcla una base de tejuino preparada siguiendo las indicaciones del productor con agua fría y limón. Sirve con hielo y, si quieres, nieve de limón.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Guadalajara, Jalisco",
+        "message": "El limón le dio un final fresco a la bebida."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Tepic, Nayarit",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "bacanora",
+    "kind": "drink",
+    "title": "Bacanora",
+    "regions": [
+      {
+        "region": "Sonora",
+        "latitude": 29.0729,
+        "longitude": -110.9559
+      }
+    ],
+    "tags": [
+      "Con alcohol",
+      "Agave",
+      "Tradicional"
+    ],
+    "details": "El bacanora es un destilado de agave ligado a Sonora. Su elaboración refleja conocimientos locales sobre la cocción y destilación del agave.",
+    "preparation": "Para una degustación de adultos, sirve una pequeña medida de bacanora comercial en una copa limpia. Acompaña con agua y una rodaja de naranja.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Hermosillo, Sonora",
+        "message": "Un sorbo pequeño permitió apreciar sus notas de agave."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Hermosillo, Sonora",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "tequila",
+    "kind": "drink",
+    "title": "Tequila",
+    "regions": [
+      {
+        "region": "Jalisco",
+        "latitude": 20.6597,
+        "longitude": -103.3496
+      }
+    ],
+    "tags": [
+      "Con alcohol",
+      "Agave",
+      "Tradicional"
+    ],
+    "details": "El tequila está ligado a la región jalisciense y se elabora con agave azul bajo una denominación de origen. Sus aromas varían con la maduración.",
+    "preparation": "Para adultos, sirve una pequeña medida de tequila de procedencia autorizada en una copa limpia. Deja reposar un momento y acompaña con agua.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Guadalajara, Jalisco",
+        "message": "En copa pequeña pude distinguir el aroma del agave."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Guadalajara, Jalisco",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "mezcal",
+    "kind": "drink",
+    "title": "Mezcal",
+    "regions": [
+      {
+        "region": "Oaxaca",
+        "latitude": 17.0732,
+        "longitude": -96.7266
+      },
+      {
+        "region": "Guerrero",
+        "latitude": 17.5515,
+        "longitude": -99.5006
+      },
+      {
+        "region": "Durango",
+        "latitude": 24.0277,
+        "longitude": -104.6532
+      },
+      {
+        "region": "Puebla",
+        "latitude": 19.0414,
+        "longitude": -98.2063
+      },
+      {
+        "region": "San Luis Potosí",
+        "latitude": 22.1565,
+        "longitude": -100.9855
+      }
+    ],
+    "tags": [
+      "Con alcohol",
+      "Agave",
+      "Tradicional"
+    ],
+    "details": "El mezcal reúne tradiciones de destilación de agave en varias regiones mexicanas. Oaxaca es una de ellas y cada comunidad conserva técnicas propias.",
+    "preparation": "Para adultos, sirve una pequeña medida de mezcal etiquetado en una copita. Observa su aroma y acompaña con agua; la naranja es opcional.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Oaxaca de Juárez, Oaxaca",
+        "message": "Me gustó comparar los aromas antes de probarlo."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "San Luis Potosí, San Luis Potosí",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "sotol",
+    "kind": "drink",
+    "title": "Sotol",
+    "regions": [
+      {
+        "region": "Chihuahua",
+        "latitude": 28.633,
+        "longitude": -106.0691
+      },
+      {
+        "region": "Coahuila",
+        "latitude": 25.4383,
+        "longitude": -100.9737
+      },
+      {
+        "region": "Durango",
+        "latitude": 24.0277,
+        "longitude": -104.6532
+      }
+    ],
+    "tags": [
+      "Con alcohol",
+      "Tradicional"
+    ],
+    "details": "El sotol es un destilado del norte de México elaborado a partir de plantas del género Dasylirion. Sus estilos varían según la región y el productor.",
+    "preparation": "Para adultos, sirve una pequeña medida de sotol comercial de origen autorizado. Acompaña con agua y disfruta su aroma lentamente.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Chihuahua, Chihuahua",
+        "message": "Sus notas herbales fueron muy distintas a las del agave."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Durango, Durango",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "pulque",
+    "kind": "drink",
+    "title": "Pulque",
+    "regions": [
+      {
+        "region": "Hidalgo",
+        "latitude": 20.1011,
+        "longitude": -98.7591
+      },
+      {
+        "region": "Tlaxcala",
+        "latitude": 19.3182,
+        "longitude": -98.2375
+      },
+      {
+        "region": "Puebla",
+        "latitude": 19.0414,
+        "longitude": -98.2063
+      },
+      {
+        "region": "Estado de México",
+        "latitude": 19.2826,
+        "longitude": -99.6557
+      }
+    ],
+    "tags": [
+      "Con alcohol",
+      "Tradicional"
+    ],
+    "details": "El pulque es una bebida fermentada de aguamiel de maguey con una larga tradición en el centro de México. Puede servirse natural o como curado.",
+    "preparation": "Sirve pulque fresco de un productor confiable en un vaso limpio. Para un curado, mezcla al momento con fruta preparada y mantén refrigerado.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Pachuca, Hidalgo",
+        "message": "La versión natural tenía una textura que no esperaba."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Toluca, Estado de México",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "cafe-olla",
+    "kind": "drink",
+    "title": "Café de olla",
+    "regions": [
+      {
+        "region": "Veracruz",
+        "latitude": 19.5438,
+        "longitude": -96.9102
+      },
+      {
+        "region": "Puebla",
+        "latitude": 19.0414,
+        "longitude": -98.2063
+      },
+      {
+        "region": "Chiapas",
+        "latitude": 16.7516,
+        "longitude": -93.1021
+      }
+    ],
+    "tags": [
+      "Sin alcohol",
+      "Caliente",
+      "Dulce"
+    ],
+    "details": "El café de olla se prepara con café, canela y piloncillo en hogares de distintas regiones. Veracruz y Chiapas son también zonas cafetaleras reconocidas.",
+    "preparation": "Calienta agua con canela y piloncillo. Añade café molido, deja infusionar unos minutos y cuela antes de servir.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Xalapa, Veracruz",
+        "message": "El aroma de la canela llenó la cocina."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Tuxtla Gutiérrez, Chiapas",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "agua-chaya",
+    "kind": "drink",
+    "title": "Agua de chaya con piña",
+    "regions": [
+      {
+        "region": "Yucatán",
+        "latitude": 20.9674,
+        "longitude": -89.5926
+      },
+      {
+        "region": "Campeche",
+        "latitude": 19.8301,
+        "longitude": -90.5349
+      }
+    ],
+    "tags": [
+      "Sin alcohol",
+      "Fría",
+      "Dulce",
+      "Vegano"
+    ],
+    "details": "La chaya forma parte de la cocina de la península de Yucatán. En aguas frescas se combina con frutas como la piña y se sirve fría.",
+    "preparation": "Cuece bien las hojas de chaya antes de usarlas y desecha el agua de cocción. Licúa con piña y agua potable, endulza al gusto y enfría.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Mérida, Yucatán",
+        "message": "La piña hizo que la bebida resultara muy refrescante."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Campeche, Campeche",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "agua-jamaica",
+    "kind": "drink",
+    "title": "Agua de jamaica",
+    "regions": [
+      {
+        "region": "Veracruz",
+        "latitude": 19.5438,
+        "longitude": -96.9102
+      },
+      {
+        "region": "Ciudad de México",
+        "latitude": 19.4326,
+        "longitude": -99.1332
+      },
+      {
+        "region": "Puebla",
+        "latitude": 19.0414,
+        "longitude": -98.2063
+      }
+    ],
+    "tags": [
+      "Sin alcohol",
+      "Agua fresca",
+      "Fría",
+      "Dulce",
+      "Vegano"
+    ],
+    "details": "La infusión de flor de jamaica se sirve como agua fresca en muchas mesas mexicanas. Su sabor ácido permite ajustar el dulzor al gusto.",
+    "preparation": "Hierve flores de jamaica secas en agua potable. Cuela, diluye con agua fría y endulza al gusto.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Xalapa, Veracruz",
+        "message": "Me gustó el equilibrio entre la acidez y el dulzor."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Puebla, Puebla",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  },
+  {
+    "id": "chocolate-agua",
+    "kind": "drink",
+    "title": "Chocolate de agua",
+    "regions": [
+      {
+        "region": "Oaxaca",
+        "latitude": 17.0732,
+        "longitude": -96.7266
+      },
+      {
+        "region": "Chiapas",
+        "latitude": 16.7516,
+        "longitude": -93.1021
+      },
+      {
+        "region": "Tabasco",
+        "latitude": 17.9895,
+        "longitude": -92.9475
+      }
+    ],
+    "tags": [
+      "Sin alcohol",
+      "Caliente",
+      "Cacao",
+      "Tradicional"
+    ],
+    "details": "En Oaxaca el chocolate de agua se bate para formar espuma. El cacao y la canela acompañan desayunos y reuniones familiares.",
+    "preparation": "Disuelve chocolate de mesa en agua caliente. Bate con un molinillo hasta formar espuma y sirve enseguida.",
+    "sampleComments": [
+      {
+        "author": "Lucía del Camino",
+        "location": "Oaxaca de Juárez, Oaxaca",
+        "message": "La espuma hizo especial el primer sorbo."
+      },
+      {
+        "author": "Mateo Sazón",
+        "location": "Villahermosa, Tabasco",
+        "message": "Me gustó conocer esta preparación y descubrir cómo cambia de una familia a otra."
+      }
+    ],
+    "imageName": null,
+    "photoCredit": null
+  }
+]

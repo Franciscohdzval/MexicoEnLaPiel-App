@@ -12,6 +12,18 @@ La beta requiere conexión a internet para las funciones comunitarias. La recupe
 
 Consulta [la configuración de Alwaysdata](docs/alwaysdata.md) y [la guía de moderación](docs/moderation.md).
 
+## Catálogo regional editorial
+
+El catálogo incluido reúne platillos de las 32 entidades federativas y bebidas de distintas regiones. Cada entrada incluye una nota cultural, una preparación breve y etiquetas de búsqueda. Las asociaciones regionales son orientativas y pueden incluir varios estados. Los puntos representan áreas de referencia y no restaurantes ni disponibilidad verificada.
+
+Los comentarios de ejemplo se identifican como ficticios y no cuentan como opiniones o valoraciones reales. Las fotografías disponibles son de referencia, con autor, enlace y licencia visibles en el detalle. Las entradas sin una fotografía verificada muestran la ilustración de categoría.
+
+La fuente editorial está en [scripts/build-regional-catalog.py](scripts/build-regional-catalog.py). El JSON de [backend](backend/regional_catalog.json) se copia al recurso de Xcode al ejecutar el script. Las fotografías revisadas y sus créditos se conservan al regenerar. Para comprobar la cobertura y la sincronización ejecuta `python -m unittest backend.test_regional_catalog`.
+
+Para activar los nuevos identificadores en la comunidad, despliega también `backend/regional_catalog.json` junto con los archivos del backend y reinicia el sitio WSGI. La inicialización añade los identificadores sin eliminar publicaciones existentes.
+
+Las asociaciones y preparaciones son resúmenes editoriales orientativos. Entre las referencias generales se encuentran [Sabores de México de Profeco](https://promotores.profeco.gob.mx/pdf/2021/08/PRESEN_Sabores_Mexico_PD%208.21.pdf) y el [Sistema de Información Cultural](https://sic.gob.mx/). Las recetas familiares pueden variar.
+
 ## Probar en el simulador
 
 Desde la raíz del repositorio, con Python 3 instalado

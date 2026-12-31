@@ -908,7 +908,7 @@ private struct FeaturedStoryCard: View {
     let onOpenAuthor: () -> Void
     let onOpenDetail: () -> Void
 
-    private var isBundledMole: Bool { post.imageName == "RecipeCover" && post.photoData == nil }
+    private var isBundledMole: Bool { post.id == "mole-poblano" && post.imageName != nil && post.photoData == nil }
 
     var body: some View {
         if isBundledMole {
@@ -921,7 +921,7 @@ private struct FeaturedStoryCard: View {
     private var fittedMoleCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: onOpenDetail) {
-                Image("RecipeCover")
+                Image(post.imageName ?? "RecipeCover")
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: .infinity)
@@ -1271,11 +1271,11 @@ private struct FeedPostCard: View {
         .shadow(color: AppColors.tinta.opacity(0.045), radius: 16, y: 7)
     }
 
-    private var isBundledMole: Bool { post.imageName == "RecipeCover" && post.photoData == nil }
+    private var isBundledMole: Bool { post.id == "mole-poblano" && post.imageName != nil && post.photoData == nil }
 
     @ViewBuilder private var cover: some View {
         if isBundledMole {
-            Image("RecipeCover").resizable().scaledToFit().frame(maxWidth: .infinity)
+            Image(post.imageName ?? "RecipeCover").resizable().scaledToFit().frame(maxWidth: .infinity)
         } else if let data = post.photoData, let image = UIImage(data: data) {
             Image(uiImage: image).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 220).clipped()
         } else if let imageName = post.imageName {
@@ -1478,8 +1478,20 @@ struct FeedDiscoveryDetail: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 17) {
-                    cover.frame(height: 230).clipped()
+                    cover.frame(height: post.isEditorialRegional && post.imageName != nil ? nil : 230).clipped()
                         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    if let credit = post.photoCredit {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Foto de referencia · " + credit.author).font(.caption)
+                            HStack {
+                                if let url = URL(string: credit.source) { Link("Fuente de la foto", destination: url) }
+                                if let url = URL(string: credit.licenseURL) { Link(credit.license, destination: url) }
+                            }
+                            .font(.caption.weight(.medium))
+                            Text(credit.changes).font(.caption2).foregroundStyle(.secondary)
+                        }
+                        .foregroundStyle(AppColors.tinta.opacity(0.7))
+                    }
                     Text(post.kind.title.uppercased())
                         .font(.system(size: 10, weight: .bold)).tracking(1.5).foregroundStyle(AppColors.oro)
                     Text(post.title).font(.system(size: 30, weight: .semibold, design: .serif))
@@ -1489,6 +1501,18 @@ struct FeedDiscoveryDetail: View {
                             .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.65))
                     }
                     CulturalStorySections(kind: post.kind, history: post.details, preparation: post.preparation)
+                    if post.isEditorialRegional && !post.mapLocations.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label("Tradiciones regionales", systemImage: "map")
+                                .font(.headline)
+                            Text(post.mapLocations.map(\.region).joined(separator: " · "))
+                                .font(.subheadline)
+                            Text("Asociaciones culturales aproximadas. Un platillo puede tener varias tradiciones y consumirse en otros estados.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16))
+                    }
                     if let score = post.communityRating {
                         Label("\(score.average.formatted(.number.precision(.fractionLength(1))))/5 · \(score.count) valoraciones de la comunidad", systemImage: "star.fill")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(AppColors.oro)
@@ -1525,6 +1549,34 @@ struct FeedDiscoveryDetail: View {
                             }
                             .buttonStyle(.borderedProminent)
                             .tint(AppColors.verde)
+                        }
+                    }
+                    if !post.sampleComments.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Experiencias de ejemplo").font(.title3.weight(.semibold))
+                            Text("Personas y comentarios ficticios para mostrar cómo funciona la comunidad.")
+                                .font(.caption).foregroundStyle(.secondary)
+                            if let photo = post.samplePhoto {
+                                Image(photo.imageName).resizable().scaledToFit()
+                                    .frame(maxWidth: .infinity)
+                                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                                Text("Foto adicional de referencia · " + photo.credit.author)
+                                    .font(.caption).foregroundStyle(.secondary)
+                                HStack {
+                                    if let url = URL(string: photo.credit.source) { Link("Fuente de la foto", destination: url) }
+                                    if let url = URL(string: photo.credit.licenseURL) { Link(photo.credit.license, destination: url) }
+                                }.font(.caption.weight(.medium))
+                            }
+                            ForEach(post.sampleComments) { sample in
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(sample.author).font(.subheadline.weight(.semibold))
+                                    Label(sample.location, systemImage: "mappin.and.ellipse")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    Text(sample.message).font(.subheadline)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(13).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16))
+                            }
                         }
                     }
                     Divider()
@@ -1687,7 +1739,9 @@ struct FeedDiscoveryDetail: View {
     }
 
     @ViewBuilder private var cover: some View {
-        if let data = post.photoData, let image = UIImage(data: data) {
+        if post.isEditorialRegional, let name = post.imageName {
+            Image(name).resizable().scaledToFit().frame(maxWidth: .infinity)
+        } else if let data = post.photoData, let image = UIImage(data: data) {
             Image(uiImage: image).resizable().scaledToFill().frame(maxWidth: .infinity).clipped()
         } else if let name = post.imageName {
             Image(name).resizable().scaledToFill().frame(maxWidth: .infinity).clipped()

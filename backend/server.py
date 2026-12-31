@@ -8,7 +8,7 @@ import os
 import re
 import secrets
 from .database import open_database, using_postgres, IntegrityError
-from .duplicates import candidates as duplicate_candidates, lock_identity
+from .duplicates import CATALOG, candidates as duplicate_candidates, lock_identity
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -28,7 +28,7 @@ BAD = {"puta", "puto", "mierda", "pendejo", "pendeja", "cabron", "chingar", "chi
 # Keep original presets valid for older app builds.
 AVATAR_PRESETS = ("mapache", "guajolote", "aguila", "tlacuache", "coyote", "ajolote",
                   "agave", "talavera", "sol", "jaguar", "cacao", "monarca", "colibri", "xolo")
-BUILTINS = ("mole-poblano", "cochinita-pibil", "oaxaca", "bacalar", "agua-jamaica", "chocolate-agua")
+BUILTINS = tuple(entry[0] for entry in CATALOG)
 
 
 def connect():
@@ -348,7 +348,7 @@ def shared_experience_routes(db, env, method, path, body, viewer):
         if post["status"] != "published":
             raise APIError(409, "La publicación aún no está disponible.")
         if (not post["builtin"] and json.loads(post["payload"]).get("kind") == "place" or
-                post["builtin"] and post_id in ("oaxaca", "bacalar")) and body.get("location") is not None:
+                post["builtin"] and any(i == post_id and kind == "place" for i, kind, *_ in CATALOG)) and body.get("location") is not None:
             raise APIError(400, "Un lugar turístico tiene una sola ubicación.")
         limit(db, "experience:" + user["id"], 30, 3600)
         message = require_text(body.get("message", ""), 2000, False)
