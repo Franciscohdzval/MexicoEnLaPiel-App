@@ -1459,7 +1459,6 @@ struct FeedDiscoveryDetail: View {
     @State private var draft = ""
     @State private var recording = false
     @State private var sharingExperience = false
-    @State private var localLike: (liked: Bool, count: Int)?
     @State private var savedExperience: CulturalMemory?
     @State private var moderationIssue: String?
     @State private var remoteComments: [CommunityComment] = []
@@ -1523,16 +1522,11 @@ struct FeedDiscoveryDetail: View {
                         Link("Sitio del lugar", destination: url)
                     }
                     HStack(spacing: 12) {
-                        Button {
-                            let current = localLike ?? (liked: isLiked, count: max(0, likes))
-                            localLike = (liked: !current.liked, count: max(0, current.count + (current.liked ? -1 : 1)))
-                            onLike()
-                        } label: {
-                            let current = localLike ?? (liked: isLiked, count: max(0, likes))
-                            Label("Me gusta · \(current.count)", systemImage: current.liked ? "heart.fill" : "heart")
-                                .foregroundStyle(current.liked ? AppColors.chile : AppColors.verde)
+                        Button(action: onLike) {
+                            Label("Me gusta · \(max(0, likes))", systemImage: isLiked ? "heart.fill" : "heart")
+                                .foregroundStyle(isLiked ? AppColors.chile : AppColors.verde)
                         }
-                        .accessibilityLabel((localLike?.liked ?? isLiked) ? "Quitar me gusta" : "Me gusta")
+                        .accessibilityLabel(isLiked ? "Quitar me gusta" : "Me gusta")
                         Button { recording = true } label: {
                             Label((savedExperience ?? existing) == nil ? "Valorar" : "Editar nota", systemImage: "star")
                         }

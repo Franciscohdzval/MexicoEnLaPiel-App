@@ -29,6 +29,18 @@ BAD = {"puta", "puto", "mierda", "pendejo", "pendeja", "cabron", "chingar", "chi
 AVATAR_PRESETS = ("mapache", "guajolote", "aguila", "tlacuache", "coyote", "ajolote",
                   "agave", "talavera", "sol", "jaguar", "cacao", "monarca", "colibri", "xolo")
 BUILTINS = tuple(entry[0] for entry in CATALOG)
+BUILTIN_IDS = frozenset(BUILTINS)
+CATALOG_REVISION = "regional-catalog-likes-v1"
+
+
+def ensure_catalog_post(db, post_id):
+    """Restore a missing catalog row without accepting arbitrary client IDs."""
+    if post_id not in BUILTIN_IDS:
+        return
+    if db.execute("SELECT 1 FROM posts WHERE id=?", (post_id,)).fetchone():
+        return
+    db.execute("INSERT INTO posts(id,payload,status,created,builtin) VALUES(?, '{}','published',0,1) "
+               "ON CONFLICT DO NOTHING", (post_id,))
 
 
 def connect():
@@ -411,11 +423,14 @@ def route(env, db):
     # All community data requires a valid session, including read-only feeds and images.
     requires_session = path.startswith("/v1/") and not path.startswith("/v1/auth/")
     viewer = authenticated(db, env, required=requires_session)
+    catalog_action = re.fullmatch(r"/v1/posts/([^/]+)/(like|comments|report|experiences)", path)
+    if catalog_action and method in ("GET", "POST", "PUT", "DELETE"):
+        ensure_catalog_post(db, catalog_action.group(1))
     experience_response = shared_experience_routes(db, env, method, path, body, viewer)
     if experience_response is not None:
         return experience_response
     if path == "/health" and method == "GET":
-        return 200, {"ok": True}
+        return 200, {"ok": True, "catalog_revision": CATALOG_REVISION}
     if path == "/v1/auth/reset-request" and method == "POST":
         limit(db, "reset:" + env.get("REMOTE_ADDR", "unknown"), 10, 3600)
         if not os.environ.get("MEXICO_SMTP_HOST") or not os.environ.get("MEXICO_MAIL_FROM"):

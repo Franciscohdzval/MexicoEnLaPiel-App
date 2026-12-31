@@ -254,6 +254,25 @@ class CommunityTests(unittest.TestCase):
             self.assertNotEqual(self.call("GET", path, token=token)[0], 401, path)
         self.assertEqual(self.call("GET", "/health")[0], 200)
 
+    def test_missing_regional_catalog_rows_are_restored_for_interactions(self):
+        reader, _ = self.register(1)
+        with closing(server.connect()) as db, db:
+            db.execute("DELETE FROM posts WHERE id IN (?, ?)", ("tlayuda", "tacos-pastor"))
+        # Simulate a long-running PostgreSQL worker whose startup seed predates the catalog.
+        with patch.object(server, "initialize", return_value=None):
+            path = "/v1/posts/tlayuda/like"
+            self.assertEqual(self.call("PUT", path)[0], 401)
+            self.assertEqual(self.call("PUT", path, token=reader)[0], 200)
+            self.assertEqual(self.call("PUT", path, token=reader)[0], 200)
+            self.assertEqual(self.call("GET", "/v1/engagement", token=reader)[1]["counts"]["tlayuda"], 1)
+            self.assertEqual(self.call("DELETE", path, token=reader)[0], 200)
+            self.assertEqual(self.call("GET", "/v1/posts/tacos-pastor/comments", token=reader)[0], 200)
+            self.assertEqual(self.call("POST", "/v1/posts/tacos-pastor/experiences", {"rating": 4}, reader)[0], 201)
+            self.assertEqual(self.call("PUT", "/v1/posts/unknown-catalog-id/like", token=reader)[0], 404)
+            with closing(server.connect()) as db:
+                self.assertIsNone(db.execute("SELECT 1 FROM posts WHERE id=?", ("unknown-catalog-id",)).fetchone())
+        self.assertEqual(self.call("GET", "/health")[1]["catalog_revision"], server.CATALOG_REVISION)
+
     def test_auth_and_private_state(self):
         token, _ = self.register(1)
         self.assertEqual(self.call("GET", "/v1/me")[0], 401)

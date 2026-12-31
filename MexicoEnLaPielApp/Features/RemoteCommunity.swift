@@ -612,7 +612,16 @@ final class RemoteCommunity: ObservableObject {
     func setLike(_ id: String) async throws {
         guard user != nil else { throw failure("Inicia sesión para dar Me gusta.") }
         let wasLiked = liked.contains(id)
-        _ = try await request("/v1/posts/\(id)/like", method: wasLiked ? "DELETE" : "PUT")
+        do {
+            _ = try await request("/v1/posts/\(id)/like", method: wasLiked ? "DELETE" : "PUT")
+        } catch {
+            let apiError = error as NSError
+            if apiError.domain == "MexicoCommunity", apiError.code == 404,
+               CulturalEntry.examples.contains(where: { $0.id == id }) {
+                throw failure("Este elemento del catálogo aún no está disponible en el servidor. Actualiza el servidor comunitario y vuelve a intentar.")
+            }
+            throw error
+        }
         let engagement = try await json(EngagementResponse.self, "/v1/engagement")
         counts = engagement.counts
         liked = Set(engagement.liked)

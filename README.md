@@ -22,6 +22,10 @@ La fuente editorial está en [scripts/build-regional-catalog.py](scripts/build-r
 
 Para activar los nuevos identificadores en la comunidad, despliega también `backend/regional_catalog.json` junto con los archivos del backend y reinicia el sitio WSGI. La inicialización añade los identificadores sin eliminar publicaciones existentes.
 
+Para actualizar una instalación existente en Alwaysdata, ejecuta desde la raíz del proyecto
+`bash scripts/update-alwaysdata-catalog.sh mexicoenlapiel SHA256:FINGERPRINT`.
+Sustituye la huella por la ED25519 que aparece en Acceso remoto → SSH/SFTP. El script crea un respaldo y solicita la contraseña SSH en tu terminal. Reinicia después el sitio WSGI desde el panel. Comprueba que `/health` indique `"catalog_revision": "regional-catalog-likes-v1"`.
+
 Las asociaciones y preparaciones son resúmenes editoriales orientativos. Entre las referencias generales se encuentran [Sabores de México de Profeco](https://promotores.profeco.gob.mx/pdf/2021/08/PRESEN_Sabores_Mexico_PD%208.21.pdf) y el [Sistema de Información Cultural](https://sic.gob.mx/). Las recetas familiares pueden variar.
 
 ## Probar en el simulador
