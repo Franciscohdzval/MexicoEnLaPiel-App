@@ -66,7 +66,7 @@ struct PopularView: View {
                         distribution
                     }
 
-                    Label("Los me gusta se guardan en este dispositivo.", systemImage: "lock.shield")
+                    Label("Clasificación basada en los me gusta de la comunidad.", systemImage: "person.2")
                         .font(.footnote)
                         .foregroundStyle(AppColors.tinta.opacity(0.58))
                         .padding(.bottom, 12)

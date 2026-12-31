@@ -102,7 +102,7 @@ final class NearbyLocationService: NSObject, ObservableObject, @preconcurrency C
 
 enum NearbyOrder: String, CaseIterable {
     case likes = "Me gusta"
-    case stars = "Mi nota"
+    case stars = "Nota comunidad"
     case distance = "Distancia"
 }
 

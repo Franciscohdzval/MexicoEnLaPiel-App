@@ -55,6 +55,53 @@ class CommunityTests(unittest.TestCase):
                 "macroregions": [], "nationwide": False,
                 "photo": base64.b64encode(image.getvalue()).decode()}
 
+    def test_public_rating_summary_uses_approved_unique_votes_and_locations(self):
+        admin, admin_id = self.register(1)
+        first, first_id = self.register(2)
+        second, second_id = self.register(3)
+        with closing(server.connect()) as db, db:
+            db.execute("INSERT INTO moderators(user_id) VALUES(?)", (admin_id,))
+        place = {"id": "puebla", "municipality": "Puebla", "region": "Puebla", "latitude": 19.04, "longitude": -98.20}
+        other = {"id": "oaxaca", "municipality": "Oaxaca de Juárez", "region": "Oaxaca", "latitude": 17.07, "longitude": -96.72}
+        ids = []
+        for token, score, location in ((first, 2, place), (first, 5, place), (second, 3, other), (second, 1, place)):
+            status, result = self.call("POST", "/v1/posts/mole-poblano/experiences", {"rating": score, "location": location}, token)
+            self.assertEqual(status, 201, result)
+            ids.append(result["experience"]["id"])
+        with closing(server.connect()) as db, db:
+            for index, experience_id in enumerate(ids):
+                db.execute("UPDATE shared_experiences SET created=? WHERE id=?", (100 + index, experience_id))
+        for experience_id in ids[:3]:
+            self.assertEqual(self.call("POST", f"/v1/moderation/experiences/{experience_id}/decision", {"decision": "approve"}, admin)[0], 200)
+        self.assertEqual(self.call("GET", "/v1/ratings/summary")[0], 401)
+        status, result = self.call("GET", "/v1/ratings/summary", token=admin)
+        self.assertEqual(status, 200)
+        summary = result["ratings"][0]
+        self.assertEqual((summary["post_id"], summary["count"], summary["average"]), ("mole-poblano", 2, 4))
+        self.assertEqual(sorted((r["location"]["region"], r["average"], r["count"]) for r in summary["locations"]),
+                         [("Oaxaca", 3, 1), ("Puebla", 5, 1)])
+        self.assertEqual(self.call("PUT", f"/v1/users/{first_id}/block", token=admin)[0], 200)
+        summary = self.call("GET", "/v1/ratings/summary", token=admin)[1]["ratings"][0]
+        self.assertEqual((summary["count"], summary["average"]), (1, 3))
+
+    def test_blocked_authors_and_pending_engagement_are_not_exposed(self):
+        admin, admin_id = self.register(1)
+        author, author_id = self.register(2)
+        viewer, _ = self.register(3)
+        with closing(server.connect()) as db, db:
+            db.execute("INSERT INTO moderators(user_id) VALUES(?)", (admin_id,))
+        status, result = self.call("POST", "/v1/posts", self.post_body(), author)
+        self.assertEqual(status, 201)
+        post_id = result["post"]["id"]
+        self.assertEqual(self.call("PUT", f"/v1/posts/{post_id}/like", token=author)[0], 200)
+        self.assertNotIn(post_id, self.call("GET", "/v1/engagement", token=viewer)[1]["counts"])
+        self.assertEqual(self.call("POST", f"/v1/moderation/posts/{post_id}/decision", {"decision": "approve"}, admin)[0], 200)
+        self.assertEqual(self.call("GET", f"/v1/posts/{post_id}", token=viewer)[0], 200)
+        self.assertEqual(self.call("PUT", f"/v1/users/{author_id}/block", token=viewer)[0], 200)
+        self.assertEqual(self.call("GET", f"/v1/posts/{post_id}", token=viewer)[0], 404)
+        self.assertNotIn(post_id, self.call("GET", "/v1/engagement", token=viewer)[1]["counts"])
+        self.assertNotIn(post_id, [p["id"] for p in self.call("GET", "/v1/posts", token=viewer)[1]["posts"]])
+
 
     def test_profile_avatars_are_private_until_reviewed(self):
         admin, admin_id = self.register(1)

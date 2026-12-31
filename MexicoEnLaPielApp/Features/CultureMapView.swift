@@ -16,6 +16,10 @@ private enum ExploreSearchMode: String, CaseIterable {
 private enum ExplorePresentation {
     case map, list
 }
+private enum ExploreRanking: String, CaseIterable {
+    case likes = "Me gusta"
+    case stars = "Nota comunidad"
+}
 
 
 struct CultureMapView: View {
@@ -41,6 +45,7 @@ struct CultureMapView: View {
     @State private var nearbyEnabled = false
     @State private var radius = 15.0
     @State private var nearbyOrder: NearbyOrder = .likes
+    @State private var ranking: ExploreRanking = .likes
     @State private var venues: [NearbyVenue] = []
     @State private var venueDetail: NearbyVenue?
     @State private var searchingVenues = false
@@ -64,8 +69,8 @@ struct CultureMapView: View {
         return location.distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
     }
 
-    private func rating(for target: MapExperienceTarget) -> Int? {
-        memories.first { $0.postID == target.post.id && ($0.locationID == target.location.id || $0.locationID == nil) }?.rating
+    private func rating(for target: MapExperienceTarget) -> Double? {
+        target.post.communityRating(at: target.location)?.average
     }
 
     private func searchRegion(_ query: String) -> MexicoMacroregion? {
@@ -92,8 +97,6 @@ struct CultureMapView: View {
         let results = posts.flatMap { post -> [MapExperienceTarget] in
             guard selectedKind == nil || post.kind == selectedKind,
                   smartFilter == nil || post.matchesSmartFilter(smartFilter ?? "") else { return [] }
-            if nearbyEnabled && post.hasBroadCoverage { return [] }
-
             if !appliedQuery.isEmpty && searchMode == .element {
                 let text = ([post.title] + post.tags).joined(separator: " ")
                 guard DestinationSearch.matchesText(appliedQuery, in: text) else { return [] }
@@ -102,11 +105,16 @@ struct CultureMapView: View {
             var locations = post.mapLocations
             if !appliedQuery.isEmpty && searchMode == .destination {
                 if let state = MexicanStates.state(in: appliedQuery), post.hasBroadCoverage {
-                    guard post.coverageStates.contains(state), let resolvedState,
-                          resolvedState.region == state else { return [] }
-                    locations = [CulturalPlace(id: "\(post.id)-coverage-\(state)", municipality: "Cobertura aproximada",
-                                               region: state, latitude: resolvedState.latitude,
-                                               longitude: resolvedState.longitude)]
+                    let precise = locations.filter { !$0.isApproximateCoverage && matchesDestination($0, query: appliedQuery) }
+                    if !precise.isEmpty {
+                        locations = precise
+                    } else {
+                        guard post.coverageStates.contains(state), let resolvedState,
+                              resolvedState.region == state else { return [] }
+                        locations = [CulturalPlace(id: "\(post.id)-coverage-\(state)", municipality: "Cobertura aproximada",
+                                                   region: state, latitude: resolvedState.latitude,
+                                                   longitude: resolvedState.longitude)]
+                    }
                 } else if let area = searchRegion(appliedQuery), post.isNationwide {
                     locations = [CulturalPlace(id: "\(post.id)-coverage-\(area.rawValue)",
                                                municipality: area.title + " de México", region: "Cobertura aproximada",
@@ -116,6 +124,7 @@ struct CultureMapView: View {
                 }
             }
             return locations.compactMap { location in
+                if nearbyEnabled && location.isApproximateCoverage { return nil }
                 let target = MapExperienceTarget(post: post, location: location)
                 if nearbyEnabled {
                     guard let distance = distance(to: target), distance <= radius * 1000 else { return nil }
@@ -123,7 +132,18 @@ struct CultureMapView: View {
                 return target
             }
         }
-        guard nearbyEnabled else { return results }
+        guard nearbyEnabled else {
+            return results.sorted { lhs, rhs in
+                let leftRating = rating(for: lhs) ?? 0
+                let rightRating = rating(for: rhs) ?? 0
+                let leftLikes = likeCounts[lhs.post.id, default: 0]
+                let rightLikes = likeCounts[rhs.post.id, default: 0]
+                if ranking == .stars && leftRating != rightRating { return leftRating > rightRating }
+                if leftLikes != rightLikes { return leftLikes > rightLikes }
+                if leftRating != rightRating { return leftRating > rightRating }
+                return lhs.id < rhs.id
+            }
+        }
         return results.sorted { lhs, rhs in
             let leftLikes = max(0, likeCounts[lhs.post.id, default: 0])
             let rightLikes = max(0, likeCounts[rhs.post.id, default: 0])
@@ -145,8 +165,9 @@ struct CultureMapView: View {
 
     private func discoveryCard(_ target: MapExperienceTarget) -> some View {
         MapDiscoveryCard(target: target,
-                         likes: nearbyEnabled ? max(0, likeCounts[target.post.id, default: 0]) : nil,
-                         rating: nearbyEnabled ? rating(for: target) : nil,
+                         likes: max(0, likeCounts[target.post.id, default: 0]),
+                         rating: rating(for: target),
+                         ratingCount: target.post.communityRating(at: target.location)?.count,
                          distance: distance(to: target))
     }
 
@@ -408,7 +429,7 @@ struct CultureMapView: View {
                     .font(.caption.weight(.semibold)).foregroundStyle(AppColors.tinta)
             }
             if nearbyEnabled {
-                Text("Ordenar por \(nearbyOrder.rawValue.lowercased()) · Las notas son las que registraste en este dispositivo.")
+                Text("Ordenar por \(nearbyOrder.rawValue.lowercased()) · Las notas provienen de experiencias aprobadas.")
                     .font(.caption2).foregroundStyle(AppColors.tinta.opacity(0.62))
             }
         }
@@ -635,6 +656,7 @@ struct CultureMapView: View {
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(AppColors.tinta)
                 Spacer()
+                if !nearbyEnabled { rankingMenu }
                 Button { presentation = .list; searchFocused = false } label: {
                     Label("Ver lista", systemImage: "list.bullet")
                         .font(.caption.weight(.semibold))
@@ -703,10 +725,12 @@ struct CultureMapView: View {
     private var resultsList: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                Text("\(targets.count) \(targets.count == 1 ? "hallazgo" : "hallazgos")")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(AppColors.tinta)
-                    .padding(.vertical, 5)
+                HStack {
+                    Text("\(targets.count) \(targets.count == 1 ? "hallazgo" : "hallazgos")")
+                        .font(.title3.weight(.bold)).foregroundStyle(AppColors.tinta)
+                    Spacer()
+                    if !nearbyEnabled { rankingMenu }
+                }.padding(.vertical, 5)
                 if targets.isEmpty && (!nearbyEnabled || (venues.isEmpty && !searchingVenues && !venueSearchFailed)) {
                     ContentUnavailableView("Sin resultados", systemImage: "map", description: Text("Prueba otro destino o cambia los filtros."))
                 }
@@ -753,6 +777,17 @@ struct CultureMapView: View {
 
     private func normalized(_ value: String) -> String {
         value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+    }
+
+    private var rankingMenu: some View {
+        Menu {
+            Picker("Ordenar", selection: $ranking) {
+                ForEach(ExploreRanking.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+        } label: {
+            Label("Ordenar", systemImage: "arrow.up.arrow.down")
+                .font(.caption.weight(.semibold)).foregroundStyle(AppColors.verde)
+        }
     }
 
     private func applySearch(_ value: String) {
@@ -826,7 +861,8 @@ private struct MapPinBadge: View {
 private struct MapDiscoveryCard: View {
     let target: MapExperienceTarget
     var likes: Int? = nil
-    var rating: Int? = nil
+    var rating: Double? = nil
+    var ratingCount: Int? = nil
     var distance: CLLocationDistance? = nil
 
     var body: some View {
@@ -851,9 +887,11 @@ private struct MapDiscoveryCard: View {
                     HStack(spacing: 8) {
                         Label("\(likes)", systemImage: "heart.fill").foregroundStyle(AppColors.chile)
                         if let rating {
-                            Label("\(rating)/5 · tu nota", systemImage: "star.fill").foregroundStyle(AppColors.oro)
+                            Label("\(rating.formatted(.number.precision(.fractionLength(1))))/5 · \(ratingCount ?? 0)", systemImage: "star.fill")
+                                .foregroundStyle(AppColors.oro)
+                                .accessibilityLabel("\(rating.formatted(.number.precision(.fractionLength(1)))) de 5, \(ratingCount ?? 0) valoraciones")
                         } else {
-                            Label("Sin nota", systemImage: "star").foregroundStyle(.secondary)
+                            Label("Sin valoración", systemImage: "star").foregroundStyle(.secondary)
                         }
                         if let distance {
                             Text(nearbyDistanceLabel(distance)).foregroundStyle(.secondary)

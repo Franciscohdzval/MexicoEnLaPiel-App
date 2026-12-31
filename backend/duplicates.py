@@ -51,7 +51,11 @@ def candidates(db, kind, title, region="", municipality="", viewer_id=None, incl
     entries = [dict(id=i, kind=k, title=t, region=r, municipality=m, status="published")
                for i, k, t, r, m in CATALOG if k == kind]
     rows = db.execute("SELECT id,user_id,payload,status FROM posts WHERE builtin=0 AND status IN ('published','pending')").fetchall()
+    blocked = set() if include_private else {row[0] for row in db.execute(
+        "SELECT blocked_id FROM blocks WHERE user_id=?", (viewer_id or "",))}
     for row in rows:
+        if row["user_id"] in blocked:
+            continue
         if row["status"] != "published" and not include_private and row["user_id"] != viewer_id:
             continue
         payload = json.loads(row["payload"])

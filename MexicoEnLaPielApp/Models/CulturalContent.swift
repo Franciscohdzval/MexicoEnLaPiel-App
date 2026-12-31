@@ -247,6 +247,10 @@ struct CulturalPlace: Identifiable, Hashable, Codable {
         [municipality, region].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
+    var isApproximateCoverage: Bool {
+        region == "Zona aproximada" || id.hasSuffix("-nationwide") || municipality == "Cobertura aproximada"
+    }
+
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
@@ -538,6 +542,19 @@ struct FeedPost: Identifiable {
     var sponsorURL: String? = nil
     var authorAvatarPreset: String? = nil
     var authorAvatarVersion: String? = nil
+    var communityRating: CommunityRatingSummary? = nil
+
+    func communityRating(at location: CulturalPlace) -> CommunityLocationRating? {
+        guard let communityRating else { return nil }
+        if kind == .place {
+            return CommunityLocationRating(location: location, average: communityRating.average, count: communityRating.count)
+        }
+        let point = CLLocation(latitude: location.latitude, longitude: location.longitude)
+        return communityRating.locations.filter {
+            MexicanStates.normalized($0.location.region) == MexicanStates.normalized(location.region) &&
+            point.distance(from: CLLocation(latitude: $0.location.latitude, longitude: $0.location.longitude)) <= 300
+        }.max { $0.count < $1.count }
+    }
 
     init(entry: CulturalEntry) {
         id = entry.id

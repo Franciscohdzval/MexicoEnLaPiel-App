@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import CoreLocation
 
 private enum MainTab: Hashable {
     case feed
@@ -51,12 +52,14 @@ struct ContentView: View {
         let base = CulturalEntry.examples.map { FeedPost(entry: $0) } +
         community.posts + contributions.filter { !profileID.isEmpty && $0.ownerID == profileID }.map { FeedPost(contribution: $0) }
         return base.map { post in
-            guard post.kind != .place else { return post }
             var updated = post
+            updated.communityRating = community.ratingSummaries[post.id]
+            guard post.kind != .place else { return updated }
             for shared in community.sharedLocations where shared.post_id == post.id {
                 let place = shared.location
                 let duplicate = updated.mapLocations.contains {
-                    $0.displayName.compare(place.displayName, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+                    CLLocation(latitude: $0.latitude, longitude: $0.longitude)
+                        .distance(from: CLLocation(latitude: place.latitude, longitude: place.longitude)) < 100
                 }
                 if !duplicate { updated.mapLocations.append(place) }
             }

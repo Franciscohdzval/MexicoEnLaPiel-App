@@ -29,7 +29,7 @@ private struct NearbyFeedMatch: Identifiable {
     let post: FeedPost
     let distance: CLLocationDistance
     let location: CulturalPlace
-    let rating: Int?
+    let rating: Double?
     var id: String { post.id }
 }
 
@@ -100,16 +100,16 @@ struct FeedView: View {
     private var nearbyMatches: [NearbyFeedMatch] {
         guard nearbyEnabled, let location = locationService.location else { return [] }
         let matches = posts.compactMap { post -> NearbyFeedMatch? in
-            guard !post.hasBroadCoverage,
-                  selectedKind == nil || post.kind == selectedKind,
+            guard selectedKind == nil || post.kind == selectedKind,
                   selectedSmartFilter == nil || post.matchesSmartFilter(selectedSmartFilter ?? "") else { return nil }
             let closest = post.mapLocations.compactMap { place -> (CulturalPlace, CLLocationDistance)? in
+                guard !place.isApproximateCoverage else { return nil }
                 let coordinate = place.coordinate
                 let distance = location.distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
                 return distance <= nearbyRadius * 1000 ? (place, distance) : nil
             }.min { $0.1 < $1.1 }
             guard let (place, distance) = closest else { return nil }
-            let rating = memories.first { $0.postID == post.id && ($0.locationID == place.id || $0.locationID == nil) }?.rating
+            let rating = post.communityRating(at: place)?.average
             return NearbyFeedMatch(post: post, distance: distance, location: place, rating: rating)
         }
         return matches.sorted { lhs, rhs in
@@ -455,7 +455,7 @@ struct FeedView: View {
                 Text("Historias cerca de ti")
                     .font(.system(size: 27, weight: .semibold, design: .serif))
                     .tracking(-0.7).foregroundStyle(AppColors.tinta)
-                Text("Ordenadas por \(nearbyOrder.rawValue.lowercased()). Las notas son tus valoraciones locales.")
+                Text("Ordenadas por \(nearbyOrder.rawValue.lowercased()). Las notas son de experiencias aprobadas.")
                     .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.6))
             }.padding(.horizontal, 20)
             if let _ = locationService.location {
@@ -472,7 +472,7 @@ struct FeedView: View {
                                     Label("\(max(0, likeCounts[match.id, default: 0]))", systemImage: "heart.fill")
                                         .foregroundStyle(AppColors.chile)
                                     if let rating = match.rating {
-                                        Label("\(rating)/5 · tu nota", systemImage: "star.fill")
+                                        Label("\(rating.formatted(.number.precision(.fractionLength(1))))/5 · comunidad", systemImage: "star.fill")
                                             .foregroundStyle(AppColors.oro)
                                     } else {
                                         Label("Sin nota", systemImage: "star").foregroundStyle(.secondary)
@@ -1414,6 +1414,10 @@ struct FeedDiscoveryDetail: View {
                             .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.65))
                     }
                     CulturalStorySections(kind: post.kind, history: post.details, preparation: post.preparation)
+                    if let score = post.communityRating {
+                        Label("\(score.average.formatted(.number.precision(.fractionLength(1))))/5 · \(score.count) valoraciones de la comunidad", systemImage: "star.fill")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(AppColors.oro)
+                    }
                     Text("Por \(post.author)").font(.caption).foregroundStyle(.secondary)
                     if post.sponsored, let url = URL(string: post.sponsorURL ?? ""), url.scheme == "https" {
                         Label("Patrocinado", systemImage: "megaphone").font(.caption)

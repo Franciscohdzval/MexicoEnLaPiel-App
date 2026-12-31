@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS shared_experiences(id TEXT PRIMARY KEY,
       message TEXT NOT NULL DEFAULT '', rating INTEGER, location TEXT, image BLOB,
       status TEXT NOT NULL DEFAULT 'pending', created INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS shared_experiences_post ON shared_experiences(post_id,status);
+CREATE INDEX IF NOT EXISTS shared_experiences_rating ON shared_experiences(status,created);
 
 CREATE TABLE IF NOT EXISTS user_avatars(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       preset TEXT NOT NULL DEFAULT 'mapache', image BLOB, pending_image BLOB);

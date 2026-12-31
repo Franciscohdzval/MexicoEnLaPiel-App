@@ -51,6 +51,9 @@ struct ExperienceRatingSheet: View {
     @State private var note = ""
     @State private var selectedState = ""
     @State private var selectedLocationID = ""
+    @State private var shareWithCommunity = false
+    @State private var saving = false
+    @State private var sharingError: String?
 
     private var actionTitle: String { post.kind == .place ? "Lo visité" : "Lo probé" }
     private var chosenLocation: CulturalPlace? {
@@ -166,11 +169,17 @@ struct ExperienceRatingSheet: View {
                             .background(AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
 
-                    Label("Puedes compartir esta reseña desde tu perfil cuando quieras.", systemImage: "square.and.arrow.up")
+                    Toggle("Compartir valoración con la comunidad", isOn: $shareWithCommunity)
+                        .font(.subheadline.weight(.semibold))
+                        .tint(AppColors.verde)
+                        .padding(16)
+                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18))
+                    Label(shareWithCommunity ? "Tu valoración y nota se enviarán a revisión para que otras personas puedan verlas." : "Tu nota se guarda en tu diario personal.", systemImage: "square.and.arrow.up")
                         .font(.footnote)
                         .foregroundStyle(AppColors.tinta.opacity(0.58))
                         .padding(.horizontal, 3)
                         .padding(.bottom, 20)
+                    if let sharingError { Text(sharingError).font(.footnote).foregroundStyle(.red) }
                 }
                 .padding(.horizontal, 20)
                 .frame(maxWidth: 620)
@@ -186,9 +195,11 @@ struct ExperienceRatingSheet: View {
                     Button("Cancelar") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Guardar") { save() }
+                    Button(shareWithCommunity ? "Guardar y enviar" : "Guardar") {
+                        Task { await save() }
+                    }
                         .fontWeight(.semibold)
-                        .disabled(post.hasBroadCoverage && selectedState.isEmpty)
+                        .disabled(saving || (post.hasBroadCoverage && selectedState.isEmpty))
                 }
             }
             .onAppear {
@@ -213,7 +224,21 @@ struct ExperienceRatingSheet: View {
         }
     }
 
-    private func save() {
+    private func save() async {
+        guard !saving else { return }
+        saving = true
+        defer { saving = false }
+        if shareWithCommunity {
+            let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let issue = ContributionModeration.textIssue(in: [text]) { sharingError = issue; return }
+            let message = post.hasBroadCoverage ? ["Estado: \(selectedState)", text].filter { !$0.isEmpty }.joined(separator: " · ") : text
+            let publicLocation = chosenLocation.flatMap { $0.isApproximateCoverage ? nil : $0 }
+            do {
+                try await RemoteCommunity.shared.addExperience(post.id, message: message, rating: rating,
+                                                               location: post.kind == .place ? nil : publicLocation, photo: nil)
+                NotificationCenter.default.post(name: .sharedExperienceSubmitted, object: nil)
+            } catch { sharingError = error.localizedDescription; return }
+        }
         let previousID = existing.flatMap { entry -> String? in
             if entry.locationID == resolvedLocationID { return entry.id }
             if entry.locationID == nil &&

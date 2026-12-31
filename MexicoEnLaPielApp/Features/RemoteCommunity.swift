@@ -122,6 +122,18 @@ struct SharedLocation: Decodable {
     let post_id: String
     let location: CulturalPlace
 }
+struct CommunityRatingSummary: Decodable {
+    let post_id: String
+    let average: Double
+    let count: Int
+    let locations: [CommunityLocationRating]
+}
+struct CommunityLocationRating: Decodable {
+    let location: CulturalPlace
+    let average: Double
+    let count: Int
+}
+private struct RatingSummariesResponse: Decodable { let ratings: [CommunityRatingSummary] }
 private struct ExperiencesResponse: Decodable { let experiences: [SharedExperience] }
 private struct SharedLocationsResponse: Decodable { let locations: [SharedLocation] }
 private struct ExperienceResponse: Decodable { let experience: SharedExperience }
@@ -181,6 +193,7 @@ final class RemoteCommunity: ObservableObject {
     @Published private(set) var posts: [FeedPost] = []
     @Published private(set) var sharedLocations: [SharedLocation] = []
     @Published private(set) var counts: [String: Int] = [:]
+    @Published private(set) var ratingSummaries: [String: CommunityRatingSummary] = [:]
     @Published private(set) var liked: Set<String> = []
     @Published private(set) var connectionMessage = ""
     @Published private(set) var isConnected = false
@@ -214,7 +227,7 @@ final class RemoteCommunity: ObservableObject {
         clearSession()
         baseURL = url
         UserDefaults.standard.set(url.absoluteString, forKey: "community.apiURL")
-        posts = []; counts = [:]; liked = []; images = [:]
+        posts = []; counts = [:]; ratingSummaries = [:]; liked = []; images = [:]
         isConnected = false
     }
 
@@ -357,6 +370,10 @@ final class RemoteCommunity: ObservableObject {
             sharedLocations = locations
             counts = engagement.counts
             liked = Set(engagement.liked)
+            // Older servers can omit this endpoint during a staged rollout.
+            let ratings = try? await json(RatingSummariesResponse.self, "/v1/ratings/summary")
+            guard token == currentToken else { return }
+            ratingSummaries = Dictionary((ratings?.ratings ?? []).map { ($0.post_id, $0) }, uniquingKeysWith: { first, _ in first })
             isConnected = true
             connectionMessage = ""
             for batchStart in stride(from: 0, to: remote.posts.count, by: 6) {
@@ -389,7 +406,7 @@ final class RemoteCommunity: ObservableObject {
                                       method: "POST", body: body)
         let defaults = UserDefaults.standard
         prepareLocalState(for: response.user.id)
-        posts = []; sharedLocations = []; counts = [:]; liked = []; images = [:]
+        posts = []; sharedLocations = []; counts = [:]; ratingSummaries = [:]; liked = []; images = [:]
         token = response.token
         SessionKeychain.write(token)
         user = response.user
@@ -664,7 +681,7 @@ final class RemoteCommunity: ObservableObject {
         user = nil
         SessionKeychain.write(nil)
         sessionState = .signedOut
-        posts = []; sharedLocations = []; counts = [:]; liked = []; images = [:]; avatarCache = [:]
+        posts = []; sharedLocations = []; counts = [:]; ratingSummaries = [:]; liked = []; images = [:]; avatarCache = [:]
     }
 
     private func prepareLocalState(for id: String) {
@@ -722,7 +739,7 @@ final class RemoteCommunity: ObservableObject {
         d.removeObject(forKey: "userProfile.culturalJournal.v1")
         d.removeObject(forKey: "saved.postIDs.v1")
         d.removeObject(forKey: "community.comments.v1")
-        posts = []; counts = [:]; liked = []; images = [:]
+        posts = []; counts = [:]; ratingSummaries = [:]; liked = []; images = [:]
     }
 }
 

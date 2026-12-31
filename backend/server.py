@@ -269,6 +269,43 @@ def experience_json(db, row):
             "has_photo": bool(row["image"]), "status": row["status"], "created": row["created"]}
 
 
+def rating_summaries(db, viewer_id):
+    # A member contributes at most one vote per element and per mapped location.
+    # Only approved experiences on published elements enter public scores.
+    rows = db.execute("SELECT e.post_id,e.user_id,e.rating,e.location FROM shared_experiences e "
+                      "JOIN posts p ON p.id=e.post_id WHERE e.status='published' AND p.status='published' "
+                      "AND e.rating IS NOT NULL AND e.user_id NOT IN "
+                      "(SELECT blocked_id FROM blocks WHERE user_id=?) AND COALESCE(p.user_id,'') NOT IN "
+                      "(SELECT blocked_id FROM blocks WHERE user_id=?) ORDER BY e.created DESC,e.id DESC",
+                      (viewer_id, viewer_id)).fetchall()
+    totals, locations, seen, seen_locations = {}, {}, set(), set()
+    for row in rows:
+        post_id, user_id, rating = row["post_id"], row["user_id"], row["rating"]
+        key = (post_id, user_id)
+        if key not in seen:
+            seen.add(key)
+            totals.setdefault(post_id, []).append(rating)
+        if not row["location"]:
+            continue
+        place = json.loads(row["location"])
+        place_key = normalized_location_key(place)
+        vote_key = (post_id, user_id, place_key)
+        if vote_key in seen_locations:
+            continue
+        seen_locations.add(vote_key)
+        bucket = locations.setdefault(post_id, {}).setdefault(place_key, {"location": place, "votes": []})
+        bucket["votes"].append(rating)
+    return [{"post_id": post_id, "average": sum(votes) / len(votes), "count": len(votes),
+             "locations": [{"location": item["location"], "average": sum(item["votes"]) / len(item["votes"]),
+                            "count": len(item["votes"])} for item in locations.get(post_id, {}).values()]}
+            for post_id, votes in totals.items()]
+
+
+def normalized_location_key(place):
+    return (search_key(place["region"]), search_key(place["municipality"]),
+            round(float(place["latitude"]), 3), round(float(place["longitude"]), 3))
+
+
 def experience_location(value):
     if value is None:
         return None
@@ -288,8 +325,9 @@ def shared_experience_routes(db, env, method, path, body, viewer):
     if path == "/v1/experiences/locations" and method == "GET":
         rows = db.execute("SELECT e.post_id,e.location FROM shared_experiences e JOIN posts p ON p.id=e.post_id "
                           "WHERE e.status='published' AND e.location IS NOT NULL AND p.status='published' "
-                          "AND e.user_id NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?)",
-                          (viewer["id"] if viewer else "",)).fetchall()
+                          "AND e.user_id NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) "
+                          "AND COALESCE(p.user_id,'') NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?)",
+                          (viewer["id"] if viewer else "", viewer["id"] if viewer else "")).fetchall()
         return 200, {"locations": [{"post_id": r["post_id"], "location": json.loads(r["location"])} for r in rows]}
     match = re.fullmatch(r"/v1/posts/([^/]+)/experiences", path)
     if match and method in ("GET", "POST"):
@@ -614,9 +652,9 @@ def route(env, db):
         return 200, {"matches": duplicate_candidates(db, kind, title, region, municipality, user["id"] if user else None)}
     if path == "/v1/posts" and method == "GET":
         rows = db.execute("SELECT * FROM posts WHERE builtin=0 AND (status='published' OR user_id=?) "
-                          "ORDER BY created DESC LIMIT 300", (viewer["id"] if viewer else "",)).fetchall()
-        blocked = set(r[0] for r in db.execute("SELECT blocked_id FROM blocks WHERE user_id=?", (viewer["id"],))) if viewer else set()
-        return 200, {"posts": [post_json(db, r, viewer) for r in rows if r["user_id"] not in blocked]}
+                          "AND COALESCE(user_id,'') NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) "
+                          "ORDER BY created DESC LIMIT 300", (viewer["id"] if viewer else "", viewer["id"] if viewer else "")).fetchall()
+        return 200, {"posts": [post_json(db, r, viewer) for r in rows]}
     if path == "/v1/posts" and method == "POST":
         user = authenticated(db, env)
         limit(db, "post:" + user["id"], 20, 3600)
@@ -633,13 +671,22 @@ def route(env, db):
         row = db.execute("SELECT * FROM posts WHERE id=?", (post_id,)).fetchone()
         return 201, {"post": post_json(db, row, user)}
     if path == "/v1/engagement" and method == "GET":
-        counts = {r["post_id"]: r["n"] for r in db.execute("SELECT post_id,count(*) n FROM likes GROUP BY post_id")}
-        liked = [r[0] for r in db.execute("SELECT post_id FROM likes WHERE user_id=?", (viewer["id"],))] if viewer else []
+        viewer_id = viewer["id"] if viewer else ""
+        visible = "(p.status='published' OR p.user_id=?) AND COALESCE(p.user_id,'') NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?)"
+        counts = {r["post_id"]: r["n"] for r in db.execute(
+            "SELECT l.post_id,count(*) n FROM likes l JOIN posts p ON p.id=l.post_id WHERE " + visible + " GROUP BY l.post_id",
+            (viewer_id, viewer_id))}
+        liked = [r[0] for r in db.execute("SELECT l.post_id FROM likes l JOIN posts p ON p.id=l.post_id WHERE l.user_id=? AND " + visible,
+                                         (viewer_id, viewer_id, viewer_id))] if viewer else []
         return 200, {"counts": counts, "liked": liked}
+    if path == "/v1/ratings/summary" and method == "GET":
+        return 200, {"ratings": rating_summaries(db, viewer["id"] if viewer else "")}
     match = re.fullmatch(r"/v1/posts/([^/]+)", path)
     if match and method == "GET":
         row = db.execute("SELECT * FROM posts WHERE id=? AND builtin=0", (match.group(1),)).fetchone()
         if not row or (row["status"] != "published" and (not viewer or row["user_id"] != viewer["id"])):
+            raise APIError(404, "Publicación no disponible.")
+        if viewer and db.execute("SELECT 1 FROM blocks WHERE user_id=? AND blocked_id=?", (viewer["id"], row["user_id"])).fetchone():
             raise APIError(404, "Publicación no disponible.")
         return 200, {"post": post_json(db, row, viewer)}
     if match and method == "DELETE":

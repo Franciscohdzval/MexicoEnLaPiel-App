@@ -43,6 +43,8 @@ xcodebuild -project MexicoEnLaPielApp.xcodeproj -scheme MexicoEnLaPielApp -sdk i
 
 Consulta [la guía de lanzamiento y monetización](docs/production-readiness.md). Incluye despliegue, moderación, patrocinios, privacidad y límites conocidos. La beta de Alwaysdata está alojada por separado de la app.
 
+For the detailed tourist and community journey review, release blockers and proposed rollout, see the [launch audit](docs/launch-audit.md).
+
 ## Backend deployment
 
 See [Oracle Free Tier and Render migration](docs/oracle-render.md).
