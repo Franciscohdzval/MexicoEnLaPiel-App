@@ -553,6 +553,7 @@ struct RemoteAccountView: View {
     @State private var endpoint = ""
     @State private var email = ""
     @State private var password = ""
+    @State private var manualPasswordFocused = false
     @State private var name = ""
     @State private var handle = ""
     @State private var registering = false
@@ -599,7 +600,7 @@ struct RemoteAccountView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Listo") { focusedField = nil }
+                Button("Listo") { focusedField = nil; manualPasswordFocused = false }
             }
         }
         .onAppear { endpoint = service.baseURL?.absoluteString ?? "" }
@@ -628,6 +629,7 @@ struct RemoteAccountView: View {
             .pickerStyle(.segmented)
             .onChange(of: registering) { _, _ in
                 focusedField = nil
+                manualPasswordFocused = false
                 validationMessage = ""
                 #if DEBUG && targetEnvironment(simulator)
                 showingPassword = true
@@ -660,18 +662,23 @@ struct RemoteAccountView: View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .focused($focusedField, equals: .email)
                     .submitLabel(.next)
-                    .onSubmit { focusedField = .password }
+                    .onSubmit {
+                        if showingPassword { manualPasswordFocused = true }
+                        else { focusedField = .password }
+                    }
             }
 
             field("Contraseña", id: .password) {
                 HStack {
                     if showingPassword {
-                        TextField("Escribe tu contraseña", text: $password)
-                            .textContentType(passwordContentType)
-                            .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .focused($focusedField, equals: .password)
-                            .submitLabel(.go)
-                            .onSubmit { authenticate() }
+                        ManualPasswordInput(text: $password, isFocused: $manualPasswordFocused,
+                                            onFocus: { focusedField = nil }, onSubmit: { authenticate() })
+                            .frame(height: 44)
+                            .overlay(alignment: .leading) {
+                                if password.isEmpty {
+                                    Text("Escribe aquí").foregroundStyle(.tertiary).allowsHitTesting(false)
+                                }
+                            }
                     } else {
                         SecureField("Escribe tu contraseña", text: $password)
                             .textContentType(passwordContentType)
@@ -682,8 +689,7 @@ struct RemoteAccountView: View {
                     }
 
                     Button {
-                        showingPassword.toggle()
-                        focusedField = .password
+                        setPasswordEntry(visible: !showingPassword)
                     } label: {
                         Image(systemName: showingPassword ? "eye.slash" : "eye")
                             .foregroundStyle(.secondary)
@@ -694,12 +700,18 @@ struct RemoteAccountView: View {
                 }
             }
 
-            #if DEBUG && targetEnvironment(simulator)
             if showingPassword {
-                Label("En el simulador, la contraseña se muestra al escribir. Pulsa el ojo para ocultarla.", systemImage: "eye")
+                Label("La contraseña se ve mientras escribes. Ocúltala con el ojo cuando termines.",
+                      systemImage: "eye")
                     .font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Button {
+                    setPasswordEntry(visible: true)
+                } label: {
+                    Label("Escribir sin Autorrelleno", systemImage: "keyboard")
+                        .font(.subheadline.weight(.semibold))
+                }
             }
-            #endif
 
             Text("Usa al menos 8 caracteres.")
                 .font(.footnote).foregroundStyle(.secondary)
@@ -730,6 +742,14 @@ struct RemoteAccountView: View {
                     .font(.subheadline.weight(.semibold))
             }
         }
+    }
+
+    private func setPasswordEntry(visible: Bool) {
+        focusedField = nil
+        manualPasswordFocused = false
+        showingPassword = visible
+        if visible { manualPasswordFocused = true }
+        else { focusedField = .password }
     }
 
     private var passwordContentType: UITextContentType? {
@@ -840,10 +860,12 @@ struct RemoteAccountView: View {
             focusedField = .email
         } else if password.count < 8 {
             validationMessage = "La contraseña debe tener al menos 8 caracteres."
-            focusedField = .password
+            if showingPassword { manualPasswordFocused = true }
+            else { focusedField = .password }
         } else {
             validationMessage = ""
             focusedField = nil
+            manualPasswordFocused = false
             return true
         }
         return false
@@ -874,6 +896,73 @@ struct RemoteAccountView: View {
         Task {
             do { try await service.signOut(delete: delete) }
             catch { message = error.localizedDescription }
+        }
+    }
+}
+
+// A plain text view keeps manual entry independent of credential AutoFill.
+private struct ManualPasswordInput: UIViewRepresentable {
+    @Binding var text: String
+    @Binding var isFocused: Bool
+    var onFocus: () -> Void
+    var onSubmit: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.delegate = context.coordinator
+        view.backgroundColor = .clear
+        view.font = .preferredFont(forTextStyle: .body)
+        view.adjustsFontForContentSizeCategory = true
+        view.textColor = .label
+        view.textContentType = nil
+        view.autocorrectionType = .no
+        view.spellCheckingType = .no
+        view.autocapitalizationType = .none
+        view.keyboardType = .default
+        view.returnKeyType = .go
+        view.smartQuotesType = .no
+        view.smartDashesType = .no
+        view.smartInsertDeleteType = .no
+        view.textContainerInset = UIEdgeInsets(top: 10, left: 0, bottom: 8, right: 0)
+        view.textContainer.lineFragmentPadding = 0
+        view.accessibilityLabel = "Contraseña, entrada manual visible"
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.parent = self
+        if view.text != text { view.text = text }
+        let shouldFocus = isFocused
+        if shouldFocus != view.isFirstResponder {
+            DispatchQueue.main.async {
+                guard context.coordinator.parent.isFocused == shouldFocus else { return }
+                if shouldFocus { view.becomeFirstResponder() }
+                else { view.resignFirstResponder() }
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var parent: ManualPasswordInput
+        init(_ parent: ManualPasswordInput) { self.parent = parent }
+
+        func textViewDidChange(_ textView: UITextView) { parent.text = textView.text ?? "" }
+        func textViewDidBeginEditing(_ textView: UITextView) {
+            parent.onFocus()
+            if !parent.isFocused { parent.isFocused = true }
+        }
+        func textViewDidEndEditing(_ textView: UITextView) {
+            if parent.isFocused { parent.isFocused = false }
+        }
+        func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange,
+                      replacementText text: String) -> Bool {
+            if text.contains("\n") || text.contains("\r") {
+                parent.onSubmit()
+                return false
+            }
+            return true
         }
     }
 }
