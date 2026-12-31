@@ -528,7 +528,7 @@ struct FeedPost: Identifiable {
     let photoData: Data?
     let imageName: String?
     let tags: [String]
-    let mapLocations: [CulturalPlace]
+    var mapLocations: [CulturalPlace]
     let ownerID: String?
     let isNationwide: Bool
     let macroregions: [MexicoMacroregion]

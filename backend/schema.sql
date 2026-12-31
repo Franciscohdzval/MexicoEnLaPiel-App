@@ -26,3 +26,10 @@ CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL
     CREATE TABLE IF NOT EXISTS moderators(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS moderation_decisions(id TEXT PRIMARY KEY, post_id TEXT REFERENCES posts(id) ON DELETE CASCADE,
       moderator_id TEXT REFERENCES users(id) ON DELETE SET NULL, decision TEXT NOT NULL, created INTEGER NOT NULL);
+
+CREATE TABLE IF NOT EXISTS shared_experiences(id TEXT PRIMARY KEY,
+      post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      message TEXT NOT NULL DEFAULT '', rating INTEGER, location TEXT, image BLOB,
+      status TEXT NOT NULL DEFAULT 'pending', created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS shared_experiences_post ON shared_experiences(post_id,status);

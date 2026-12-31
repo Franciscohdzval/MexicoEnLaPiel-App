@@ -46,3 +46,9 @@ Consulta [la guía de lanzamiento y monetización](docs/production-readiness.md)
 ## Backend deployment
 
 See [Oracle Free Tier and Render migration](docs/oracle-render.md).
+
+### Shared experiences on existing entries
+
+Open a dish or drink and choose **Compartir una experiencia** to add up to four photos, a rating, a note, or a mapped location. Each submission is reviewed separately. Approved locations appear on the existing entry's map, and approved photos and notes appear in its community gallery. Tourist places retain one fixed location.
+
+The moderator can review these submissions under **Perfil → Cuenta → Administración → Revisar experiencias y fotos**. Deploy the updated backend files and restart the WSGI site before testing against Alwaysdata. The existing startup schema initialization creates the new table without removing existing data.

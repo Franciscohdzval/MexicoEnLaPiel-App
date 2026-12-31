@@ -223,6 +223,102 @@ def post_json(db, row, viewer):
                 like_count=count, liked=liked, sponsored=bool(row["sponsored"]), sponsor_url=row["sponsor_url"])
 
 
+def experience_json(db, row):
+    author = db.execute("SELECT name,handle FROM users WHERE id=?", (row["user_id"],)).fetchone()
+    return {"id": row["id"], "post_id": row["post_id"], "author": author["name"] if author else "",
+            "handle": author["handle"] if author else "", "message": row["message"],
+            "rating": row["rating"], "location": json.loads(row["location"]) if row["location"] else None,
+            "has_photo": bool(row["image"]), "status": row["status"], "created": row["created"]}
+
+
+def experience_location(value):
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise APIError(400, "Ubicación inválida.")
+    try:
+        lat, lon = float(value["latitude"]), float(value["longitude"])
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise ValueError()
+        return {"id": uid(), "municipality": require_text(value["municipality"], 100),
+                "region": require_text(value["region"], 100), "latitude": lat, "longitude": lon}
+    except (KeyError, TypeError, ValueError):
+        raise APIError(400, "Ubicación inválida.")
+
+
+def shared_experience_routes(db, env, method, path, body, viewer):
+    if path == "/v1/experiences/locations" and method == "GET":
+        rows = db.execute("SELECT e.post_id,e.location FROM shared_experiences e JOIN posts p ON p.id=e.post_id "
+                          "WHERE e.status='published' AND e.location IS NOT NULL AND p.status='published' "
+                          "AND e.user_id NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?)",
+                          (viewer["id"] if viewer else "",)).fetchall()
+        return 200, {"locations": [{"post_id": r["post_id"], "location": json.loads(r["location"])} for r in rows]}
+    match = re.fullmatch(r"/v1/posts/([^/]+)/experiences", path)
+    if match and method in ("GET", "POST"):
+        post_id = match.group(1)
+        post = db.execute("SELECT * FROM posts WHERE id=?", (post_id,)).fetchone()
+        if not post or (post["status"] != "published" and (not viewer or post["user_id"] != viewer["id"])):
+            raise APIError(404, "Publicación no disponible.")
+        if viewer and post["user_id"] and db.execute("SELECT 1 FROM blocks WHERE user_id=? AND blocked_id=?",
+                                                     (viewer["id"], post["user_id"])).fetchone():
+            raise APIError(404, "Publicación no disponible.")
+        if method == "GET":
+            rows = db.execute("SELECT * FROM shared_experiences WHERE post_id=? AND "
+                              "(status='published' OR user_id=?) AND user_id NOT IN "
+                              "(SELECT blocked_id FROM blocks WHERE user_id=?) ORDER BY created DESC LIMIT 100",
+                              (post_id, viewer["id"] if viewer else "", viewer["id"] if viewer else "")).fetchall()
+            return 200, {"experiences": [experience_json(db, row) for row in rows]}
+        user = authenticated(db, env)
+        if post["status"] != "published":
+            raise APIError(409, "La publicación aún no está disponible.")
+        if (not post["builtin"] and json.loads(post["payload"]).get("kind") == "place" or
+                post["builtin"] and post_id in ("oaxaca", "bacalar")) and body.get("location") is not None:
+            raise APIError(400, "Un lugar turístico tiene una sola ubicación.")
+        limit(db, "experience:" + user["id"], 30, 3600)
+        message = require_text(body.get("message", ""), 2000, False)
+        rating = body.get("rating")
+        if rating is not None and (type(rating) is not int or not 1 <= rating <= 5):
+            raise APIError(400, "La nota debe ser de 1 a 5.")
+        location = experience_location(body.get("location"))
+        image = image_bytes(body["photo"]) if body.get("photo") else None
+        if not (message or rating or location or image):
+            raise APIError(400, "Añade una foto, nota o ubicación.")
+        eid = uid()
+        db.execute("INSERT INTO shared_experiences(id,post_id,user_id,message,rating,location,image,status,created) "
+                   "VALUES(?,?,?,?,?,?,?,'pending',?)",
+                   (eid, post_id, user["id"], message, rating, json.dumps(location) if location else None,
+                    image, int(time.time())))
+        row = db.execute("SELECT * FROM shared_experiences WHERE id=?", (eid,)).fetchone()
+        return 201, {"experience": experience_json(db, row)}
+    match = re.fullmatch(r"/v1/experiences/([^/]+)/image", path)
+    if match and method == "GET":
+        row = db.execute("SELECT e.*,p.status AS post_status FROM shared_experiences e JOIN posts p ON p.id=e.post_id "
+                         "WHERE e.id=?", (match.group(1),)).fetchone()
+        if not row or not row["image"] or (row["status"] != "published" or row["post_status"] != "published") and (
+                not viewer or (row["user_id"] != viewer["id"] and not is_moderator(db, viewer["id"]))):
+            raise APIError(404, "Foto no disponible.")
+        if viewer and db.execute("SELECT 1 FROM blocks WHERE user_id=? AND blocked_id=?",
+                                 (viewer["id"], row["user_id"])).fetchone():
+            raise APIError(404, "Foto no disponible.")
+        return 200, ("image/jpeg", row["image"])
+    if path == "/v1/moderation/experiences" and method == "GET":
+        moderator(db, env)
+        rows = db.execute("SELECT * FROM shared_experiences WHERE status='pending' ORDER BY created LIMIT 100").fetchall()
+        return 200, {"experiences": [experience_json(db, row) for row in rows]}
+    match = re.fullmatch(r"/v1/moderation/experiences/([^/]+)/decision", path)
+    if match and method == "POST":
+        moderator(db, env)
+        decision = body.get("decision")
+        if decision not in ("approve", "reject"):
+            raise APIError(400, "Decisión inválida.")
+        changed = db.execute("UPDATE shared_experiences SET status=? WHERE id=? AND status='pending' RETURNING id",
+                             ("published" if decision == "approve" else "rejected", match.group(1))).fetchone()
+        if not changed:
+            raise APIError(409, "Esta experiencia ya fue revisada.")
+        return 200, {"ok": True}
+    return None
+
+
 def route(env, db):
     method, path = env["REQUEST_METHOD"], env.get("PATH_INFO", "")
     body = {}
@@ -236,6 +332,10 @@ def route(env, db):
                 raise ValueError()
         except (ValueError, UnicodeDecodeError):
             raise APIError(400, "JSON inválido.")
+    viewer = authenticated(db, env, required=False)
+    experience_response = shared_experience_routes(db, env, method, path, body, viewer)
+    if experience_response is not None:
+        return experience_response
     if path == "/health" and method == "GET":
         return 200, {"ok": True}
     if path == "/v1/auth/reset-request" and method == "POST":

@@ -111,6 +111,39 @@ class CommunityTests(unittest.TestCase):
         body = dict(self.post_body(), kind="drink", title="Chocolate de agua", preparation="Batir y servir.")
         self.assertEqual(self.call("POST", "/v1/posts", body, token)[0], 409)
 
+    def test_shared_experiences_moderation_and_locations(self):
+        admin, admin_id = self.register(1)
+        author, _ = self.register(2)
+        reader, _ = self.register(3)
+        with closing(server.connect()) as db, db:
+            db.execute("INSERT INTO moderators(user_id) VALUES(?)", (admin_id,))
+        path = "/v1/posts/mole-poblano/experiences"
+        photo = self.post_body()["photo"]
+        location = {"municipality": "Oaxaca de Juárez", "region": "Oaxaca", "latitude": 17.07, "longitude": -96.72}
+        self.assertEqual(self.call("POST", path, {"message": "Hola"})[0], 401)
+        self.assertEqual(self.call("POST", path, {"rating": 6}, author)[0], 400)
+        self.assertEqual(self.call("POST", path, {"message": "pendejo"}, author)[0], 400)
+        self.assertEqual(self.call("POST", path, {"photo": "invalid"}, author)[0], 400)
+        self.assertEqual(self.call("POST", "/v1/posts/bacalar/experiences", {"location": location}, author)[0], 400)
+        status, response = self.call("POST", path, {"photo": photo, "location": location, "rating": 4,
+                                                     "message": "Una receta familiar"}, author)
+        self.assertEqual(status, 201, response)
+        eid = response["experience"]["id"]
+        self.assertEqual(self.call("GET", path, token=reader)[1]["experiences"], [])
+        self.assertEqual(len(self.call("GET", path, token=author)[1]["experiences"]), 1)
+        self.assertEqual(self.call("GET", f"/v1/experiences/{eid}/image", token=reader)[0], 404)
+        self.assertEqual(self.call("GET", f"/v1/experiences/{eid}/image", token=admin)[0], 200)
+        self.assertEqual(self.call("GET", "/v1/experiences/locations")[1]["locations"], [])
+        self.assertEqual(self.call("GET", "/v1/moderation/experiences", token=reader)[0], 403)
+        decision = f"/v1/moderation/experiences/{eid}/decision"
+        self.assertEqual(self.call("POST", decision, {"decision": "approve"}, reader)[0], 403)
+        self.assertEqual(self.call("POST", decision, {"decision": "approve"}, admin)[0], 200)
+        self.assertEqual(self.call("POST", decision, {"decision": "reject"}, admin)[0], 409)
+        self.assertEqual(len(self.call("GET", path, token=reader)[1]["experiences"]), 1)
+        self.assertEqual(self.call("GET", f"/v1/experiences/{eid}/image", token=reader)[0], 200)
+        self.assertEqual(self.call("GET", "/v1/experiences/locations")[1]["locations"][0]["post_id"], "mole-poblano")
+        self.assertEqual(self.call("POST", path, {"photo": photo}, author)[0], 201)
+
     def test_auth_and_private_state(self):
         token, _ = self.register(1)
         self.assertEqual(self.call("GET", "/v1/me")[0], 401)

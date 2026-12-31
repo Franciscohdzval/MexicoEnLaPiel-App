@@ -214,6 +214,11 @@ struct AccountPreferencesView: View {
                     } label: {
                         Label("Revisar publicaciones", systemImage: "checkmark.shield")
                     }
+                    NavigationLink {
+                        SharedExperienceReviewQueue()
+                    } label: {
+                        Label("Revisar experiencias y fotos", systemImage: "photo.badge.checkmark")
+                    }
                 }
             }
             Section("Información") { CommunityLegalLinks() }
@@ -533,6 +538,105 @@ private struct ModerationReviewView: View {
         .confirmationDialog("¿Rechazar esta publicación?", isPresented: $confirmingReject, titleVisibility: .visible) {
             Button("Rechazar", role: .destructive) { Task { await decide(approve: false) } }
             Button("Cancelar", role: .cancel) {}
+        }
+    }
+}
+
+private struct SharedExperienceReviewQueue: View {
+    @State private var entries: [SharedExperience] = []
+    @State private var error: String?
+    @State private var loading = false
+
+    private func load() async {
+        loading = true
+        defer { loading = false }
+        do { entries = try await RemoteCommunity.shared.experienceQueue(); error = nil }
+        catch { self.error = error.localizedDescription }
+    }
+
+    var body: some View {
+        List {
+            if loading && entries.isEmpty { ProgressView("Cargando…") }
+            if let error {
+                Text(error).foregroundStyle(.red)
+                Button("Reintentar") { Task { await load() } }
+            }
+            if entries.isEmpty && !loading && error == nil {
+                ContentUnavailableView("Sin pendientes", systemImage: "checkmark.shield")
+            }
+            ForEach(entries) { entry in
+                NavigationLink {
+                    SharedExperienceReview(entry: entry) { await load() }
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(entry.author).font(.headline)
+                        Text(entry.post_id).font(.caption).foregroundStyle(.secondary)
+                        if entry.has_photo { Label("Foto adjunta", systemImage: "photo").font(.caption) }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Experiencias pendientes")
+        .task { await load() }
+        .refreshable { await load() }
+    }
+}
+
+private struct SharedExperienceReview: View {
+    let entry: SharedExperience
+    let onReviewed: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var image: UIImage?
+    @State private var error: String?
+    @State private var working = false
+
+    private func decide(_ approve: Bool) async {
+        working = true
+        defer { working = false }
+        do {
+            try await RemoteCommunity.shared.moderateExperience(entry.id, approve: approve)
+            await onReviewed()
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+
+    var body: some View {
+        Form {
+            Section("Experiencia") {
+                LabeledContent("Autor", value: entry.author)
+                LabeledContent("Elemento", value: entry.post_id)
+                if let rating = entry.rating { LabeledContent("Nota", value: "\(rating)/5") }
+                if let location = entry.location {
+                    Text(location.displayName)
+                    Text("\(location.latitude), \(location.longitude)").font(.caption).foregroundStyle(.secondary)
+                }
+                if !entry.message.isEmpty { Text(entry.message) }
+            }
+            if entry.has_photo {
+                Section("Foto") {
+                    if let image {
+                        Image(uiImage: image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 12))
+                    } else if error == nil {
+                        ProgressView("Cargando foto…")
+                    }
+                }
+            }
+            Section {
+                Button("Aprobar") { Task { await decide(true) } }
+                    .disabled(working || (entry.has_photo && image == nil))
+                Button("Rechazar", role: .destructive) { Task { await decide(false) } }.disabled(working)
+                if let error { Text(error).foregroundStyle(.red) }
+            }
+        }
+        .navigationTitle("Revisar experiencia")
+        .task {
+            if entry.has_photo {
+                do {
+                    let data = try await RemoteCommunity.shared.experienceImage(entry.id)
+                    image = UIImage(data: data)
+                    if image == nil { error = "No se pudo leer la foto." }
+                } catch { self.error = error.localizedDescription }
+            }
         }
     }
 }

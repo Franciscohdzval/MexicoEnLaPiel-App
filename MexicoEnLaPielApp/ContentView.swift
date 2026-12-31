@@ -48,8 +48,20 @@ struct ContentView: View {
     @AppStorage("appearance.darkMode") private var isDarkAppearance = true
 
     private var posts: [FeedPost] {
-        CulturalEntry.examples.map { FeedPost(entry: $0) } +
+        let base = CulturalEntry.examples.map { FeedPost(entry: $0) } +
         community.posts + contributions.filter { !profileID.isEmpty && $0.ownerID == profileID }.map { FeedPost(contribution: $0) }
+        return base.map { post in
+            guard post.kind != .place else { return post }
+            var updated = post
+            for shared in community.sharedLocations where shared.post_id == post.id {
+                let place = shared.location
+                let duplicate = updated.mapLocations.contains {
+                    $0.displayName.compare(place.displayName, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+                }
+                if !duplicate { updated.mapLocations.append(place) }
+            }
+            return updated
+        }
     }
 
     private var publicPosts: [FeedPost] {
@@ -98,7 +110,7 @@ struct ContentView: View {
                 profileImportFailed = true
             }
         }
-        .task(id: posts.map(\.id).joined(separator: "|")) {
+        .task(id: posts.flatMap { [$0.id] + $0.mapLocations.map(\.id) }.joined(separator: "|")) {
             nearbyAlerts.configure(posts: posts)
         }
         .onChange(of: nearbyAlerts.openPostID) { _, _ in

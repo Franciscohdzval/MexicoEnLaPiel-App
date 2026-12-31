@@ -99,6 +99,26 @@ extension FeedPost {
     }
 }
 
+struct SharedExperience: Decodable, Identifiable {
+    let id: String
+    let post_id: String
+    let author: String
+    let handle: String
+    let message: String
+    let rating: Int?
+    let location: CulturalPlace?
+    let has_photo: Bool
+    let status: String
+    let created: Int
+}
+struct SharedLocation: Decodable {
+    let post_id: String
+    let location: CulturalPlace
+}
+private struct ExperiencesResponse: Decodable { let experiences: [SharedExperience] }
+private struct SharedLocationsResponse: Decodable { let locations: [SharedLocation] }
+private struct ExperienceResponse: Decodable { let experience: SharedExperience }
+
 private struct APIErrorResponse: Decodable { let error: String }
 private struct AuthResponse: Decodable { let token: String; let user: RemoteUser; let state: [String: String]? }
 private struct MeResponse: Decodable { let user: RemoteUser; let state: [String: String]? }
@@ -137,6 +157,7 @@ final class RemoteCommunity: ObservableObject {
     static let shared = RemoteCommunity()
     @Published private(set) var user: RemoteUser?
     @Published private(set) var posts: [FeedPost] = []
+    @Published private(set) var sharedLocations: [SharedLocation] = []
     @Published private(set) var counts: [String: Int] = [:]
     @Published private(set) var liked: Set<String> = []
     @Published private(set) var connectionMessage = ""
@@ -267,6 +288,7 @@ final class RemoteCommunity: ObservableObject {
             let ids = Set(remote.posts.map(\.id))
             images = images.filter { ids.contains($0.key) }
             posts = remote.posts.map { FeedPost(remote: $0, image: images[$0.id]) }
+            sharedLocations = (try? await json(SharedLocationsResponse.self, "/v1/experiences/locations").locations) ?? []
             counts = engagement.counts
             liked = Set(engagement.liked)
             isConnected = true
@@ -354,6 +376,34 @@ final class RemoteCommunity: ObservableObject {
                         "saved": (d.data(forKey: "saved.postIDs.v1") ?? Data()).base64EncodedString()]
             _ = try? await request("/v1/me/state", method: "PUT", body: body)
         }
+    }
+
+    func experiences(_ id: String) async throws -> [SharedExperience] {
+        try await json(ExperiencesResponse.self, "/v1/posts/\(id)/experiences").experiences
+    }
+
+    func addExperience(_ id: String, message: String, rating: Int?, location: CulturalPlace?, photo: Data?) async throws {
+        var body: [String: Any] = ["message": message]
+        if let rating { body["rating"] = rating }
+        if let location {
+            body["location"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(location))
+        }
+        if let photo { body["photo"] = photo.base64EncodedString() }
+        _ = try await json(ExperienceResponse.self, "/v1/posts/\(id)/experiences", method: "POST", body: body)
+    }
+
+    func experienceImage(_ id: String) async throws -> Data {
+        try await request("/v1/experiences/\(id)/image")
+    }
+
+    func experienceQueue() async throws -> [SharedExperience] {
+        try await json(ExperiencesResponse.self, "/v1/moderation/experiences").experiences
+    }
+
+    func moderateExperience(_ id: String, approve: Bool) async throws {
+        _ = try await request("/v1/moderation/experiences/\(id)/decision", method: "POST",
+                              body: ["decision": approve ? "approve" : "reject"])
+        await refresh()
     }
 
     func similarPosts(kind: ContributionKind, title: String, region: String, municipality: String) async throws -> [DuplicateMatch] {

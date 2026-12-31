@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import CoreLocation
+import PhotosUI
 
 private enum FeedOrder: String, CaseIterable, Identifiable {
     case forYou
@@ -1378,6 +1379,7 @@ struct FeedDiscoveryDetail: View {
     let onRecordExperience: (CulturalMemory) -> Void
     @State private var draft = ""
     @State private var recording = false
+    @State private var sharingExperience = false
     @State private var localLike: (liked: Bool, count: Int)?
     @State private var savedExperience: CulturalMemory?
     @State private var moderationIssue: String?
@@ -1431,6 +1433,17 @@ struct FeedDiscoveryDetail: View {
                     }
                     .buttonStyle(.bordered)
                     .font(.subheadline.weight(.semibold))
+                    if !post.id.hasPrefix("local-") {
+                        SharedExperienceGallery(postID: post.id)
+                        if post.publicationStatus == "published" {
+                            Button { sharingExperience = true } label: {
+                                Label("Compartir una experiencia", systemImage: "plus.circle")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(AppColors.verde)
+                        }
+                    }
                     Divider()
                     Text("Comentarios · \(comments.count)")
                         .font(.title3.weight(.semibold)).foregroundStyle(AppColors.tinta)
@@ -1545,6 +1558,9 @@ struct FeedDiscoveryDetail: View {
                     catch { moderationIssue = error.localizedDescription }
                 }
             }
+            .sheet(isPresented: $sharingExperience) {
+                SharedExperienceComposer(post: post) { await RemoteCommunity.shared.refresh() }
+            }
             .sheet(isPresented: $recording) {
                 ExperienceRatingSheet(post: post, existing: savedExperience ?? existing) { memory in
                     savedExperience = memory
@@ -1595,6 +1611,234 @@ struct FeedDiscoveryDetail: View {
         } else {
             Rectangle().fill(post.kind.accentColor.gradient)
                 .overlay(CulturalCategoryIllustration(kind: post.kind, size: 85))
+        }
+    }
+}
+
+private struct SharedExperienceGallery: View {
+    let postID: String
+    @State private var entries: [SharedExperience] = []
+    @State private var error: String?
+
+    private func load() async {
+        do { entries = try await RemoteCommunity.shared.experiences(postID); error = nil }
+        catch { self.error = error.localizedDescription }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if !entries.isEmpty || error != nil {
+                Text("Experiencias de la comunidad").font(.title3.weight(.semibold))
+            }
+            if let error {
+                Text(error).font(.caption).foregroundStyle(.secondary)
+                Button("Reintentar") { Task { await load() } }
+            }
+            ForEach(entries) { entry in
+                VStack(alignment: .leading, spacing: 8) {
+                    if entry.has_photo { SharedExperiencePhoto(id: entry.id) }
+                    HStack {
+                        Text(entry.author).font(.subheadline.weight(.semibold))
+                        Spacer()
+                        if let rating = entry.rating { Label("\(rating)/5", systemImage: "star.fill").foregroundStyle(AppColors.oro) }
+                    }
+                    if let location = entry.location {
+                        Label(location.displayName, systemImage: "mappin.and.ellipse").font(.caption)
+                    }
+                    if !entry.message.isEmpty { Text(entry.message).font(.subheadline) }
+                    if entry.status != "published" {
+                        Text(entry.status == "pending" ? "En revisión · solo tú" : "No aprobada · solo tú")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18))
+            }
+        }
+        .task(id: postID) { await load() }
+        .onReceive(NotificationCenter.default.publisher(for: .sharedExperienceSubmitted)) { _ in
+            Task { await load() }
+        }
+    }
+}
+
+private struct SharedExperiencePhoto: View {
+    let id: String
+    @State private var image: UIImage?
+    @State private var failed = false
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: 260)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+            } else if failed {
+                Label("Foto no disponible", systemImage: "photo").font(.caption).foregroundStyle(.secondary)
+            } else {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+        }
+        .task(id: id) {
+            do {
+                let data = try await RemoteCommunity.shared.experienceImage(id)
+                image = UIImage(data: data)
+                failed = image == nil
+            } catch { failed = true }
+        }
+    }
+}
+
+extension Notification.Name {
+    static let sharedExperienceSubmitted = Notification.Name("sharedExperienceSubmitted")
+}
+
+private struct SharedExperienceComposer: View {
+    @Environment(\.dismiss) private var dismiss
+    let post: FeedPost
+    let onSubmitted: () async -> Void
+    @State private var selected: [PhotosPickerItem] = []
+    @State private var photos: [Data] = []
+    @State private var message = ""
+    @State private var rating = 0
+    @State private var location: CulturalPlace?
+    @State private var choosingLocation = false
+    @State private var loading = false
+    @State private var sending = false
+    @State private var error: String?
+
+    private var valid: Bool {
+        !photos.isEmpty || !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || rating > 0 || location != nil
+    }
+
+    private func loadPhotos() async {
+        loading = true
+        defer { loading = false }
+        var result: [Data] = []
+        do {
+            for item in selected {
+                guard let data = try await item.loadTransferable(type: Data.self),
+                      let image = UIImage(data: data) else { throw PhotoError.invalid }
+                let size = image.size
+                let scale = min(1, 1600 / max(size.width, size.height))
+                let target = CGSize(width: max(1, size.width * scale), height: max(1, size.height * scale))
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 1
+                let rendered = UIGraphicsImageRenderer(size: target, format: format).image { _ in
+                    image.draw(in: CGRect(origin: .zero, size: target))
+                }
+                guard let jpeg = rendered.jpegData(compressionQuality: 0.82) else { throw PhotoError.invalid }
+                if let issue = ContributionModeration.imageIssue(in: jpeg) {
+                    error = issue
+                    photos = []
+                    return
+                }
+                result.append(jpeg)
+            }
+            photos = result
+            error = nil
+        } catch { photos = []; self.error = "No se pudo leer una de las fotos." }
+    }
+
+    private enum PhotoError: Error { case invalid }
+
+    private func submit() async {
+        guard RemoteCommunity.shared.user != nil else { error = "Inicia sesión para compartir."; return }
+        if let issue = ContributionModeration.textIssue(in: [message]) { error = issue; return }
+        sending = true
+        defer { sending = false }
+        do {
+            if photos.isEmpty {
+                try await RemoteCommunity.shared.addExperience(post.id, message: message, rating: rating == 0 ? nil : rating,
+                                                               location: location, photo: nil)
+            } else {
+                while let photo = photos.first {
+                    try await RemoteCommunity.shared.addExperience(post.id, message: message, rating: rating == 0 ? nil : rating,
+                                                                   location: location, photo: photo)
+                    photos.removeFirst()
+                    message = ""
+                    rating = 0
+                    location = nil
+                }
+            }
+            await onSubmitted()
+            NotificationCenter.default.post(name: .sharedExperienceSubmitted, object: nil)
+            dismiss()
+        } catch {
+            await onSubmitted()
+            NotificationCenter.default.post(name: .sharedExperienceSubmitted, object: nil)
+            self.error = error.localizedDescription
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(post.title).font(.headline)
+                    Text("Añade tus fotos o una experiencia a esta publicación existente.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                Section("Fotos") {
+                    PhotosPicker(selection: $selected, maxSelectionCount: 4, matching: .images) {
+                        Label("Elegir hasta 4 fotos", systemImage: "photo.on.rectangle")
+                    }
+                    .disabled(sending)
+                    if loading { ProgressView("Preparando fotos…") }
+                    ScrollView(.horizontal) {
+                        HStack {
+                            ForEach(Array(photos.enumerated()), id: \.offset) { _, data in
+                                if let image = UIImage(data: data) {
+                                    Image(uiImage: image).resizable().scaledToFill()
+                                        .frame(width: 76, height: 76).clipped()
+                                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                                }
+                            }
+                        }
+                    }
+                }
+                if post.kind != .place {
+                    Section("Dónde lo probaste") {
+                        Button { choosingLocation = true } label: {
+                            Label(location?.displayName ?? "Añadir ubicación", systemImage: "mappin.and.ellipse")
+                        }
+                        if location != nil { Button("Quitar ubicación", role: .destructive) { location = nil } }
+                    }
+                }
+                Section("Tu experiencia") {
+                    HStack {
+                        ForEach(1...5, id: \.self) { value in
+                            Button { rating = rating == value ? 0 : value } label: {
+                                Image(systemName: value <= rating ? "star.fill" : "star")
+                                    .foregroundStyle(AppColors.oro).font(.title2)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("\(value) estrellas")
+                        }
+                    }
+                    TextField("Cuenta tu experiencia", text: $message, axis: .vertical)
+                        .lineLimit(3...8)
+                    ModerationNotice(fields: [message])
+                }
+                Section {
+                    Text("Cada foto se envía para revisión. Tu nota y ubicación se adjuntan a la primera foto.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let error { Text(error).foregroundStyle(.red) }
+                }
+            }
+            .navigationTitle("Compartir experiencia")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(sending) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Enviar") { Task { await submit() } }
+                        .disabled(!valid || loading || sending || ContributionModeration.textIssue(in: [message]) != nil)
+                }
+            }
+            .onChange(of: selected) { _, _ in Task { await loadPhotos() } }
+            .sheet(isPresented: $choosingLocation) {
+                AdditionalLocationEditor { location = $0 }
+            }
+            .interactiveDismissDisabled(sending)
         }
     }
 }

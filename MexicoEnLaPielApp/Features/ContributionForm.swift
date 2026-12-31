@@ -1025,7 +1025,7 @@ struct ContributionForm: View {
     }
 }
 
-private struct AdditionalLocationEditor: View {
+struct AdditionalLocationEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var region = ""
     @State private var municipality = ""
