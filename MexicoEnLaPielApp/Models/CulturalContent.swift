@@ -307,7 +307,8 @@ struct CulturalPlace: Identifiable, Hashable, Codable {
     let longitude: Double
 
     var displayName: String {
-        [municipality, region].filter { !$0.isEmpty }.joined(separator: ", ")
+        if municipality == "Cobertura aproximada" { return region }
+        return [municipality, region].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     var isApproximateCoverage: Bool {
