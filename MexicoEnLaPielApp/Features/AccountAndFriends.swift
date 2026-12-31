@@ -606,6 +606,7 @@ private struct SharedExperienceReviewQueue: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry.author).font(.headline)
                         Text(entry.post_id).font(.caption).foregroundStyle(.secondary)
+                        if entry.is_origin == true { Label("Propuesta de origen", systemImage: "map").font(.caption) }
                         if entry.has_photo { Label("Foto adjunta", systemImage: "photo").font(.caption) }
                     }
                 }
@@ -663,7 +664,7 @@ private struct SharedExperienceReview: View {
                 if let error { Text(error).foregroundStyle(.red) }
             }
         }
-        .navigationTitle("Revisar experiencia")
+        .navigationTitle(entry.is_origin == true ? "Revisar origen" : "Revisar experiencia")
         .task {
             if entry.has_photo {
                 do {

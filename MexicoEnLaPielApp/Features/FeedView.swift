@@ -1767,6 +1767,10 @@ private struct SharedExperienceGallery: View {
             }
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 8) {
+                    if entry.is_origin == true {
+                        Label("Origen propuesto", systemImage: "map").font(.caption.weight(.semibold))
+                            .foregroundStyle(AppColors.oro)
+                    }
                     if entry.has_photo { SharedExperiencePhoto(id: entry.id) }
                     HStack {
                         Text(entry.author).font(.subheadline.weight(.semibold))

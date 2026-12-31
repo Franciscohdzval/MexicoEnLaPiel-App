@@ -281,6 +281,12 @@ def experience_json(db, row):
             "has_photo": bool(row["image"]), "status": row["status"], "created": row["created"]}
 
 
+def origin_json(db, row):
+    item = dict(row)
+    item.update(rating=None, image=None)
+    return dict(experience_json(db, item), is_origin=True)
+
+
 def rating_summaries(db, viewer_id):
     # A member contributes at most one vote per element and per mapped location.
     # Only approved experiences on published elements enter public scores.
@@ -340,7 +346,43 @@ def shared_experience_routes(db, env, method, path, body, viewer):
                           "AND e.user_id NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) "
                           "AND COALESCE(p.user_id,'') NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?)",
                           (viewer["id"] if viewer else "", viewer["id"] if viewer else "")).fetchall()
-        return 200, {"locations": [{"post_id": r["post_id"], "location": json.loads(r["location"])} for r in rows]}
+        origins = db.execute("SELECT o.post_id,o.location FROM origin_proposals o JOIN posts p ON p.id=o.post_id "
+                             "WHERE o.status='published' AND p.status='published' AND o.user_id NOT IN "
+                             "(SELECT blocked_id FROM blocks WHERE user_id=?) AND COALESCE(p.user_id,'') NOT IN "
+                             "(SELECT blocked_id FROM blocks WHERE user_id=?)",
+                             (viewer["id"] if viewer else "", viewer["id"] if viewer else "")).fetchall()
+        return 200, {"locations": [{"post_id": r["post_id"], "location": json.loads(r["location"])}
+                                  for r in list(rows) + list(origins)]}
+    origin_match = re.fullmatch(r"/v1/posts/([^/]+)/origins", path)
+    if origin_match and method == "POST":
+        user = authenticated(db, env)
+        post_id = origin_match.group(1)
+        post = db.execute("SELECT * FROM posts WHERE id=? AND status='published'", (post_id,)).fetchone()
+        if not post:
+            raise APIError(404, "Publicación no disponible.")
+        if post["user_id"] and db.execute("SELECT 1 FROM blocks WHERE user_id=? AND blocked_id=?",
+                                         (user["id"], post["user_id"])).fetchone():
+            raise APIError(404, "Publicación no disponible.")
+        kind = (next((kind for i, kind, *_ in CATALOG if i == post_id), None)
+                if post["builtin"] else json.loads(post["payload"]).get("kind"))
+        if kind not in ("recipe", "drink"):
+            raise APIError(400, "Solo los platillos y bebidas admiten otros orígenes.")
+        location = experience_location(body.get("location"))
+        if not location:
+            raise APIError(400, "Selecciona la ubicación del origen.")
+        message = require_text(body.get("message", ""), 2000)
+        key = (search_key(location["region"]), search_key(location["municipality"]))
+        for row in db.execute("SELECT location FROM origin_proposals WHERE post_id=? AND status IN ('pending','published')",
+                              (post_id,)).fetchall():
+            other = json.loads(row["location"])
+            if key == (search_key(other["region"]), search_key(other["municipality"])):
+                raise APIError(409, "Este origen ya fue propuesto.")
+        limit(db, "origin:" + user["id"], 15, 3600)
+        oid = uid()
+        db.execute("INSERT INTO origin_proposals(id,post_id,user_id,location,message,status,created) "
+                   "VALUES(?,?,?,?,?,'pending',?)", (oid, post_id, user["id"], json.dumps(location), message, int(time.time())))
+        row = db.execute("SELECT * FROM origin_proposals WHERE id=?", (oid,)).fetchone()
+        return 201, {"experience": origin_json(db, row)}
     match = re.fullmatch(r"/v1/posts/([^/]+)/experiences", path)
     if match and method in ("GET", "POST"):
         post_id = match.group(1)
@@ -355,7 +397,12 @@ def shared_experience_routes(db, env, method, path, body, viewer):
                               "(status='published' OR user_id=?) AND user_id NOT IN "
                               "(SELECT blocked_id FROM blocks WHERE user_id=?) ORDER BY created DESC LIMIT 100",
                               (post_id, viewer["id"] if viewer else "", viewer["id"] if viewer else "")).fetchall()
-            return 200, {"experiences": [experience_json(db, row) for row in rows]}
+            origins = db.execute("SELECT * FROM origin_proposals WHERE post_id=? AND "
+                                 "(status='published' OR user_id=?) AND user_id NOT IN "
+                                 "(SELECT blocked_id FROM blocks WHERE user_id=?) ORDER BY created DESC LIMIT 100",
+                                 (post_id, viewer["id"] if viewer else "", viewer["id"] if viewer else "")).fetchall()
+            return 200, {"experiences": [experience_json(db, row) for row in rows] +
+                                       [origin_json(db, row) for row in origins]}
         user = authenticated(db, env)
         if post["status"] != "published":
             raise APIError(409, "La publicación aún no está disponible.")
@@ -392,14 +439,18 @@ def shared_experience_routes(db, env, method, path, body, viewer):
     if path == "/v1/moderation/experiences" and method == "GET":
         moderator(db, env)
         rows = db.execute("SELECT * FROM shared_experiences WHERE status='pending' ORDER BY created LIMIT 100").fetchall()
-        return 200, {"experiences": [experience_json(db, row) for row in rows]}
+        origins = db.execute("SELECT * FROM origin_proposals WHERE status='pending' ORDER BY created LIMIT 100").fetchall()
+        return 200, {"experiences": [experience_json(db, row) for row in rows] +
+                                   [origin_json(db, row) for row in origins]}
     match = re.fullmatch(r"/v1/moderation/experiences/([^/]+)/decision", path)
     if match and method == "POST":
         moderator(db, env)
         decision = body.get("decision")
         if decision not in ("approve", "reject"):
             raise APIError(400, "Decisión inválida.")
-        changed = db.execute("UPDATE shared_experiences SET status=? WHERE id=? AND status='pending' RETURNING id",
+        origin = db.execute("SELECT id FROM origin_proposals WHERE id=?", (match.group(1),)).fetchone()
+        table = "origin_proposals" if origin else "shared_experiences"
+        changed = db.execute(f"UPDATE {table} SET status=? WHERE id=? AND status='pending' RETURNING id",
                              ("published" if decision == "approve" else "rejected", match.group(1))).fetchone()
         if not changed:
             raise APIError(409, "Esta experiencia ya fue revisada.")
@@ -423,7 +474,7 @@ def route(env, db):
     # All community data requires a valid session, including read-only feeds and images.
     requires_session = path.startswith("/v1/") and not path.startswith("/v1/auth/")
     viewer = authenticated(db, env, required=requires_session)
-    catalog_action = re.fullmatch(r"/v1/posts/([^/]+)/(like|comments|report|experiences)", path)
+    catalog_action = re.fullmatch(r"/v1/posts/([^/]+)/(like|comments|report|experiences|origins)", path)
     if catalog_action and method in ("GET", "POST", "PUT", "DELETE"):
         ensure_catalog_post(db, catalog_action.group(1))
     experience_response = shared_experience_routes(db, env, method, path, body, viewer)

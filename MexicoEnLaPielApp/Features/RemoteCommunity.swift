@@ -117,6 +117,7 @@ struct SharedExperience: Decodable, Identifiable {
     let has_photo: Bool
     let status: String
     let created: Int
+    let is_origin: Bool?
 }
 struct SharedLocation: Decodable {
     let post_id: String
@@ -531,6 +532,12 @@ final class RemoteCommunity: ObservableObject {
         }
         if let photo { body["photo"] = photo.base64EncodedString() }
         _ = try await json(ExperienceResponse.self, "/v1/posts/\(id)/experiences", method: "POST", body: body)
+    }
+
+    func proposeOrigin(_ id: String, location: CulturalPlace, message: String) async throws {
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(location))
+        _ = try await request("/v1/posts/\(id)/origins", method: "POST",
+                              body: ["location": encoded, "message": message])
     }
 
     func experienceImage(_ id: String) async throws -> Data {

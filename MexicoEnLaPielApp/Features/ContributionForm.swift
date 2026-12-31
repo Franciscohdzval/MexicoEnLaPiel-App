@@ -51,6 +51,7 @@ struct ContributionForm: View {
     @State private var duplicateCheckedKey = ""
     @State private var duplicateError: String?
     @State private var duplicateRetry = 0
+    @State private var originTarget: DuplicateMatch?
     @FocusState private var placeSearchFocused: Bool
     private enum OriginField: Hashable { case state, municipality }
     @FocusState private var originFocus: OriginField?
@@ -477,6 +478,9 @@ struct ContributionForm: View {
                     additionalLocations.append(location)
                 }
             }
+            .sheet(item: $originTarget) { target in
+                OriginProposalEditor(target: target)
+            }
             .task(id: duplicateSearchKey + "|" + String(duplicateRetry)) {
                 duplicateCheckedKey = ""
                 duplicateMatches = []
@@ -892,6 +896,7 @@ struct ContributionForm: View {
                                     "Abre una sugerencia si coincide con lo que quieres compartir.")
                         .font(.caption).foregroundStyle(.secondary)
                     ForEach(matches) { match in
+                        VStack(alignment: .leading, spacing: 8) {
                         Button {
                             onOpenExisting(match.id)
                             dismiss()
@@ -911,6 +916,16 @@ struct ContributionForm: View {
                             .background(AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 14))
                         }
                         .buttonStyle(.plain)
+                        if kind != .place && match.status == "published" {
+                            Button {
+                                originTarget = match
+                            } label: {
+                                Label("Proponer otro origen", systemImage: "map")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .padding(.leading, 12)
+                        }
+                        }
                     }
                 }
                 .padding(14)
@@ -1053,6 +1068,79 @@ struct ContributionForm: View {
     }
 }
 
+private struct OriginProposalEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    let target: DuplicateMatch
+    @State private var location: CulturalPlace?
+    @State private var explanation = ""
+    @State private var choosingLocation = false
+    @State private var sending = false
+    @State private var submitted = false
+    @State private var error: String?
+
+    private var valid: Bool {
+        location != nil && !explanation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        ContributionModeration.textIssue(in: [explanation]) == nil
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if submitted {
+                    Section {
+                        Label("Tu propuesta se envió a revisión.", systemImage: "checkmark.circle")
+                    }
+                } else {
+                    Section {
+                        Text(target.title).font(.headline)
+                        Text("Propón otro lugar de origen para este elemento existente. Si solo lo probaste allí, añade una experiencia a la publicación.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Section("Origen propuesto") {
+                        Button { choosingLocation = true } label: {
+                            Label(location?.displayName ?? "Elegir estado y municipio", systemImage: "mappin.and.ellipse")
+                        }
+                    }
+                    Section("Historia o fuente") {
+                        TextField("Explica por qué se considera un origen", text: $explanation, axis: .vertical)
+                            .lineLimit(4...8)
+                        ContributionModeration.textIssue(in: [explanation]).map { issue in
+                            Text(issue).font(.footnote).foregroundStyle(.red)
+                        }
+                    }
+                    if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+                }
+            }
+            .navigationTitle("Proponer otro origen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(submitted ? "Cerrar" : "Cancelar") { dismiss() }.disabled(sending)
+                }
+                if !submitted {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Enviar") { Task { await submit() } }.disabled(!valid || sending)
+                    }
+                }
+            }
+            .sheet(isPresented: $choosingLocation) {
+                AdditionalLocationEditor { location = $0 }
+            }
+            .interactiveDismissDisabled(sending)
+        }
+    }
+
+    private func submit() async {
+        guard let location, valid else { return }
+        sending = true
+        defer { sending = false }
+        do {
+            try await RemoteCommunity.shared.proposeOrigin(target.id, location: location, message: explanation)
+            submitted = true
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
 struct AdditionalLocationEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var region = ""
@@ -1060,29 +1148,50 @@ struct AdditionalLocationEditor: View {
     @State private var latitude: Double?
     @State private var longitude: Double?
     @State private var showingMapPicker = false
+    @State private var matches: [MKMapItem] = []
+    @State private var searching = false
+    @State private var searchFailed = false
 
     let onSave: (CulturalPlace) -> Void
 
     private var canSave: Bool {
-        latitude != nil && longitude != nil &&
-        (!region.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !municipality.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        latitude != nil && longitude != nil && !region.isEmpty &&
+        !municipality.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Nuevo sitio") {
-                    TextField("Estado", text: $region)
-                        .textInputAutocapitalization(.words)
+                Section("Ubicación") {
+                    Picker("Estado", selection: $region) {
+                        Text("Selecciona un estado").tag("")
+                        ForEach(MexicanStates.names, id: \.self) { state in
+                            Text(state).tag(state)
+                        }
+                    }
                     TextField("Municipio o comunidad", text: $municipality)
                         .textInputAutocapitalization(.words)
+                    if searching { ProgressView("Buscando ubicación…") }
+                    ForEach(Array(matches.enumerated()), id: \.offset) { _, item in
+                        Button {
+                            latitude = item.placemark.coordinate.latitude
+                            longitude = item.placemark.coordinate.longitude
+                            matches = []
+                        } label: {
+                            Label(item.name ?? municipality, systemImage: "mappin.and.ellipse")
+                        }
+                    }
+                    if searchFailed {
+                        Text("No se encontró el sitio. Puedes marcarlo en el mapa.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 Section {
                     Button { showingMapPicker = true } label: {
                         Label(latitude == nil ? "Marcar punto en el mapa" : "Punto marcado", systemImage: latitude == nil ? "mappin.and.ellipse" : "checkmark.circle.fill")
                     }
                 } footer: {
-                    Text("Cada sitio necesita su propio marcador para aparecer correctamente en el mapa.")
+                    Text("Selecciona un resultado o marca el punto en el mapa para ubicar la experiencia.")
                 }
             }
             .scrollContentBackground(.hidden)
@@ -1111,6 +1220,39 @@ struct AdditionalLocationEditor: View {
             }
             .sheet(isPresented: $showingMapPicker) {
                 MapLocationPicker(latitude: $latitude, longitude: $longitude)
+            }
+            .onChange(of: region) { _, _ in
+                latitude = nil
+                longitude = nil
+            }
+            .onChange(of: municipality) { _, _ in
+                latitude = nil
+                longitude = nil
+            }
+            .task(id: region + "|" + municipality) {
+                matches = []
+                searching = false
+                searchFailed = false
+                let query = municipality.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !region.isEmpty, query.count >= 2 else { return }
+                do {
+                    try await Task.sleep(nanoseconds: 300_000_000)
+                    try Task.checkCancellation()
+                    searching = true
+                    let request = MKLocalSearch.Request()
+                    request.naturalLanguageQuery = "\(query), \(region), México"
+                    request.resultTypes = .address
+                    let response = try await MKLocalSearch(request: request).start()
+                    try Task.checkCancellation()
+                    matches = Array(response.mapItems.filter {
+                        $0.placemark.countryCode == "MX" &&
+                        MexicanStates.state(in: $0.placemark.administrativeArea ?? "") == region
+                    }.prefix(5))
+                    searchFailed = matches.isEmpty
+                } catch {
+                    if !Task.isCancelled { searchFailed = true }
+                }
+                if !Task.isCancelled { searching = false }
             }
         }
         .tint(AppColors.verde)

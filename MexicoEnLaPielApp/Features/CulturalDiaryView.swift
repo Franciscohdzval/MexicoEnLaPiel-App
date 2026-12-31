@@ -7,6 +7,7 @@ struct CulturalMemory: Identifiable, Codable, Hashable {
     var kindRawValue: String
     var location: String
     var locationID: String? = nil
+    var recordedPlace: CulturalPlace? = nil
     var rating: Int
     var note: String
     var loggedAt: Date
@@ -51,6 +52,8 @@ struct ExperienceRatingSheet: View {
     @State private var note = ""
     @State private var selectedState = ""
     @State private var selectedLocationID = ""
+    @State private var recordedPlace: CulturalPlace?
+    @State private var choosingNewPlace = false
     @State private var shareWithCommunity = false
     @State private var saving = false
     @State private var sharingError: String?
@@ -61,11 +64,13 @@ struct ExperienceRatingSheet: View {
     }
 
     private var effectiveLocation: String {
+        if let recordedPlace { return recordedPlace.displayName }
         if post.hasBroadCoverage { return selectedState }
         return locationOverride ?? chosenLocation?.displayName ?? post.location
     }
 
     private var resolvedLocationID: String? {
+        if let recordedPlace { return recordedPlace.id }
         if post.hasBroadCoverage {
             return selectedState.isEmpty ? nil : "state:\(selectedState)"
         }
@@ -93,19 +98,12 @@ struct ExperienceRatingSheet: View {
                     }
                     .padding(.top, 14)
 
-                    if post.hasBroadCoverage {
-                        Picker("Estado de la experiencia", selection: $selectedState) {
-                            Text("Selecciona un estado").tag("")
-                            ForEach(post.coverageStates, id: \.self) { state in
-                                Text(state).tag(state)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .padding(15)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16))
-                    } else if locationOverride == nil && post.mapLocations.count > 1 {
-                        Picker("Ubicación", selection: $selectedLocationID) {
+                    if !post.hasBroadCoverage && locationOverride == nil && post.mapLocations.count > 1 {
+                        Picker("Ubicación conocida", selection: Binding(
+                            get: { selectedLocationID },
+                            set: { selectedLocationID = $0; recordedPlace = nil }
+                        )) {
+                            Text("Selecciona una ubicación").tag("")
                             ForEach(post.mapLocations) { place in
                                 Text(place.displayName).tag(place.id)
                             }
@@ -114,6 +112,28 @@ struct ExperienceRatingSheet: View {
                         .padding(15)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 16))
+                    }
+
+                    if post.kind != .place {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("¿Dónde lo probaste?")
+                                .font(.headline).foregroundStyle(AppColors.tinta)
+                            Text("Elige el lugar donde lo probaste, aunque sea distinto de su origen.")
+                                .font(.footnote).foregroundStyle(AppColors.tinta.opacity(0.58))
+                            Button { choosingNewPlace = true } label: {
+                                Label(recordedPlace?.displayName ?? "Añadir otra ubicación", systemImage: "mappin.and.ellipse")
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            if recordedPlace != nil {
+                                Button("Quitar ubicación añadida", role: .destructive) {
+                                    recordedPlace = nil
+                                    if post.hasBroadCoverage { selectedState = "" }
+                                }.font(.footnote)
+                            }
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18))
                     }
 
                     HStack(spacing: 13) {
@@ -205,8 +225,15 @@ struct ExperienceRatingSheet: View {
             .onAppear {
                 rating = existing?.rating ?? 5
                 note = existing?.note ?? ""
-                selectedLocationID = locationID ?? existing?.locationID ?? post.mapLocations.first?.id ?? ""
+                selectedLocationID = locationID ?? existing?.locationID ?? ""
                 selectedState = MexicanStates.state(in: locationOverride ?? existing?.location ?? "") ?? ""
+                recordedPlace = existing?.recordedPlace
+            }
+            .sheet(isPresented: $choosingNewPlace) {
+                AdditionalLocationEditor { place in
+                    recordedPlace = place
+                    if post.hasBroadCoverage { selectedState = place.region }
+                }
             }
         }
         .tint(AppColors.verde)
@@ -232,7 +259,7 @@ struct ExperienceRatingSheet: View {
             let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
             if let issue = ContributionModeration.textIssue(in: [text]) { sharingError = issue; return }
             let message = post.hasBroadCoverage ? ["Estado: \(selectedState)", text].filter { !$0.isEmpty }.joined(separator: " · ") : text
-            let publicLocation = chosenLocation.flatMap { $0.isApproximateCoverage ? nil : $0 }
+            let publicLocation = recordedPlace ?? chosenLocation.flatMap { $0.isApproximateCoverage ? nil : $0 }
             do {
                 try await RemoteCommunity.shared.addExperience(post.id, message: message, rating: rating,
                                                                location: post.kind == .place ? nil : publicLocation, photo: nil)
@@ -254,6 +281,7 @@ struct ExperienceRatingSheet: View {
             kindRawValue: post.kind.rawValue,
             location: effectiveLocation,
             locationID: resolvedLocationID,
+            recordedPlace: recordedPlace,
             rating: rating,
             note: note.trimmingCharacters(in: .whitespacesAndNewlines),
             loggedAt: .now

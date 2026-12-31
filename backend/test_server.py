@@ -245,6 +245,58 @@ class CommunityTests(unittest.TestCase):
         self.assertEqual(self.call("GET", "/v1/experiences/locations", token=reader)[1]["locations"][0]["post_id"], "mole-poblano")
         self.assertEqual(self.call("POST", path, {"photo": photo}, author)[0], 201)
 
+    def test_tasting_in_another_state_keeps_the_same_catalog_item(self):
+        admin, admin_id = self.register(1)
+        author, _ = self.register(2)
+        with closing(server.connect()) as db, db:
+            db.execute("INSERT INTO moderators(user_id) VALUES(?)", (admin_id,))
+        path = "/v1/posts/caldo-tlalpeno/experiences"
+        locations = [
+            {"municipality": "Tlalpan", "region": "Ciudad de México", "latitude": 19.29, "longitude": -99.17},
+            {"municipality": "Puebla", "region": "Puebla", "latitude": 19.04, "longitude": -98.20},
+        ]
+        for location in locations:
+            status, response = self.call("POST", path, {"rating": 5, "location": location}, author)
+            self.assertEqual(status, 201, response)
+            eid = response["experience"]["id"]
+            self.assertEqual(self.call("POST", f"/v1/moderation/experiences/{eid}/decision",
+                                       {"decision": "approve"}, admin)[0], 200)
+        status, response = self.call("GET", "/v1/experiences/locations", token=author)
+        self.assertEqual(status, 200)
+        self.assertEqual({row["location"]["region"] for row in response["locations"]
+                          if row["post_id"] == "caldo-tlalpeno"}, {"Ciudad de México", "Puebla"})
+        with closing(server.connect()) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) AS n FROM posts WHERE id=?",
+                                        ("caldo-tlalpeno",)).fetchone()["n"], 1)
+
+    def test_origin_proposals_are_moderated_separately_from_tastings(self):
+        admin, admin_id = self.register(1)
+        author, _ = self.register(2)
+        reader, _ = self.register(3)
+        with closing(server.connect()) as db, db:
+            db.execute("INSERT INTO moderators(user_id) VALUES(?)", (admin_id,))
+        location = {"municipality": "Puebla", "region": "Puebla", "latitude": 19.04, "longitude": -98.20}
+        path = "/v1/posts/caldo-tlalpeno/origins"
+        self.assertEqual(self.call("POST", path, {"location": location, "message": "Historia regional"})[0], 401)
+        self.assertEqual(self.call("POST", "/v1/posts/bacalar/origins",
+                                   {"location": location, "message": "Historia regional"}, author)[0], 400)
+        status, response = self.call("POST", path, {"location": location, "message": "Tradición familiar"}, author)
+        self.assertEqual(status, 201, response)
+        self.assertTrue(response["experience"]["is_origin"])
+        oid = response["experience"]["id"]
+        self.assertEqual(self.call("POST", path, {"location": location, "message": "Otra fuente"}, author)[0], 409)
+        self.assertEqual(self.call("GET", "/v1/posts/caldo-tlalpeno/experiences", token=reader)[1]["experiences"], [])
+        self.assertEqual(self.call("GET", "/v1/experiences/locations", token=reader)[1]["locations"], [])
+        self.assertEqual(self.call("POST", f"/v1/moderation/experiences/{oid}/decision",
+                                   {"decision": "approve"}, reader)[0], 403)
+        self.assertEqual(self.call("POST", f"/v1/moderation/experiences/{oid}/decision",
+                                   {"decision": "approve"}, admin)[0], 200)
+        entries = self.call("GET", "/v1/posts/caldo-tlalpeno/experiences", token=reader)[1]["experiences"]
+        self.assertTrue(entries[0]["is_origin"])
+        self.assertIsNone(entries[0]["rating"])
+        self.assertEqual(self.call("GET", "/v1/experiences/locations", token=reader)[1]["locations"][0]["post_id"],
+                         "caldo-tlalpeno")
+
     def test_community_reads_require_a_session(self):
         token, _ = self.register(1)
         for path in ("/v1/posts", "/v1/engagement", "/v1/experiences/locations",
