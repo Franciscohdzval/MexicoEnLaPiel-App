@@ -332,7 +332,9 @@ def route(env, db):
                 raise ValueError()
         except (ValueError, UnicodeDecodeError):
             raise APIError(400, "JSON inválido.")
-    viewer = authenticated(db, env, required=False)
+    # All community data requires a valid session, including read-only feeds and images.
+    requires_session = path.startswith("/v1/") and not path.startswith("/v1/auth/")
+    viewer = authenticated(db, env, required=requires_session)
     experience_response = shared_experience_routes(db, env, method, path, body, viewer)
     if experience_response is not None:
         return experience_response

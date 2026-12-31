@@ -152,10 +152,16 @@ private struct CommentResponse: Decodable {
     let comments: [Item]
 }
 
+enum CommunitySessionState: String {
+    case checking, signedOut, signedIn, unavailable
+}
+
 @MainActor
 final class RemoteCommunity: ObservableObject {
     static let shared = RemoteCommunity()
     @Published private(set) var user: RemoteUser?
+    @Published private(set) var sessionState: CommunitySessionState = .checking
+    private var checkingSession = false
     @Published private(set) var posts: [FeedPost] = []
     @Published private(set) var sharedLocations: [SharedLocation] = []
     @Published private(set) var counts: [String: Int] = [:]
@@ -196,8 +202,8 @@ final class RemoteCommunity: ObservableObject {
         isConnected = false
     }
 
-    private func failure(_ text: String) -> NSError {
-        NSError(domain: "MexicoCommunity", code: 1, userInfo: [NSLocalizedDescriptionKey: text])
+    private func failure(_ text: String, code: Int = 1) -> NSError {
+        NSError(domain: "MexicoCommunity", code: code, userInfo: [NSLocalizedDescriptionKey: text])
     }
 
     private func request(_ path: String, method: String = "GET", body: [String: Any]? = nil, query: [URLQueryItem] = [], timeout: TimeInterval = 20) async throws -> Data {
@@ -209,7 +215,8 @@ final class RemoteCommunity: ObservableObject {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.timeoutInterval = timeout
-        if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        let requestToken = token
+        if let requestToken { req.setValue("Bearer " + requestToken, forHTTPHeaderField: "Authorization") }
         if let body {
             req.httpBody = try JSONSerialization.data(withJSONObject: body)
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -228,8 +235,11 @@ final class RemoteCommunity: ObservableObject {
         }
         guard let http = response as? HTTPURLResponse else { throw failure("Respuesta inválida.") }
         guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401, let requestToken, token == requestToken, !path.hasPrefix("/v1/auth/") {
+                expireSession()
+            }
             let message = (try? JSONDecoder().decode(APIErrorResponse.self, from: data).error) ?? "No se pudo completar la solicitud."
-            throw failure(message)
+            throw failure(message, code: http.statusCode)
         }
         return data
     }
@@ -267,26 +277,51 @@ final class RemoteCommunity: ObservableObject {
     }
 
     func start() async {
-        if token != nil {
-            do {
-                let response = try await json(MeResponse.self, "/v1/me")
-                user = response.user
-            } catch {
-                // Keep the token during network outages. An explicit sign-out clears it.
+        guard !checkingSession else { return }
+        guard let currentToken = token else {
+            user = nil
+            sessionState = .signedOut
+            return
+        }
+        checkingSession = true
+        defer { checkingSession = false }
+        if user == nil { sessionState = .checking }
+        do {
+            let response = try await json(MeResponse.self, "/v1/me")
+            guard token == currentToken else { return }
+            prepareLocalState(for: response.user.id)
+            user = response.user
+            applyProfile(response.user)
+            sessionState = .signedIn
+            await refresh()
+        } catch {
+            guard token == currentToken else { return }
+            user = nil
+            let nsError = error as NSError
+            if nsError.domain == "MexicoCommunity" && nsError.code == 401 {
+                token = nil
+                SessionKeychain.write(nil)
+                sessionState = .signedOut
+            } else {
+                // A network outage leaves the stored session available for retry.
+                sessionState = .unavailable
                 connectionMessage = error.localizedDescription
             }
         }
-        await refresh()
     }
 
     func refresh() async {
+        guard let currentToken = token, sessionState == .signedIn else { return }
         do {
             let remote = try await json(PostsResponse.self, "/v1/posts")
             let engagement = try await json(EngagementResponse.self, "/v1/engagement")
+            guard token == currentToken else { return }
             let ids = Set(remote.posts.map(\.id))
             images = images.filter { ids.contains($0.key) }
             posts = remote.posts.map { FeedPost(remote: $0, image: images[$0.id]) }
-            sharedLocations = (try? await json(SharedLocationsResponse.self, "/v1/experiences/locations").locations) ?? []
+            let locations = (try? await json(SharedLocationsResponse.self, "/v1/experiences/locations").locations) ?? []
+            guard token == currentToken else { return }
+            sharedLocations = locations
             counts = engagement.counts
             liked = Set(engagement.liked)
             isConnected = true
@@ -302,6 +337,7 @@ final class RemoteCommunity: ObservableObject {
                     for await (id, data) in group { if let data { result[id] = data } }
                     return result
                 }
+                guard token == currentToken else { return }
                 images.merge(downloads) { _, new in new }
                 if !downloads.isEmpty {
                     posts = remote.posts.map { FeedPost(remote: $0, image: images[$0.id]) }
@@ -318,11 +354,14 @@ final class RemoteCommunity: ObservableObject {
         if let name, let handle { body["name"] = name; body["handle"] = handle }
         let response = try await json(AuthResponse.self, name == nil ? "/v1/auth/login" : "/v1/auth/register",
                                       method: "POST", body: body)
+        let defaults = UserDefaults.standard
+        prepareLocalState(for: response.user.id)
+        posts = []; sharedLocations = []; counts = [:]; liked = []; images = [:]
         token = response.token
         SessionKeychain.write(token)
         user = response.user
+        sessionState = .signedIn
         applyProfile(response.user)
-        let defaults = UserDefaults.standard
         let localJournal = CulturalJournalStore.entries(from: defaults.data(forKey: "userProfile.culturalJournal.v1") ?? Data())
         let remoteJournal = CulturalJournalStore.entries(from: Data(base64Encoded: response.state?["journal"] ?? "") ?? Data())
         let merged = localJournal.reduce(remoteJournal) { CulturalJournalStore.upserting($1, into: $0) }
@@ -526,14 +565,65 @@ final class RemoteCommunity: ObservableObject {
         } else {
             _ = try? await request("/v1/auth/logout", method: "POST")
         }
-        clearSession()
-        await refresh()
+        clearSession(archive: !delete)
     }
 
-    private func clearSession() {
+    private let localStateKeys = ["userProfile.culturalJournal.v1", "saved.postIDs.v1",
+                                  "userProfile.avatar", "community.comments.v1"]
+
+    private func expireSession() {
         stateTask?.cancel()
         token = nil
         user = nil
+        SessionKeychain.write(nil)
+        sessionState = .signedOut
+        posts = []; sharedLocations = []; counts = [:]; liked = []; images = [:]
+    }
+
+    private func prepareLocalState(for id: String) {
+        let defaults = UserDefaults.standard
+        let previousID = defaults.string(forKey: "userProfile.id") ?? ""
+        guard previousID != id else { return }
+        if !previousID.isEmpty { parkLocalState(for: previousID) }
+        if !previousID.isEmpty || defaults.data(forKey: accountCacheKey(id)) != nil {
+            clearLocalState()
+        }
+        restoreLocalState(for: id)
+    }
+
+    private func accountCacheKey(_ id: String) -> String { "community.accountCache." + id }
+
+    private func parkLocalState(for id: String) {
+        let defaults = UserDefaults.standard
+        var data: [String: Data] = [:]
+        for key in localStateKeys { data[key] = defaults.data(forKey: key) }
+        if let encoded = try? JSONEncoder().encode(data) {
+            defaults.set(encoded, forKey: accountCacheKey(id))
+        }
+    }
+
+    private func restoreLocalState(for id: String) {
+        let defaults = UserDefaults.standard
+        guard let encoded = defaults.data(forKey: accountCacheKey(id)),
+              let data = try? JSONDecoder().decode([String: Data].self, from: encoded) else { return }
+        for key in localStateKeys { defaults.removeObject(forKey: key) }
+        for (key, value) in data where localStateKeys.contains(key) { defaults.set(value, forKey: key) }
+    }
+
+    private func clearLocalState() {
+        for key in localStateKeys { UserDefaults.standard.removeObject(forKey: key) }
+    }
+
+    private func clearSession(archive: Bool = true) {
+        let previousID = UserDefaults.standard.string(forKey: "userProfile.id") ?? ""
+        if !previousID.isEmpty {
+            if archive { parkLocalState(for: previousID) }
+            else { UserDefaults.standard.removeObject(forKey: accountCacheKey(previousID)) }
+        }
+        stateTask?.cancel()
+        token = nil
+        user = nil
+        sessionState = .signedOut
         SessionKeychain.write(nil)
         let d = UserDefaults.standard
         for key in ["name", "id", "handle", "bio", "city", "website", "email"] { d.removeObject(forKey: "userProfile." + key) }

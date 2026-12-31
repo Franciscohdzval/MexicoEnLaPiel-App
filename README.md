@@ -52,3 +52,7 @@ See [Oracle Free Tier and Render migration](docs/oracle-render.md).
 Open a dish or drink and choose **Compartir una experiencia** to add up to four photos, a rating, a note, or a mapped location. Each submission is reviewed separately. Approved locations appear on the existing entry's map, and approved photos and notes appear in its community gallery. Tourist places retain one fixed location.
 
 The moderator can review these submissions under **Perfil → Cuenta → Administración → Revisar experiencias y fotos**. Deploy the updated backend files and restart the WSGI site before testing against Alwaysdata. The existing startup schema initialization creates the new table without removing existing data.
+
+### Acceso a la comunidad
+
+La app solicita iniciar sesión o crear una cuenta antes de mostrar el contenido. La API exige una sesión válida para consultar y publicar contenido comunitario. Si la sesión caduca, se solicita iniciar sesión de nuevo. Si el servidor no está disponible, la app ofrece reintentar la verificación.

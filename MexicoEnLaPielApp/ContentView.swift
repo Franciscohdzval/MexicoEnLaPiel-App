@@ -85,14 +85,38 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if isLocallyLocked {
-                LocalUnlockView {
-                    signedOut = false
-                    isLocallyLocked = false
-                    openNotificationPost()
+            switch community.sessionState {
+            case .checking:
+                ProgressView("Comprobando tu sesión…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { PremiumPageBackground() }
+            case .signedOut:
+                NavigationStack {
+                    RemoteAccountView(onAuthenticated: {})
                 }
-            } else {
-                unlockedContent
+            case .unavailable:
+                VStack(spacing: 16) {
+                    Image(systemName: "wifi.exclamationmark").font(.largeTitle)
+                    Text("No pudimos verificar tu sesión").font(.title2.weight(.semibold))
+                    Text("Conéctate a internet para acceder a la comunidad.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    Button("Reintentar") { Task { await community.start() } }
+                        .buttonStyle(.borderedProminent)
+                }
+                .multilineTextAlignment(.center)
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { PremiumPageBackground() }
+            case .signedIn:
+                if isLocallyLocked {
+                    LocalUnlockView {
+                        signedOut = false
+                        isLocallyLocked = false
+                        openNotificationPost()
+                    }
+                } else {
+                    unlockedContent
+                }
             }
         }
         .task { await community.start() }
@@ -110,8 +134,9 @@ struct ContentView: View {
                 profileImportFailed = true
             }
         }
-        .task(id: posts.flatMap { [$0.id] + $0.mapLocations.map(\.id) }.joined(separator: "|")) {
-            nearbyAlerts.configure(posts: posts)
+        .task(id: community.sessionState.rawValue + posts.flatMap { [$0.id] + $0.mapLocations.map(\.id) }.joined(separator: "|")) {
+            if community.sessionState == .signedIn { nearbyAlerts.configure(posts: posts) }
+            else { nearbyAlerts.stop() }
         }
         .onChange(of: nearbyAlerts.openPostID) { _, _ in
             if !isLocallyLocked { openNotificationPost() }
@@ -139,7 +164,7 @@ struct ContentView: View {
             if phase == .active {
                 Task {
                     await nearbyAlerts.refreshPermissions()
-                    await community.refresh()
+                    await community.start()
                 }
             }
             if phase == .background && LocalPasswordStore.isConfigured {

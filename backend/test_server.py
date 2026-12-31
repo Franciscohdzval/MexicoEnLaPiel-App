@@ -100,14 +100,16 @@ class CommunityTests(unittest.TestCase):
 
     def test_public_partial_catalog_lookup(self):
         token, _ = self.register(1)
-        status, response = self.call("GET", "/v1/posts/similar?kind=recipe&title=Mole")
+        query_mole = "/v1/posts/similar?kind=recipe&title=Mole"
+        self.assertEqual(self.call("GET", query_mole)[0], 401)
+        status, response = self.call("GET", query_mole, token=token)
         self.assertEqual(status, 200)
         self.assertEqual(response["matches"][0]["id"], "mole-poblano")
         self.assertFalse(response["matches"][0]["exact"])
         body = dict(self.post_body(), kind="recipe", title="Quesadillas de pollo", preparation="Cocinar.")
         self.assertEqual(self.call("POST", "/v1/posts", body, token)[0], 201)
         query = "/v1/posts/similar?kind=recipe&title=Quesadillas"
-        self.assertEqual(self.call("GET", query)[1]["matches"], [])
+        self.assertEqual(self.call("GET", query)[0], 401)
         self.assertTrue(self.call("GET", query, token=token)[1]["matches"])
 
     def test_duplicate_places_are_scoped_to_city(self):
@@ -145,7 +147,7 @@ class CommunityTests(unittest.TestCase):
         self.assertEqual(len(self.call("GET", path, token=author)[1]["experiences"]), 1)
         self.assertEqual(self.call("GET", f"/v1/experiences/{eid}/image", token=reader)[0], 404)
         self.assertEqual(self.call("GET", f"/v1/experiences/{eid}/image", token=admin)[0], 200)
-        self.assertEqual(self.call("GET", "/v1/experiences/locations")[1]["locations"], [])
+        self.assertEqual(self.call("GET", "/v1/experiences/locations", token=reader)[1]["locations"], [])
         self.assertEqual(self.call("GET", "/v1/moderation/experiences", token=reader)[0], 403)
         decision = f"/v1/moderation/experiences/{eid}/decision"
         self.assertEqual(self.call("POST", decision, {"decision": "approve"}, reader)[0], 403)
@@ -153,8 +155,17 @@ class CommunityTests(unittest.TestCase):
         self.assertEqual(self.call("POST", decision, {"decision": "reject"}, admin)[0], 409)
         self.assertEqual(len(self.call("GET", path, token=reader)[1]["experiences"]), 1)
         self.assertEqual(self.call("GET", f"/v1/experiences/{eid}/image", token=reader)[0], 200)
-        self.assertEqual(self.call("GET", "/v1/experiences/locations")[1]["locations"][0]["post_id"], "mole-poblano")
+        self.assertEqual(self.call("GET", "/v1/experiences/locations", token=reader)[1]["locations"][0]["post_id"], "mole-poblano")
         self.assertEqual(self.call("POST", path, {"photo": photo}, author)[0], 201)
+
+    def test_community_reads_require_a_session(self):
+        token, _ = self.register(1)
+        for path in ("/v1/posts", "/v1/engagement", "/v1/experiences/locations",
+                     "/v1/posts/mole-poblano/experiences", "/v1/posts/mole-poblano/comments",
+                     "/v1/posts/similar?kind=recipe&title=Mole", "/v1/users"):
+            self.assertEqual(self.call("GET", path)[0], 401, path)
+            self.assertNotEqual(self.call("GET", path, token=token)[0], 401, path)
+        self.assertEqual(self.call("GET", "/health")[0], 200)
 
     def test_auth_and_private_state(self):
         token, _ = self.register(1)
@@ -184,7 +195,7 @@ class CommunityTests(unittest.TestCase):
         self.assertEqual(self.call("PUT", f"/v1/posts/{post_id}/like", token=reader)[0], 200)
         self.assertEqual(self.call("GET", "/v1/engagement", token=reader)[1]["counts"][post_id], 1)
         self.assertEqual(self.call("POST", f"/v1/posts/{post_id}/comments", {"message": "Muy interesante"}, reader)[0], 201)
-        comments = self.call("GET", f"/v1/posts/{post_id}/comments")[1]["comments"]
+        comments = self.call("GET", f"/v1/posts/{post_id}/comments", token=reader)[1]["comments"]
         self.assertEqual(len(comments), 1)
         self.assertEqual(self.call("POST", f"/v1/comments/{comments[0]['id']}/report", {"reason": "Revisar"}, owner)[0], 201)
         self.assertEqual(self.call("POST", f"/v1/posts/{post_id}/report", {"reason": "Revisar"}, reader)[0], 201)
@@ -237,7 +248,7 @@ class CommunityTests(unittest.TestCase):
         self.assertNotEqual(admin("sponsor", post_id, "--url", "https://example.com").returncode, 0)
         self.assertEqual(admin("approve", post_id).returncode, 0)
         self.assertEqual(admin("sponsor", post_id, "--url", "https://example.com").returncode, 0)
-        post = self.call("GET", "/v1/posts")[1]["posts"][0]
+        post = self.call("GET", "/v1/posts", token=token)[1]["posts"][0]
         self.assertTrue(post["sponsored"])
         self.assertEqual(post["sponsor_url"], "https://example.com")
         self.assertEqual(admin("unsponsor", post_id).returncode, 0)
