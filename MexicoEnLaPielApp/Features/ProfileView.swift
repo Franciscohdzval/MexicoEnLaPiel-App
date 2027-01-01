@@ -14,7 +14,6 @@ struct ProfileView: View {
     @AppStorage("userProfile.email") private var savedEmail = ""
     @AppStorage("userProfile.avatar") private var savedAvatar = Data()
     @AppStorage("userProfile.avatarPreset") private var savedPreset = "mapache"
-    @AppStorage("appearance.darkMode") private var isDarkAppearance = true
     @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
 
     @State private var name = ""
@@ -217,28 +216,6 @@ struct ProfileView: View {
                             }
                         }
                     }
-
-                    Toggle(isOn: $isDarkAppearance) {
-                        HStack(spacing: 12) {
-                            Image(systemName: isDarkAppearance ? "moon.stars.fill" : "sun.max.fill")
-                                .font(.system(size: 16, weight: .medium))
-                                .foregroundStyle(AppColors.oro)
-                                .frame(width: 38, height: 38)
-                                .background(AppColors.oro.opacity(0.1), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Apariencia oscura")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(AppColors.tinta)
-                                Text("Una experiencia nocturna y elegante")
-                                    .font(.caption)
-                                    .foregroundStyle(AppColors.tinta.opacity(0.56))
-                            }
-                        }
-                    }
-                    .tint(AppColors.verde)
-                    .padding(15)
-                    .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(AppColors.linea.opacity(0.52), lineWidth: 1))
 
                     VStack(alignment: .leading, spacing: 12) {
                         fieldLabel("Nombre", note: "Obligatorio")
@@ -581,7 +558,7 @@ struct ProfileTabView: View {
                         Image(systemName: "gearshape")
                             .font(.system(size: 17, weight: .semibold))
                     }
-                    .accessibilityLabel("Cuenta y notificaciones")
+                    .accessibilityLabel("Configuración")
                 }
             }
             .sheet(item: $sharingProfile) { profile in

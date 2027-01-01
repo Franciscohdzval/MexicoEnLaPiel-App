@@ -151,6 +151,121 @@ struct LocalPasswordSettings: View {
     }
 }
 
+enum AppAppearance: String, CaseIterable, Identifiable {
+    case light, dark, system
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .light: return "Claro"
+        case .dark: return "Oscuro"
+        case .system: return "Sistema"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .light: return "sun.max"
+        case .dark: return "moon.stars"
+        case .system: return "circle.lefthalf.filled"
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .light: return .light
+        case .dark: return .dark
+        case .system: return nil
+        }
+    }
+
+    static func resolve(_ value: String, legacyDark: Bool) -> Self {
+        Self(rawValue: value) ?? (legacyDark ? .dark : .light)
+    }
+}
+
+private struct AppearanceSettings: View {
+    @AppStorage("appearance.mode") private var mode = ""
+    @AppStorage("appearance.darkMode") private var legacyDark = true
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var selected: AppAppearance {
+        AppAppearance.resolve(mode, legacyDark: legacyDark)
+    }
+
+    var body: some View {
+        Section {
+            if dynamicTypeSize.isAccessibilitySize {
+                ForEach(AppAppearance.allCases) { option in
+                    Button { mode = option.rawValue } label: {
+                        HStack {
+                            Label(option.title, systemImage: option.symbol)
+                            Spacer()
+                            if selected == option { Image(systemName: "checkmark") }
+                        }
+                    }
+                    .accessibilityAddTraits(selected == option ? .isSelected : [])
+                }
+            } else {
+                HStack(spacing: 8) {
+                    ForEach(AppAppearance.allCases) { option in
+                        Button { mode = option.rawValue } label: {
+                            VStack(spacing: 8) {
+                                preview(option)
+                                Label(option.title, systemImage: option.symbol)
+                                    .font(.caption.weight(.semibold))
+                                    .lineLimit(1)
+                                Image(systemName: selected == option ? "checkmark.circle.fill" : "circle")
+                                    .font(.caption)
+                                    .foregroundStyle(selected == option ? AppColors.verde : AppColors.linea)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(AppColors.superficieElevada, in: RoundedRectangle(cornerRadius: 16))
+                            .overlay(RoundedRectangle(cornerRadius: 16)
+                                .stroke(selected == option ? AppColors.verde : AppColors.linea.opacity(0.5), lineWidth: selected == option ? 2 : 1))
+                            .foregroundStyle(AppColors.tinta)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected == option ? .isSelected : [])
+                    }
+                }
+            }
+        } header: {
+            Text("Apariencia")
+        } footer: {
+            Text("Elige el aspecto de México en la Piel o sigue la apariencia de tu iPhone.")
+        }
+    }
+
+    private func preview(_ option: AppAppearance) -> some View {
+        let light = Color(red: 0.96, green: 0.94, blue: 0.90)
+        let dark = Color(red: 0.10, green: 0.10, blue: 0.13)
+        return GeometryReader { geometry in
+            ZStack {
+                RoundedRectangle(cornerRadius: 8).fill(option == .dark ? dark : light)
+                if option == .system {
+                    HStack(spacing: 0) {
+                        Color.clear
+                        dark
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    Capsule().fill(option == .dark ? .white.opacity(0.8) : AppColors.verde)
+                        .frame(width: geometry.size.width * 0.43, height: 3)
+                    Capsule().fill(option == .dark ? .white.opacity(0.35) : Color.black.opacity(0.22))
+                        .frame(width: geometry.size.width * 0.62, height: 3)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .padding(6)
+            }
+        }
+        .frame(width: 50, height: 34)
+        .accessibilityHidden(true)
+    }
+}
+
 struct AccountPreferencesView: View {
     @ObservedObject private var community = RemoteCommunity.shared
     @ObservedObject private var alerts = NearbyNotificationService.shared
@@ -162,6 +277,7 @@ struct AccountPreferencesView: View {
 
     var body: some View {
         Form {
+            AppearanceSettings()
             Section {
                 Toggle(isOn: Binding(
                     get: { alerts.enabled },
@@ -228,7 +344,7 @@ struct AccountPreferencesView: View {
             }
             Section("Información") { CommunityLegalLinks() }
         }
-        .navigationTitle("Cuenta y avisos")
+        .navigationTitle("Configuración")
         .sheet(isPresented: $showingPasswordSetup, onDismiss: {
             passwordConfigured = LocalPasswordStore.isConfigured
             if community.user != nil || passwordConfigured { confirmingSignOut = true }

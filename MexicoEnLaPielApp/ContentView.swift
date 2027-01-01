@@ -46,7 +46,12 @@ struct ContentView: View {
     @AppStorage("userProfile.id") private var profileID = ""
     @AppStorage("userProfile.handle") private var profileHandle = ""
     @AppStorage("userProfile.bio") private var profileBio = ""
-    @AppStorage("appearance.darkMode") private var isDarkAppearance = true
+    @AppStorage("appearance.mode") private var appearanceMode = ""
+    @AppStorage("appearance.darkMode") private var legacyDarkAppearance = true
+
+    private var appearance: AppAppearance {
+        AppAppearance.resolve(appearanceMode, legacyDark: legacyDarkAppearance)
+    }
 
     private var posts: [FeedPost] {
         let base = CulturalEntry.examples.map { FeedPost(entry: $0) } +
@@ -175,7 +180,7 @@ struct ContentView: View {
             }
         }
         .tint(AppColors.verde)
-        .preferredColorScheme(isDarkAppearance ? .dark : .light)
+        .preferredColorScheme(appearance.colorScheme)
     }
 
     private func signOut() {
@@ -202,7 +207,7 @@ struct ContentView: View {
     private var unlockedContent: some View {
         navigation
         .tint(AppColors.verde)
-        .preferredColorScheme(isDarkAppearance ? .dark : .light)
+        .preferredColorScheme(appearance.colorScheme)
         .onAppear {
             if let storedIDs = try? JSONDecoder().decode(Set<String>.self, from: savedPostsData) {
                 savedPostIDs = storedIDs
