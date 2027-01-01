@@ -189,14 +189,17 @@ def authenticated(db, env, required=True):
 
 def limit(db, key, maximum, seconds):
     now = int(time.time())
-    row = db.execute("SELECT * FROM attempts WHERE key=?", (key,)).fetchone()
-    if not row or now - row["since"] >= seconds:
-        db.execute("INSERT INTO attempts VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET count=excluded.count, since=excluded.since", (key, 1, now))
-        db.commit()
-        return
-    db.execute("UPDATE attempts SET count=count+1 WHERE key=?", (key,))
+    cutoff = now - seconds
+    # A single upsert keeps concurrent requests from resetting each other's counts.
+    if secrets.randbelow(100) == 0:
+        db.execute("DELETE FROM attempts WHERE since<?", (now - 86400,))
+    row = db.execute(
+        "INSERT INTO attempts(key,count,since) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET "
+        "count=CASE WHEN attempts.since<=? THEN 1 ELSE attempts.count+1 END, "
+        "since=CASE WHEN attempts.since<=? THEN excluded.since ELSE attempts.since END RETURNING count",
+        (key, now, cutoff, cutoff)).fetchone()
     db.commit()
-    if row["count"] >= maximum:
+    if row["count"] > maximum:
         raise APIError(429, "Demasiados intentos. Espera un momento.")
 
 
@@ -486,6 +489,94 @@ def shared_experience_routes(db, env, method, path, body, viewer):
     return None
 
 
+# Search only published community metadata. Editorial entries are bundled in the app.
+REGION_STATES = {
+    "north": "Baja California|Baja California Sur|Chihuahua|Coahuila|Durango|Nuevo León|Sinaloa|Sonora|Tamaulipas|Zacatecas",
+    "center": "Aguascalientes|Ciudad de México|Colima|Estado de México|Guanajuato|Hidalgo|Jalisco|Michoacán|Morelos|Nayarit|Puebla|Querétaro|San Luis Potosí|Tlaxcala",
+    "south": "Campeche|Chiapas|Guerrero|Oaxaca|Quintana Roo|Tabasco|Veracruz|Yucatán",
+}
+
+
+def discovery_matches(payload, mode, query):
+    from .duplicates import normalized
+    terms = normalized(query).split()
+    if not terms:
+        return False
+    if mode == "element":
+        text = " ".join([payload.get("title", "")] + payload.get("tags", []))
+    else:
+        fields = [payload.get("region", ""), payload.get("municipality", "")]
+        for location in payload.get("locations", []):
+            fields.extend([location.get("region", ""), location.get("municipality", "")])
+        regions = payload.get("macroregions", [])
+        for region in regions:
+            fields.extend(REGION_STATES.get(region, "").split("|"))
+            fields.append({"north": "Norte", "center": "Centro", "south": "Sur"}.get(region, ""))
+        if payload.get("nationwide"):
+            fields.extend(REGION_STATES.values())
+            fields.extend(["Todo México", "Norte", "Centro", "Sur"])
+        text = " ".join(fields)
+    words = normalized(text).split()
+    return all(any(word.startswith(term) for word in words) for term in terms)
+
+
+def discovery_search(db, env, viewer):
+    params = parse_qs(env.get("QUERY_STRING", ""))
+    query = clean(params.get("q", [""])[0], 120)
+    mode = params.get("mode", [""])[0]
+    if mode not in ("element", "destination") or not query:
+        raise APIError(400, "Búsqueda inválida.")
+    cursor = params.get("cursor", [""])[0]
+    before = None
+    if cursor:
+        try:
+            raw = base64.urlsafe_b64decode(cursor.encode()).decode()
+            stamp, post_id = json.loads(raw)
+            if type(stamp) is not int or not 0 <= stamp <= 2**63 - 1 or not isinstance(post_id, str) or len(post_id) > 150:
+                raise ValueError()
+            before = (stamp, post_id)
+        except (ValueError, TypeError, UnicodeError):
+            raise APIError(400, "Cursor inválido.")
+    viewer_id = viewer["id"] if viewer else ""
+    limit(db, "discovery:" + (viewer_id or env.get("REMOTE_ADDR", "unknown")), 180, 60)
+    extra_locations = {}
+    if mode == "destination":
+        for table in ("shared_experiences", "origin_proposals"):
+            for row in db.execute("SELECT post_id,location FROM " + table +
+                                  " WHERE status='published' AND location IS NOT NULL AND user_id NOT IN "
+                                  "(SELECT blocked_id FROM blocks WHERE user_id=?)", (viewer_id,)).fetchall():
+                extra_locations.setdefault(row["post_id"], []).append(json.loads(row["location"]))
+    found = []
+    while len(found) < 21:
+        condition = " AND (created<? OR (created=? AND id<?))" if before else ""
+        args = (viewer_id,) + ((before[0], before[0], before[1]) if before else ())
+        rows = db.execute("SELECT id,user_id,payload,status,created,sponsored,sponsor_url FROM posts "
+                          "WHERE builtin=0 AND status='published' AND COALESCE(user_id,'') NOT IN "
+                          "(SELECT blocked_id FROM blocks WHERE user_id=?)" + condition +
+                          " ORDER BY created DESC,id DESC LIMIT 200", args).fetchall()
+        if not rows:
+            break
+        for row in rows:
+            payload = json.loads(row["payload"])
+            if payload.get("kind") != "place" and row["id"] in extra_locations:
+                payload["locations"] = payload.get("locations", []) + extra_locations[row["id"]]
+            if discovery_matches(payload, mode, query):
+                result = dict(row)
+                result["payload"] = json.dumps(payload)
+                found.append(result)
+                if len(found) == 21:
+                    break
+        before = (rows[-1]["created"], rows[-1]["id"])
+        if len(rows) < 200:
+            break
+    page = found[:20]
+    next_cursor = None
+    if len(found) > 20:
+        last = page[-1]
+        next_cursor = base64.urlsafe_b64encode(json.dumps([last["created"], last["id"]]).encode()).decode()
+    return {"posts": [post_json(db, row, viewer) for row in page], "next_cursor": next_cursor}
+
+
 def route(env, db):
     method, path = env["REQUEST_METHOD"], env.get("PATH_INFO", "")
     body = {}
@@ -502,7 +593,7 @@ def route(env, db):
     # Only published discovery reads are public. Every mutation and private route
     # continues to require a session, including new routes by default.
     public_read = method == "GET" and (
-        path in ("/v1/posts", "/v1/engagement", "/v1/ratings/summary", "/v1/experiences/locations")
+        path in ("/v1/posts", "/v1/engagement", "/v1/ratings/summary", "/v1/experiences/locations", "/v1/discovery/search")
         or (path != "/v1/posts/similar" and re.fullmatch(r"/v1/posts/[^/]+(?:/(?:image|comments|experiences))?", path))
         or re.fullmatch(r"/v1/experiences/[^/]+/image", path)
     )
@@ -514,6 +605,8 @@ def route(env, db):
     experience_response = shared_experience_routes(db, env, method, path, body, viewer)
     if experience_response is not None:
         return experience_response
+    if path == "/v1/discovery/search" and method == "GET":
+        return 200, discovery_search(db, env, viewer)
     if path == "/health" and method == "GET":
         return 200, {"ok": True, "catalog_revision": CATALOG_REVISION}
     if path == "/v1/auth/reset-request" and method == "POST":

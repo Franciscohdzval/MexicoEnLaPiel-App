@@ -108,6 +108,10 @@ extension FeedPost {
         } else {
             mapLocations = remote.locations
         }
+        if isNationwide || !macroregions.isEmpty {
+            let existing = Set(mapLocations.map(\.id))
+            mapLocations += remote.locations.filter { !existing.contains($0.id) }
+        }
         publicationStatus = remote.status
         experienceConfirmed = remote.experience_confirmed == true
         sponsored = remote.sponsored
@@ -160,6 +164,8 @@ private struct APIErrorResponse: Decodable { let error: String }
 private struct AuthResponse: Decodable { let token: String; let user: RemoteUser; let state: [String: String]? }
 private struct MeResponse: Decodable { let user: RemoteUser; let state: [String: String]? }
 private struct PostsResponse: Decodable { let posts: [RemotePost] }
+private struct DiscoveryPage: Decodable { let posts: [RemotePost]; let next_cursor: String? }
+struct CommunityDiscoveryPage { let posts: [FeedPost]; let nextCursor: String? }
 private struct PostResponse: Decodable { let post: RemotePost }
 struct DuplicateMatch: Decodable, Identifiable {
     let id: String
@@ -222,17 +228,19 @@ final class RemoteCommunity: ObservableObject {
 
     private init() {
         let configured = Bundle.main.object(forInfoDictionaryKey: "CommunityAPIBaseURL") as? String ?? ""
+        #if DEBUG
         let saved = UserDefaults.standard.string(forKey: "community.apiURL") ?? configured
-        baseURL = Self.validURL(saved)
-        if baseURL == nil {
-            baseURL = URL(string: "https://mexicoenlapiel.alwaysdata.net")
-        }
+        baseURL = Self.validURL(saved) ?? URL(string: "https://mexicoenlapiel.alwaysdata.net")
+        #else
+        // Release builds must explicitly select their HTTPS service.
+        baseURL = Self.validURL(configured)
+        #endif
     }
 
     private static func validURL(_ value: String) -> URL? {
         guard let url = URL(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
               let host = url.host, url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else { return nil }
-        if url.scheme == "https" { return url }
+        if url.scheme == "https", !host.isEmpty { return url }
         #if DEBUG
         if url.scheme == "http" && ["127.0.0.1", "localhost"].contains(host) { return url }
         #endif
@@ -594,6 +602,23 @@ final class RemoteCommunity: ObservableObject {
             URLQueryItem(name: "municipality", value: municipality)
         ])
         return try JSONDecoder().decode(DuplicateResponse.self, from: data).matches
+    }
+
+    func discoveryPage(query: String, destination: Bool, cursor: String? = nil) async throws -> CommunityDiscoveryPage {
+        var items = [URLQueryItem(name: "q", value: query),
+                     URLQueryItem(name: "mode", value: destination ? "destination" : "element")]
+        if let cursor { items.append(URLQueryItem(name: "cursor", value: cursor)) }
+        let data = try await request("/v1/discovery/search", query: items)
+        let page = try JSONDecoder().decode(DiscoveryPage.self, from: data)
+        return CommunityDiscoveryPage(posts: page.posts.map { FeedPost(remote: $0, image: images[$0.id]) },
+                                      nextCursor: page.next_cursor)
+    }
+
+    func discoveryPhoto(_ id: String) async -> Data? {
+        if let image = images[id] { return image }
+        guard let data = try? await request("/v1/posts/\(id)/image") else { return nil }
+        if images.count < 400 { images[id] = data }
+        return data
     }
 
     func existingPost(_ id: String) async throws -> FeedPost {

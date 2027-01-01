@@ -84,6 +84,44 @@ class CommunityTests(unittest.TestCase):
         self.assertEqual(self.call("POST", f"/v1/posts/{post_id}/confirm-experience", token=author)[0], 200)
         self.assertEqual(self.call("GET", "/v1/me/level", token=author)[1]["original_ids"], [post_id])
 
+    def test_discovery_search_paginates_and_respects_visibility(self):
+        author, author_id = self.register(1)
+        reader, reader_id = self.register(2)
+        with closing(server.connect()) as db, db:
+            for i in range(25):
+                payload = {"kind": "recipe", "title": f"Quesadilla {i}", "tags": ["Maíz"],
+                           "region": "Puebla", "municipality": "Puebla", "locations": []}
+                db.execute("INSERT INTO posts(id,user_id,payload,status,created) VALUES(?,?,?,'published',?)",
+                           (f"search-{i:02}", author_id, json.dumps(payload), 100))
+            db.execute("INSERT INTO posts(id,user_id,payload,status,created) VALUES(?,?,?,'pending',?)",
+                       ("hidden", author_id, json.dumps(payload), 101))
+        status, page = self.call("GET", "/v1/discovery/search?mode=destination&q=Puebla", token=reader)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(page["posts"]), 20)
+        self.assertNotIn("hidden", [p["id"] for p in page["posts"]])
+        from urllib.parse import quote
+        status, last = self.call("GET", "/v1/discovery/search?mode=destination&q=Puebla&cursor=" + quote(page["next_cursor"]), token=reader)
+        self.assertEqual(status, 200)
+        self.assertEqual(len(last["posts"]), 5)
+        self.assertIsNone(last["next_cursor"])
+        self.assertEqual(len({p["id"] for p in page["posts"] + last["posts"]}), 25)
+        self.assertEqual(len(self.call("GET", "/v1/discovery/search?mode=element&q=quesadilla", token=reader)[1]["posts"]), 20)
+        self.assertEqual(self.call("GET", "/v1/discovery/search?mode=element&q=Bacalar", token=reader)[1]["posts"], [])
+        self.assertEqual(self.call("GET", "/v1/discovery/search?mode=element&q=x&cursor=invalid")[0], 400)
+        self.call("PUT", f"/v1/users/{author_id}/block", token=reader)
+        self.assertEqual(self.call("GET", "/v1/discovery/search?mode=destination&q=Puebla", token=reader)[1]["posts"], [])
+
+    def test_rate_limit_resets_and_enforces_exact_boundary(self):
+        with closing(server.connect()) as db:
+            server.limit(db, "test-limit", 2, 60)
+            server.limit(db, "test-limit", 2, 60)
+            with self.assertRaises(server.APIError) as error:
+                server.limit(db, "test-limit", 2, 60)
+            self.assertEqual(error.exception.status, 429)
+            db.execute("UPDATE attempts SET since=0 WHERE key='test-limit'")
+            db.commit()
+            server.limit(db, "test-limit", 2, 60)
+
     def test_public_rating_summary_uses_approved_unique_votes_and_locations(self):
         admin, admin_id = self.register(1)
         first, first_id = self.register(2)

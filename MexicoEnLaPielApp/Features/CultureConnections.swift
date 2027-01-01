@@ -276,11 +276,11 @@ struct SharedCultureProfile: Codable, Identifiable, Transferable {
         }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-        guard let size = attributes[.size] as? NSNumber, size.intValue <= 40_000_000 else {
-            throw CocoaError(.fileReadTooLarge)
-        }
-        let profile = try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let data = try handle.read(upToCount: 40_000_001) ?? Data()
+        guard data.count <= 40_000_000 else { throw CocoaError(.fileReadTooLarge) }
+        let profile = try JSONDecoder().decode(Self.self, from: data)
         guard profile.version == 1, !profile.id.isEmpty, !profile.name.isEmpty,
               profile.posts.count <= 1000 else { throw CocoaError(.fileReadCorruptFile) }
         return profile

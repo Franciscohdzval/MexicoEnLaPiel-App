@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL
     CREATE TABLE IF NOT EXISTS follows(follower_id TEXT REFERENCES users(id) ON DELETE CASCADE,
       followed_id TEXT REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY(follower_id,followed_id));
     CREATE TABLE IF NOT EXISTS attempts(key TEXT PRIMARY KEY, count INTEGER NOT NULL, since INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS attempts_since ON attempts(since);
     CREATE UNIQUE INDEX IF NOT EXISTS unique_user_handle ON users(lower(handle));
 
     CREATE TABLE IF NOT EXISTS moderators(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE);

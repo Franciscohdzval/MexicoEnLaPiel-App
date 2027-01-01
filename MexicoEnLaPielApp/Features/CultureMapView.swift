@@ -51,6 +51,40 @@ struct CultureMapView: View {
     @State private var searchingVenues = false
     @State private var venueSearchFailed = false
     @State private var searchRevision = 0
+    @State private var remoteResults: [FeedPost] = []
+    @State private var nextSearchCursor: String?
+    @State private var searchLoading = false
+    @State private var searchError = false
+    @State private var retryAppend = false
+
+    private var searchablePosts: [FeedPost] {
+        guard !appliedQuery.isEmpty else { return posts }
+        let localIDs = Set(posts.map(\.id))
+        return posts + remoteResults.filter { !localIDs.contains($0.id) }
+    }
+
+    @MainActor private func loadDiscoveryPage(append: Bool = false) async {
+        let term = appliedQuery
+        let mode = searchMode
+        let cursor = append ? nextSearchCursor : nil
+        guard !term.isEmpty, !append || cursor != nil else { return }
+        searchLoading = true
+        searchError = false
+        retryAppend = append
+        do {
+            let page = try await RemoteCommunity.shared.discoveryPage(query: term, destination: mode == .destination, cursor: cursor)
+            guard !Task.isCancelled, term == appliedQuery, mode == searchMode else { return }
+            if append {
+                let seen = Set(remoteResults.map(\.id))
+                remoteResults += page.posts.filter { !seen.contains($0.id) }
+            } else { remoteResults = page.posts }
+            nextSearchCursor = page.nextCursor
+        } catch {
+            guard !Task.isCancelled, term == appliedQuery, mode == searchMode else { return }
+            searchError = true
+        }
+        if term == appliedQuery && mode == searchMode { searchLoading = false }
+    }
     @State private var locationAlert = false
 
     private static let mexicoRegion = MKCoordinateRegion(
@@ -94,7 +128,7 @@ struct CultureMapView: View {
     }
 
     private var targets: [MapExperienceTarget] {
-        let results = posts.flatMap { post -> [MapExperienceTarget] in
+        let results = searchablePosts.flatMap { post -> [MapExperienceTarget] in
             guard selectedKind == nil || post.kind == selectedKind,
                   smartFilter == nil || post.matchesSmartFilter(smartFilter ?? "") else { return [] }
             if !appliedQuery.isEmpty && searchMode == .element {
@@ -273,10 +307,18 @@ struct CultureMapView: View {
                     selectedTargetID = nil
                 }
             }
+            .task(id: searchMode.rawValue + "|" + appliedQuery) {
+                remoteResults = []
+                nextSearchCursor = nil
+                searchError = false
+                searchLoading = false
+                guard !appliedQuery.isEmpty else { return }
+                do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+                await loadDiscoveryPage()
+            }
             .task(id: searchMode == .destination ? appliedQuery : "") {
                 resolvedState = nil
-                guard searchMode == .destination, let state = MexicanStates.state(in: appliedQuery),
-                      posts.contains(where: { $0.hasBroadCoverage && $0.coverageStates.contains(state) }) else { return }
+                guard searchMode == .destination, let state = MexicanStates.state(in: appliedQuery) else { return }
                 let geocoder = CLGeocoder()
                 guard let placemark = try? await geocoder.geocodeAddressString(state + ", México").first,
                       !Task.isCancelled, placemark.isoCountryCode == "MX",
@@ -325,6 +367,18 @@ struct CultureMapView: View {
             }
 
             searchBar
+            if !appliedQuery.isEmpty {
+                if searchLoading { ProgressView("Buscando en la comunidad…").font(.caption) }
+                if searchError {
+                    Button("No se pudo completar la búsqueda en línea. Reintentar") {
+                        Task { await loadDiscoveryPage(append: retryAppend) }
+                    }.font(.caption)
+                }
+                if nextSearchCursor != nil && !searchLoading {
+                    Button("Cargar más resultados") { Task { await loadDiscoveryPage(append: true) } }
+                        .font(.caption.weight(.semibold))
+                }
+            }
             nearbyControls
 
             categoryFilters
@@ -731,7 +785,7 @@ struct CultureMapView: View {
                     Spacer()
                     if !nearbyEnabled { rankingMenu }
                 }.padding(.vertical, 5)
-                if targets.isEmpty && (!nearbyEnabled || (venues.isEmpty && !searchingVenues && !venueSearchFailed)) {
+                if targets.isEmpty && !searchLoading && (!nearbyEnabled || (venues.isEmpty && !searchingVenues && !venueSearchFailed)) {
                     ContentUnavailableView("Sin resultados", systemImage: "map", description: Text("Prueba otro destino o cambia los filtros."))
                 }
                 ForEach(targets) { target in
@@ -912,11 +966,12 @@ private struct MapDiscoveryCard: View {
 
 private struct MapDiscoveryImage: View {
     let post: FeedPost
+    @State private var downloaded: Data?
 
     var body: some View {
         GeometryReader { geometry in
             Group {
-                if let data = post.photoData, let image = UIImage(data: data) {
+                if let data = post.photoData ?? downloaded, let image = UIImage(data: data) {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else if let name = post.imageName {
                     Image(name).resizable().scaledToFill()
@@ -932,6 +987,12 @@ private struct MapDiscoveryImage: View {
             .clipped()
         }
         .accessibilityHidden(true)
+        .task(id: post.id) {
+            downloaded = nil
+            guard post.ownerID != nil, post.photoData == nil, post.imageName == nil else { return }
+            let data = await RemoteCommunity.shared.discoveryPhoto(post.id)
+            if !Task.isCancelled { downloaded = data }
+        }
     }
 }
 

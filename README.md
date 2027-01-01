@@ -63,6 +63,10 @@ Cada experiencia suma 1 punto. Un elemento original aprobado y confirmado por su
 
 Los umbrales de los niveles son 0, 5, 12, 22, 35, 52, 74, 102, 137 y 180 puntos. El porcentaje de exploración del catálogo se mantiene separado y puede cambiar al crecer el catálogo. Las notas privadas se guardan en el diario de la cuenta y se incluyen en el nivel del dispositivo; las contribuciones y opiniones públicas se consultan mediante `/v1/me/level` con sesión iniciada. El backend debe actualizarse junto con la app para que funcionen la confirmación y el cálculo de aportes.
 
+## Preparación sin costes
+
+Consulta la [lista de lanzamiento sin costes](docs/free-launch-checklist.md) y ejecuta el verificador local de Release antes de distribuir una versión.
+
 ## Antes de publicar
 
 Consulta [la guía de lanzamiento y monetización](docs/production-readiness.md). Incluye despliegue, moderación, patrocinios, privacidad y límites conocidos. La beta de Alwaysdata está alojada por separado de la app.
