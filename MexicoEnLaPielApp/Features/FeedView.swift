@@ -1448,6 +1448,8 @@ struct MexicaGlyphPattern: View {
 
 struct FeedDiscoveryDetail: View {
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var community = RemoteCommunity.shared
+    @State private var showingAccount = false
     @AppStorage("community.comments.v1") private var commentsData = Data()
     @AppStorage("userProfile.name") private var profileName = ""
     let post: FeedPost
@@ -1500,6 +1502,23 @@ struct FeedDiscoveryDetail: View {
                             .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.65))
                     }
                     CulturalStorySections(kind: post.kind, history: post.details, preparation: post.preparation)
+                    if let attribution = post.communityAttribution, !attribution.isEmpty {
+                        Label("Atribución · " + attribution, systemImage: "person.2")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if let reference = post.sourceReference, !reference.isEmpty {
+                        Text("Fuente · " + reference).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if !post.sources.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Label("Fuentes y contexto", systemImage: "book.closed").font(.headline)
+                            ForEach(post.sources, id: \.url) { source in
+                                if let url = URL(string: source.url), url.scheme == "https" {
+                                    Link(source.title, destination: url).font(.subheadline)
+                                }
+                            }
+                        }
+                    }
                     if post.isEditorialRegional && !post.mapLocations.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             Label("Tradiciones regionales", systemImage: "map")
@@ -1522,12 +1541,14 @@ struct FeedDiscoveryDetail: View {
                         Link("Sitio del lugar", destination: url)
                     }
                     HStack(spacing: 12) {
-                        Button(action: onLike) {
+                        Button {
+                            if community.user == nil { showingAccount = true } else { onLike() }
+                        } label: {
                             Label("Me gusta · \(max(0, likes))", systemImage: isLiked ? "heart.fill" : "heart")
                                 .foregroundStyle(isLiked ? AppColors.chile : AppColors.verde)
                         }
                         .accessibilityLabel(isLiked ? "Quitar me gusta" : "Me gusta")
-                        Button { recording = true } label: {
+                        Button { if community.user == nil { showingAccount = true } else { recording = true } } label: {
                             Label((savedExperience ?? existing) == nil ? "Valorar" : "Editar nota", systemImage: "star")
                         }
                         .tint(AppColors.oro)
@@ -1537,7 +1558,7 @@ struct FeedDiscoveryDetail: View {
                     if !post.id.hasPrefix("local-") {
                         SharedExperienceGallery(postID: post.id)
                         if post.publicationStatus == "published" {
-                            Button { sharingExperience = true } label: {
+                            Button { if community.user == nil { showingAccount = true } else { sharingExperience = true } } label: {
                                 Label("Compartir una experiencia", systemImage: "plus.circle")
                                     .frame(maxWidth: .infinity)
                             }
@@ -1602,6 +1623,14 @@ struct FeedDiscoveryDetail: View {
             }
             .background { PremiumPageBackground() }
             .safeAreaInset(edge: .bottom, spacing: 0) {
+                if community.user == nil {
+                    Button { showingAccount = true } label: {
+                        Label("Entrar para comentar", systemImage: "person.crop.circle")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .padding(12).background(.regularMaterial)
+                } else {
                 VStack(alignment: .leading, spacing: 8) {
                     ModerationNotice(fields: [draft])
                     HStack(spacing: 10) {
@@ -1617,11 +1646,12 @@ struct FeedDiscoveryDetail: View {
                     }
                 }
                 .padding(12).background(.regularMaterial)
+                }
             }
             .navigationTitle("Historia cultural").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
-                if !post.id.hasPrefix("local-") {
+                if !post.id.hasPrefix("local-") && community.user != nil {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
                             Button("Denunciar publicación", systemImage: "flag") { reporting = true }
@@ -1685,6 +1715,12 @@ struct FeedDiscoveryDetail: View {
                 if !post.id.hasPrefix("local-") {
                     do { remoteComments = try await RemoteCommunity.shared.loadComments(post.id) }
                     catch { moderationIssue = error.localizedDescription }
+                }
+            }
+            .sheet(isPresented: $showingAccount) {
+                NavigationStack {
+                    RemoteAccountView(onAuthenticated: { showingAccount = false })
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { showingAccount = false } } }
                 }
             }
             .sheet(isPresented: $sharingExperience) {

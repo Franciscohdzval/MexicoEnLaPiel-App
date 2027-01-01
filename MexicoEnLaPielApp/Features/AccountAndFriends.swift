@@ -624,6 +624,7 @@ private struct ModerationReviewView: View {
     @State private var working = false
     @State private var confirmingReject = false
     @State private var confirmingApprove = false
+    @State private var culturalConfirmed = false
 
     private func loadImage() async {
         do {
@@ -641,7 +642,7 @@ private struct ModerationReviewView: View {
         working = true
         defer { working = false }
         do {
-            try await community.moderate(post.id, approve: approve)
+            try await community.moderate(post.id, approve: approve, culturalConfirmed: culturalConfirmed)
             await onReviewed()
             dismiss()
         } catch { self.error = error.localizedDescription }
@@ -669,9 +670,18 @@ private struct ModerationReviewView: View {
                     Text(preparation).textSelection(.enabled)
                 }
             }
+            Section("Fuentes y permisos") {
+                if let source = post.source_reference, !source.isEmpty { LabeledContent("Fuente", value: source) }
+                if let attribution = post.community_attribution, !attribution.isEmpty { LabeledContent("Atribución", value: attribution) }
+                Text(post.rights_confirmed == true ? "El autor declaró tener permiso." : "Sin declaración de permiso.")
+                if post.cultural_review == true {
+                    Text("Revisión cultural especial").foregroundStyle(.orange)
+                    Toggle("Revisé el consentimiento y la atribución", isOn: $culturalConfirmed)
+                }
+            }
             Section {
                 Button("Aprobar publicación") { confirmingApprove = true }
-                    .disabled(image == nil || working)
+                    .disabled(image == nil || working || (post.cultural_review == true && !culturalConfirmed))
                 Button("Rechazar publicación", role: .destructive) { confirmingReject = true }
                     .disabled(working)
                 if let error { Text(error).foregroundStyle(.red) }

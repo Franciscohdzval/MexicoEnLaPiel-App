@@ -47,7 +47,7 @@ class CommunityTests(unittest.TestCase):
     def post_body(self):
         image = io.BytesIO()
         Image.new("RGB", (30, 30), "red").save(image, "PNG")
-        return {"kind": "place", "title": "Museo regional", "region": "Oaxaca",
+        return {"rights_confirmed": True, "kind": "place", "title": "Museo regional", "region": "Oaxaca",
                 "municipality": "Oaxaca de Juárez", "details": "Un museo de historia local.",
                 "preparation": "", "tags": ["Cultural", "Museo", "Histórico"],
                 "locations": [{"id": "p1", "municipality": "Oaxaca de Juárez", "region": "Oaxaca",
@@ -73,7 +73,7 @@ class CommunityTests(unittest.TestCase):
                 db.execute("UPDATE shared_experiences SET created=? WHERE id=?", (100 + index, experience_id))
         for experience_id in ids[:3]:
             self.assertEqual(self.call("POST", f"/v1/moderation/experiences/{experience_id}/decision", {"decision": "approve"}, admin)[0], 200)
-        self.assertEqual(self.call("GET", "/v1/ratings/summary")[0], 401)
+        self.assertEqual(self.call("GET", "/v1/ratings/summary")[0], 200)
         status, result = self.call("GET", "/v1/ratings/summary", token=admin)
         self.assertEqual(status, 200)
         summary = result["ratings"][0]
@@ -191,8 +191,9 @@ class CommunityTests(unittest.TestCase):
         self.assertEqual(self.call("GET", query_mole)[0], 401)
         status, response = self.call("GET", query_mole, token=token)
         self.assertEqual(status, 200)
-        self.assertEqual(response["matches"][0]["id"], "mole-poblano")
-        self.assertFalse(response["matches"][0]["exact"])
+        mole = next(match for match in response["matches"] if match["id"] == "mole-poblano")
+        self.assertFalse(mole["exact"])
+        self.assertIn("mole-amarillo-oaxaca", [match["id"] for match in response["matches"]])
         body = dict(self.post_body(), kind="recipe", title="Quesadillas de pollo", preparation="Cocinar.")
         self.assertEqual(self.call("POST", "/v1/posts", body, token)[0], 201)
         query = "/v1/posts/similar?kind=recipe&title=Quesadillas"
@@ -321,14 +322,40 @@ class CommunityTests(unittest.TestCase):
         self.assertEqual(len(last["experiences"]), 2)
         self.assertIsNone(last["next_offset"])
 
-    def test_community_reads_require_a_session(self):
+    def test_guest_discovery_and_private_routes(self):
         token, _ = self.register(1)
         for path in ("/v1/posts", "/v1/engagement", "/v1/experiences/locations",
-                     "/v1/posts/mole-poblano/experiences", "/v1/posts/mole-poblano/comments",
-                     "/v1/posts/similar?kind=recipe&title=Mole", "/v1/users"):
+                     "/v1/ratings/summary", "/v1/posts/mole-poblano/experiences",
+                     "/v1/posts/mole-poblano/comments"):
+            self.assertEqual(self.call("GET", path)[0], 200, path)
+        for path in ("/v1/posts/similar?kind=recipe&title=Mole", "/v1/users", "/v1/me",
+                     "/v1/me/experiences", "/v1/moderation/posts"):
             self.assertEqual(self.call("GET", path)[0], 401, path)
             self.assertNotEqual(self.call("GET", path, token=token)[0], 401, path)
+        for method, path in (("POST", "/v1/posts"), ("PUT", "/v1/posts/mole-poblano/like"),
+                             ("POST", "/v1/posts/mole-poblano/comments"),
+                             ("POST", "/v1/posts/mole-poblano/experiences")):
+            self.assertEqual(self.call(method, path, {})[0], 401, path)
         self.assertEqual(self.call("GET", "/health")[0], 200)
+
+    def test_guest_cannot_read_pending_content_and_cultural_review_is_enforced(self):
+        admin, admin_id = self.register(1)
+        author, _ = self.register(2)
+        with closing(server.connect()) as db, db:
+            db.execute("INSERT INTO moderators(user_id) VALUES(?)", (admin_id,))
+        body = dict(self.post_body(), cultural_review=True, community_attribution="Comunidad local")
+        self.assertEqual(self.call("POST", "/v1/posts", dict(body, rights_confirmed=False), author)[0], 400)
+        status, result = self.call("POST", "/v1/posts", body, author)
+        self.assertEqual(status, 201)
+        post_id = result["post"]["id"]
+        for suffix in ("", "/image", "/comments", "/experiences"):
+            self.assertEqual(self.call("GET", f"/v1/posts/{post_id}{suffix}")[0], 404)
+        decision = f"/v1/moderation/posts/{post_id}/decision"
+        self.assertEqual(self.call("POST", decision, {"decision": "approve"}, admin)[0], 400)
+        self.assertEqual(self.call("POST", decision, {"decision": "approve", "cultural_review_confirmed": True}, admin)[0], 200)
+        status, result = self.call("GET", f"/v1/posts/{post_id}")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["post"]["community_attribution"], "Comunidad local")
 
     def test_missing_regional_catalog_rows_are_restored_for_interactions(self):
         reader, _ = self.register(1)

@@ -30,7 +30,7 @@ AVATAR_PRESETS = ("mapache", "guajolote", "aguila", "tlacuache", "coyote", "ajol
                   "agave", "talavera", "sol", "jaguar", "cacao", "monarca", "colibri", "xolo")
 BUILTINS = tuple(entry[0] for entry in CATALOG)
 BUILTIN_IDS = frozenset(BUILTINS)
-CATALOG_REVISION = "regional-catalog-likes-v1"
+CATALOG_REVISION = "guest-oaxaca-trust-v1"
 
 
 def ensure_catalog_post(db, post_id):
@@ -220,6 +220,8 @@ def image_bytes(value):
 
 
 def validate_post(body):
+    if body.get("rights_confirmed") is not True:
+        raise APIError(400, "Confirma que tienes permiso para compartir la foto y el contenido.")
     kind = body.get("kind")
     if kind not in ("recipe", "drink", "place"):
         raise APIError(400, "Categoría inválida.")
@@ -256,7 +258,10 @@ def validate_post(body):
                "region": require_text(body.get("region", ""), 100, False),
                "municipality": require_text(body.get("municipality", ""), 100, False),
                "tags": tags, "locations": normalized, "macroregions": list(dict.fromkeys(regions)),
-               "nationwide": nationwide}
+               "nationwide": nationwide,
+               "source_reference": require_text(body.get("source_reference", ""), 500, False),
+               "community_attribution": require_text(body.get("community_attribution", ""), 200, False),
+               "cultural_review": body.get("cultural_review") is True, "rights_confirmed": True}
     return payload
 
 
@@ -483,8 +488,14 @@ def route(env, db):
                 raise ValueError()
         except (ValueError, UnicodeDecodeError):
             raise APIError(400, "JSON inválido.")
-    # All community data requires a valid session, including read-only feeds and images.
-    requires_session = path.startswith("/v1/") and not path.startswith("/v1/auth/")
+    # Only published discovery reads are public. Every mutation and private route
+    # continues to require a session, including new routes by default.
+    public_read = method == "GET" and (
+        path in ("/v1/posts", "/v1/engagement", "/v1/ratings/summary", "/v1/experiences/locations")
+        or (path != "/v1/posts/similar" and re.fullmatch(r"/v1/posts/[^/]+(?:/(?:image|comments|experiences))?", path))
+        or re.fullmatch(r"/v1/experiences/[^/]+/image", path)
+    )
+    requires_session = path.startswith("/v1/") and not path.startswith("/v1/auth/") and not public_read
     viewer = authenticated(db, env, required=requires_session)
     catalog_action = re.fullmatch(r"/v1/posts/([^/]+)/(like|comments|report|experiences|origins)", path)
     if catalog_action and method in ("GET", "POST", "PUT", "DELETE"):
@@ -705,6 +716,8 @@ def route(env, db):
             decision = body.get("decision")
             if decision not in ("approve", "reject"):
                 raise APIError(400, "Decisión inválida.")
+            if decision == "approve" and json.loads(row["payload"]).get("cultural_review") and body.get("cultural_review_confirmed") is not True:
+                raise APIError(400, "Confirma la revisión del consentimiento y la atribución cultural.")
             status = "published" if decision == "approve" else "rejected"
             # Conditional update prevents conflicting reviews from overwriting one another.
             changed = db.execute("UPDATE posts SET status=? WHERE id=? AND status='pending' RETURNING id",

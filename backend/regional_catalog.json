@@ -681,7 +681,13 @@
       "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0/",
       "title": "TLAYUDA.jpg",
       "changes": "Redimensionada y convertida a JPEG"
-    }
+    },
+    "sources": [
+      {
+        "title": "Gobierno de Oaxaca · Cocina y maíz",
+        "url": "https://www.oaxaca.gob.mx/comunicacion/el-maiz-representa-nuestra-identidad-y-enaltece-el-sabor-de-la-cocina-oaxaquena/"
+      }
+    ]
   },
   {
     "id": "gorditas-migajas",
@@ -1769,5 +1775,194 @@
     ],
     "imageName": null,
     "photoCredit": null
+  },
+  {
+    "id": "caldo-piedra-chinanteco",
+    "kind": "recipe",
+    "title": "Caldo de piedra chinanteco",
+    "regions": [
+      {
+        "region": "Oaxaca",
+        "latitude": 17.8833,
+        "longitude": -96.5167
+      }
+    ],
+    "tags": [
+      "Con pescado",
+      "Caliente",
+      "Tradicional"
+    ],
+    "details": "En la tradición chinanteca de Oaxaca, el caldo de piedra se relaciona con la pesca y la convivencia comunitaria. Su preparación con piedras calientes tiene variantes y saberes propios de cada comunidad. Conoce la historia a través de sus portadores.",
+    "preparation": "Una versión doméstica puede cocinar el pescado con jitomate, cebolla y hierbas en una olla. La técnica tradicional con piedras calientes requiere conocimiento especializado.",
+    "sampleComments": [],
+    "imageName": "Catalog-caldo-piedra",
+    "photoCredit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Caldo_de_piedra_2.jpg",
+      "author": "François Calvaresi",
+      "license": "CC0 1.0",
+      "licenseURL": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "title": "Caldo de piedra 2.jpg",
+      "changes": "Redimensionada y convertida a JPEG"
+    },
+    "sources": [
+      {
+        "title": "INPI · Cocina tradicional chinanteca",
+        "url": "https://www.gob.mx/inpi/articulos/cocina-tradicional-indigena-el-caldo-de-piedra-del-pueblo-chinanteco"
+      }
+    ]
+  },
+  {
+    "id": "popo-chinanteco",
+    "kind": "drink",
+    "title": "Popo chinanteco",
+    "regions": [
+      {
+        "region": "Oaxaca",
+        "latitude": 17.8833,
+        "longitude": -96.5167
+      }
+    ],
+    "tags": [
+      "Sin alcohol",
+      "Cacao",
+      "Espumoso"
+    ],
+    "details": "El popo es una bebida chinanteca de Oaxaca. Se sirve tradicionalmente con una base de atole de maíz y una capa de espuma de chocolate. Las versiones y los saberes varían entre comunidades.",
+    "preparation": "Prepara un atole de maíz y una espuma de chocolate por separado. Sirve la espuma sobre el atole. Consulta a cocineras y cocineros de la comunidad para conocer sus variantes.",
+    "sampleComments": [],
+    "imageName": null,
+    "photoCredit": null,
+    "sources": [
+      {
+        "title": "Secretaría de Cultura · Sistema de Información Cultural",
+        "url": "https://sic.cultura.gob.mx/ficha.php?table=gastronomia&table_id=69"
+      }
+    ]
+  },
+  {
+    "id": "memelas-oaxaquenas",
+    "kind": "recipe",
+    "title": "Memelas oaxaqueñas",
+    "regions": [
+      {
+        "region": "Oaxaca",
+        "latitude": 17.0732,
+        "longitude": -96.7266
+      }
+    ],
+    "tags": [
+      "De maíz",
+      "Con salsa",
+      "Tradicional"
+    ],
+    "details": "Las memelas forman parte de las preparaciones de maíz de Oaxaca. En los Valles Centrales se disfrutan en distintas versiones, con ingredientes y formas que varían según la familia.",
+    "preparation": "Forma discos de masa de maíz y cuécelos en el comal. Añade frijoles, salsa y, si lo deseas, queso. Ajusta la preparación a la tradición local.",
+    "sampleComments": [],
+    "imageName": "Catalog-memelas",
+    "photoCredit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Memelas_Oaxaquenos.jpg",
+      "author": "Nsaum75",
+      "license": "CC BY-SA 3.0",
+      "licenseURL": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "title": "Memelas Oaxaquenos.jpg",
+      "changes": "Redimensionada y convertida a JPEG"
+    },
+    "sources": [
+      {
+        "title": "Gobierno de Oaxaca · Cocina y maíz",
+        "url": "https://www.oaxaca.gob.mx/comunicacion/el-maiz-representa-nuestra-identidad-y-enaltece-el-sabor-de-la-cocina-oaxaquena/"
+      }
+    ]
+  },
+  {
+    "id": "tejate-oaxaqueno",
+    "kind": "drink",
+    "title": "Tejate",
+    "regions": [
+      {
+        "region": "Oaxaca",
+        "latitude": 17.0732,
+        "longitude": -96.7266
+      }
+    ],
+    "tags": [
+      "Sin alcohol",
+      "Maíz",
+      "Cacao"
+    ],
+    "details": "El tejate está ligado a los Valles Centrales de Oaxaca. Se elabora con maíz y cacao, entre otros ingredientes locales, y se reconoce por su espuma. Su preparación se transmite entre generaciones.",
+    "preparation": "Se muelen los ingredientes tostados y se mezclan con agua hasta formar espuma. Se sirve fresco y puede endulzarse al gusto. Las proporciones varían entre familias.",
+    "sampleComments": [],
+    "imageName": "Catalog-tejate",
+    "photoCredit": {
+      "source": "https://commons.wikimedia.org/wiki/File:Tejate_en_j%C3%ADcara.jpg",
+      "author": "Pequeño mar",
+      "license": "CC BY-SA 4.0",
+      "licenseURL": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "title": "Tejate en jícara.jpg",
+      "changes": "Redimensionada y convertida a JPEG"
+    },
+    "sources": [
+      {
+        "title": "Secretaría de Agricultura · Tejate",
+        "url": "https://www.gob.mx/agricultura/es/articulos/tejate-la-bebida-de-los-dioses?idiom=es"
+      }
+    ]
+  },
+  {
+    "id": "mole-amarillo-oaxaca",
+    "kind": "recipe",
+    "title": "Mole amarillo oaxaqueño",
+    "regions": [
+      {
+        "region": "Oaxaca",
+        "latitude": 17.0732,
+        "longitude": -96.7266
+      }
+    ],
+    "tags": [
+      "Picante",
+      "Con pollo",
+      "Tradicional"
+    ],
+    "details": "El mole amarillo es una de las muchas expresiones del mole en Oaxaca. Los chiles, las hierbas y los acompañamientos cambian según la región y la cocina familiar.",
+    "preparation": "Cuece el pollo y las verduras. Hidrata los chiles, muélelos con aromáticos y cocina la salsa en el caldo. Espesa con masa y añade hierba santa. Sirve con las verduras y el pollo.",
+    "sampleComments": [],
+    "imageName": null,
+    "photoCredit": null,
+    "sources": [
+      {
+        "title": "Secretaría de Agricultura · Mole amarillo",
+        "url": "https://www.gob.mx/agricultura/es/articulos/mole-amarillo-o-amarillito"
+      }
+    ]
+  },
+  {
+    "id": "nicuatole-yatareni",
+    "kind": "recipe",
+    "title": "Nicuatole",
+    "regions": [
+      {
+        "region": "Oaxaca",
+        "latitude": 17.0732,
+        "longitude": -96.7266
+      }
+    ],
+    "tags": [
+      "Dulce",
+      "Postre",
+      "Maíz"
+    ],
+    "details": "El nicuatole es un postre de maíz presente en Oaxaca. En San Agustín Yatareni se celebra con variantes de sabores como coco, nuez y piña, elaboradas por cocineras locales.",
+    "preparation": "Cocina una mezcla de maíz molido, agua y azúcar, removiendo hasta espesar. Vierte en un molde y deja enfriar hasta que cuaje. Las variantes familiares pueden incluir fruta o coco.",
+    "sampleComments": [],
+    "imageName": null,
+    "photoCredit": null,
+    "sources": [
+      {
+        "title": "Gobierno de Oaxaca · Feria del Nicuatole",
+        "url": "https://www.oaxaca.gob.mx/comunicacion/invita-sectur-a-la-7a-feria-del-nicuatole-y-derivados-del-maiz-en-san-agustin-yatareni/"
+      }
+    ]
   }
 ]

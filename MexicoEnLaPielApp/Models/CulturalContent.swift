@@ -232,6 +232,7 @@ struct CulturalEntry: Identifiable {
     var sampleComments: [CatalogSampleComment] = []
     var photoCredit: CatalogPhotoCredit? = nil
     var samplePhoto: CatalogSamplePhoto? = nil
+    var sources: [CatalogSource] = []
 
     static let examples: [CulturalEntry] = {
         let places: [CulturalEntry] = [
@@ -244,6 +245,11 @@ struct CulturalEntry: Identifiable {
         return entries + places
     }()
 
+}
+
+struct CatalogSource: Codable {
+    let title: String
+    let url: String
 }
 
 struct CatalogSampleComment: Codable, Identifiable {
@@ -284,6 +290,7 @@ private struct RegionalCatalogEntry: Decodable {
     let imageName: String?
     let photoCredit: CatalogPhotoCredit?
     let samplePhoto: CatalogSamplePhoto?
+    let sources: [CatalogSource]?
 
     var entry: CulturalEntry? {
         guard let kind = ContributionKind(rawValue: kind), let first = regions.first else { return nil }
@@ -295,7 +302,7 @@ private struct RegionalCatalogEntry: Decodable {
                              author: "México en la Piel", details: details, preparation: preparation,
                              latitude: nil, longitude: nil, imageName: imageName, tags: tags,
                              additionalLocations: locations, isRegional: true,
-                             sampleComments: sampleComments, photoCredit: photoCredit, samplePhoto: samplePhoto)
+                             sampleComments: sampleComments, photoCredit: photoCredit, samplePhoto: samplePhoto, sources: sources ?? [])
     }
 }
 
@@ -496,6 +503,10 @@ final class CommunityContribution {
     var additionalLocationsData: Data?
     var nationwideFlag: Bool?
     var macroregionsRawValue: String?
+    var sourceReference: String?
+    var communityAttribution: String?
+    var culturalReviewFlag: Bool?
+    var rightsConfirmed: Bool?
 
     var tags: [String] {
         (tagsRawValue ?? "").split(separator: "|").map(String.init)
@@ -611,6 +622,9 @@ struct FeedPost: Identifiable {
     var photoCredit: CatalogPhotoCredit? = nil
     var samplePhoto: CatalogSamplePhoto? = nil
     var isEditorialRegional: Bool = false
+    var sources: [CatalogSource] = []
+    var communityAttribution: String? = nil
+    var sourceReference: String? = nil
 
     func communityRating(at location: CulturalPlace) -> CommunityLocationRating? {
         guard let communityRating else { return nil }
@@ -646,6 +660,7 @@ struct FeedPost: Identifiable {
         photoCredit = entry.photoCredit
         samplePhoto = entry.samplePhoto
         isEditorialRegional = entry.isRegional
+        sources = entry.sources
         var entryLocations = entry.additionalLocations
         if let latitude = entry.latitude, let longitude = entry.longitude {
             entryLocations.insert(CulturalPlace(id: "\(entry.id)-primary", municipality: entry.municipality, region: entry.region, latitude: latitude, longitude: longitude), at: 0)

@@ -60,6 +60,10 @@ struct RemotePost: Decodable {
     let sponsor_url: String?
     let author_avatar: String?
     let author_avatar_version: String?
+    let source_reference: String?
+    let community_attribution: String?
+    let cultural_review: Bool?
+    let rights_confirmed: Bool?
 }
 
 extension FeedPost {
@@ -103,6 +107,8 @@ extension FeedPost {
         sponsorURL = remote.sponsor_url
         authorAvatarPreset = remote.author_avatar
         authorAvatarVersion = remote.author_avatar_version
+        sourceReference = remote.source_reference
+        communityAttribution = remote.community_attribution
     }
 }
 
@@ -309,9 +315,9 @@ final class RemoteCommunity: ObservableObject {
         try await request("/v1/moderation/posts/\(id)/image")
     }
 
-    func moderate(_ id: String, approve: Bool) async throws {
+    func moderate(_ id: String, approve: Bool, culturalConfirmed: Bool = false) async throws {
         _ = try await request("/v1/moderation/posts/\(id)/decision", method: "POST",
-                              body: ["decision": approve ? "approve" : "reject"])
+                              body: ["decision": approve ? "approve" : "reject", "cultural_review_confirmed": culturalConfirmed])
         await refresh()
     }
 
@@ -328,6 +334,7 @@ final class RemoteCommunity: ObservableObject {
         guard let currentToken = token else {
             user = nil
             sessionState = .signedOut
+            await refresh()
             return
         }
         checkingSession = true
@@ -359,8 +366,9 @@ final class RemoteCommunity: ObservableObject {
     }
 
     func refresh() async {
-        guard let currentToken = token, sessionState == .signedIn else { return }
-        if UserDefaults.standard.bool(forKey: "userProfile.avatarDirty") {
+        guard sessionState == .signedIn || sessionState == .signedOut else { return }
+        let currentToken = token
+        if currentToken != nil && UserDefaults.standard.bool(forKey: "userProfile.avatarDirty") {
             try? await syncProfile()
         }
         do {
@@ -602,7 +610,10 @@ final class RemoteCommunity: ObservableObject {
             "details": contribution.details, "preparation": contribution.preparation ?? "",
             "tags": contribution.tags, "locations": locationJSON, "nationwide": contribution.isNationwide,
             "macroregions": (contribution.macroregionsRawValue ?? "").split(separator: "|").map(String.init),
-            "photo": photo.base64EncodedString()]
+            "photo": photo.base64EncodedString(), "source_reference": contribution.sourceReference ?? "",
+            "community_attribution": contribution.communityAttribution ?? "",
+            "cultural_review": contribution.culturalReviewFlag ?? false,
+            "rights_confirmed": contribution.rightsConfirmed ?? false]
         let response = try await json(PostResponse.self, "/v1/posts", method: "POST", body: body)
         images[response.post.id] = photo
         posts.removeAll { $0.id == response.post.id }
@@ -703,6 +714,7 @@ final class RemoteCommunity: ObservableObject {
             _ = try? await request("/v1/auth/logout", method: "POST")
         }
         clearSession(archive: !delete)
+        await refresh()
     }
 
     private let localStateKeys = ["userProfile.culturalJournal.v1", "saved.postIDs.v1",
@@ -715,6 +727,7 @@ final class RemoteCommunity: ObservableObject {
         SessionKeychain.write(nil)
         sessionState = .signedOut
         posts = []; sharedLocations = []; counts = [:]; ratingSummaries = [:]; liked = []; images = [:]; avatarCache = [:]
+        Task { await refresh() }
     }
 
     private func prepareLocalState(for id: String) {

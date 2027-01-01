@@ -94,27 +94,9 @@ struct ContentView: View {
     var body: some View {
         Group {
             switch community.sessionState {
-            case .checking:
-                ProgressView("Comprobando tu sesión…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background { PremiumPageBackground() }
-            case .signedOut:
-                NavigationStack {
-                    RemoteAccountView(onAuthenticated: {})
-                }
-            case .unavailable:
-                VStack(spacing: 16) {
-                    Image(systemName: "wifi.exclamationmark").font(.largeTitle)
-                    Text("No pudimos verificar tu sesión").font(.title2.weight(.semibold))
-                    Text("Conéctate a internet para acceder a la comunidad.")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Button("Reintentar") { Task { await community.start() } }
-                        .buttonStyle(.borderedProminent)
-                }
-                .multilineTextAlignment(.center)
-                .padding(24)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background { PremiumPageBackground() }
+            case .checking, .signedOut, .unavailable:
+                // Discovery remains available without an account or connection.
+                unlockedContent
             case .signedIn:
                 if isLocallyLocked {
                     LocalUnlockView {
@@ -365,9 +347,23 @@ struct ContentView: View {
                 .tabItem { Label("Popular", systemImage: "chart.bar.xaxis") }
                 .tag(MainTab.popular)
 
-            ProfileTabView(posts: posts, savedPostIDs: savedPostIDs, onEditProfile: openProfile, onAdd: requestContribution, onSignOut: signOut, onRecordExperience: saveMemory)
-                .tabItem { Label("Perfil", systemImage: "person.crop.circle") }
-                .tag(MainTab.profile)
+            Group {
+                if community.user != nil {
+                    ProfileTabView(posts: posts, savedPostIDs: savedPostIDs, onEditProfile: openProfile, onAdd: requestContribution, onSignOut: signOut, onRecordExperience: saveMemory)
+                } else {
+                    ContentUnavailableView {
+                        Label("Tu perfil", systemImage: "person.crop.circle")
+                    } description: {
+                        Text("Entra para guardar tus experiencias y compartir con la comunidad.")
+                    } actions: {
+                        Button("Entrar o crear cuenta") { showingCommunityAccount = true }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    .background { PremiumPageBackground() }
+                }
+            }
+            .tabItem { Label("Perfil", systemImage: "person.crop.circle") }
+            .tag(MainTab.profile)
         }
     }
 
@@ -399,6 +395,7 @@ struct ContentView: View {
     }
 
     private func toggleLike(_ postID: String) {
+        guard community.user != nil else { showingCommunityAccount = true; return }
         if postID.hasPrefix("local-") {
             var snapshot = engagement
             if snapshot.likedPostIDs.remove(postID) != nil {
@@ -415,6 +412,7 @@ struct ContentView: View {
     }
 
     private func saveMemory(_ memory: CulturalMemory) {
+        guard community.user != nil else { showingCommunityAccount = true; return }
         journalData = CulturalJournalStore.encoded(CulturalJournalStore.upserting(memory, into: journalEntries))
     }
 

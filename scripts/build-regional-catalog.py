@@ -122,9 +122,12 @@ catalog = records(FOOD, "recipe") + records(DRINK, "drink")
 target = ROOT / "backend" / "regional_catalog.json"
 # Keep independently reviewed photo credits when rebuilding the editorial text.
 previous = {e["id"]: e for e in json.loads(target.read_text())} if target.exists() else {}
+# Keep separately researched entries and their references when rebuilding.
+generated_ids = {entry["id"] for entry in catalog}
+catalog.extend(entry for key, entry in previous.items() if key not in generated_ids and entry.get("sources"))
 for entry in catalog:
     old = previous.get(entry["id"], {})
-    for key in ("imageName", "photoCredit", "samplePhoto"):
+    for key in ("imageName", "photoCredit", "samplePhoto", "sources"):
         if old.get(key): entry[key] = old[key]
 catalog.sort(key=lambda e: e["id"] != "mole-poblano")
 target.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + "\n")

@@ -37,7 +37,7 @@ class RegionalCatalogTests(unittest.TestCase):
             with self.subTest(entry=entry["id"]):
                 self.assertIn(entry["kind"], ("recipe", "drink"))
                 self.assertTrue(entry["details"] and entry["preparation"] and entry["tags"])
-                self.assertTrue(entry["regions"] and entry["sampleComments"])
+                self.assertTrue(entry["regions"] and (entry["sampleComments"] or entry.get("sources")))
                 for location in entry["regions"]:
                     self.assertIn(location["region"], STATES)
                     self.assertTrue(14 <= location["latitude"] <= 33)

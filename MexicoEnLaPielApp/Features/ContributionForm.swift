@@ -30,6 +30,10 @@ struct ContributionForm: View {
     @State private var municipality = ""
     @State private var details = ""
     @State private var preparation = ""
+    @State private var sourceReference = ""
+    @State private var communityAttribution = ""
+    @State private var culturalReviewFlag = false
+    @State private var rightsConfirmed = false
     @State private var latitude: Double?
     @State private var longitude: Double?
     @State private var locationScope: ContributionLocationScope = .single
@@ -114,8 +118,8 @@ struct ContributionForm: View {
         (kind == .place || !preparation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) &&
         duplicateCheckedKey == duplicateSearchKey && !visibleDuplicates.contains(where: \.exact) &&
         photoData != nil && !isConvertingPhoto && selectedTags.count >= 3 &&
-        hasValidScope && !isCheckingModeration &&
-        ContributionModeration.textIssue(in: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation]) == nil
+        hasValidScope && rightsConfirmed && !isCheckingModeration &&
+        ContributionModeration.textIssue(in: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation, sourceReference, communityAttribution]) == nil
     }
 
     private var tagChoices: [CulturalKeyword] {
@@ -431,9 +435,23 @@ struct ContributionForm: View {
 
                     preparationSection
 
-                    ModerationNotice(fields: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation])
+                    VStack(alignment: .leading, spacing: 12) {
+                        sectionHeading("Fuentes y respeto cultural", eyebrow: "05")
+                        Text("Reconoce a quienes mantienen esta tradición. Comparte únicamente información y fotos que tengas permiso de publicar.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                        TextField("Fuente pública o referencia (opcional)", text: $sourceReference)
+                            .textFieldStyle(.roundedBorder)
+                        TextField("Comunidad o autor con permiso (opcional)", text: $communityAttribution)
+                            .textFieldStyle(.roundedBorder)
+                        Toggle("Requiere revisión cultural especial", isOn: $culturalReviewFlag)
+                        Text("Marca esta opción si intervienen conocimientos comunitarios o contenido sensible. Evita publicar conocimientos reservados.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Toggle("Tengo permiso para compartir la foto y el contenido", isOn: $rightsConfirmed)
+                    }
 
-                    Label("Revisamos el texto y la foto antes de publicar. Tus aportes se guardan en este dispositivo.", systemImage: "lock.shield")
+                    ModerationNotice(fields: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation, sourceReference, communityAttribution])
+
+                    Label("Tu aporte se envía al equipo de moderación. Será visible cuando se apruebe.", systemImage: "lock.shield")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 4)
@@ -514,7 +532,7 @@ struct ContributionForm: View {
     @MainActor
     private func publishContribution() async {
         guard let photoData else { return }
-        if let issue = ContributionModeration.textIssue(in: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation]) {
+        if let issue = ContributionModeration.textIssue(in: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation, sourceReference, communityAttribution]) {
             moderationMessage = issue
             showingModerationAlert = true
             return
@@ -550,6 +568,10 @@ struct ContributionForm: View {
             isNationwide: kind != .place && locationScope == .nationwide,
             macroregions: kind != .place && locationScope == .regional ? MexicoMacroregion.allCases.filter { selectedRegions.contains($0) } : []
         )
+        contribution.sourceReference = sourceReference.trimmingCharacters(in: .whitespacesAndNewlines)
+        contribution.communityAttribution = communityAttribution.trimmingCharacters(in: .whitespacesAndNewlines)
+        contribution.culturalReviewFlag = culturalReviewFlag
+        contribution.rightsConfirmed = rightsConfirmed
         isCheckingModeration = true
         do {
             try await onSave(contribution)
