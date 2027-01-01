@@ -791,32 +791,15 @@ struct CulturalCategoryIcon: View {
         Path { path in
             switch kind {
             case .recipe:
-                // Street taco viewed from above, with a soft corn tortilla.
-                path.move(to: CGPoint(x: 2, y: 14))
-                path.addCurve(to: CGPoint(x: 11, y: 5.5),
-                              control1: CGPoint(x: 2, y: 10), control2: CGPoint(x: 6, y: 6.5))
-                path.addCurve(to: CGPoint(x: 22, y: 11),
-                              control1: CGPoint(x: 16, y: 4), control2: CGPoint(x: 21, y: 6.5))
-                path.addCurve(to: CGPoint(x: 13, y: 19.5),
-                              control1: CGPoint(x: 23, y: 15), control2: CGPoint(x: 18, y: 19))
-                path.addCurve(to: CGPoint(x: 2, y: 14),
-                              control1: CGPoint(x: 7, y: 21), control2: CGPoint(x: 2, y: 18))
+                // Simple taco silhouette with a rounded tortilla and filling.
+                path.move(to: CGPoint(x: 2, y: 15))
+                path.addQuadCurve(to: CGPoint(x: 22, y: 15), control: CGPoint(x: 12, y: 10))
+                path.addQuadCurve(to: CGPoint(x: 2, y: 15), control: CGPoint(x: 12, y: 27))
                 path.closeSubpath()
-                path.move(to: CGPoint(x: 3.5, y: 17))
-                path.addQuadCurve(to: CGPoint(x: 18.5, y: 18), control: CGPoint(x: 9, y: 23))
-                // Chopped carne, onion and cilantro in the center.
-                path.move(to: CGPoint(x: 6, y: 13))
-                path.addLine(to: CGPoint(x: 9, y: 10.5))
-                path.addLine(to: CGPoint(x: 12, y: 11.5))
-                path.addLine(to: CGPoint(x: 15, y: 9))
-                path.addLine(to: CGPoint(x: 18.5, y: 11.5))
-                path.addLine(to: CGPoint(x: 16, y: 15))
-                path.addLine(to: CGPoint(x: 11, y: 16.5))
-                path.addLine(to: CGPoint(x: 6, y: 13))
-                path.move(to: CGPoint(x: 10, y: 13))
-                path.addLine(to: CGPoint(x: 12, y: 14))
-                path.move(to: CGPoint(x: 14, y: 12))
-                path.addLine(to: CGPoint(x: 15.5, y: 12.5))
+                path.move(to: CGPoint(x: 4, y: 13))
+                path.addQuadCurve(to: CGPoint(x: 8, y: 9), control: CGPoint(x: 5, y: 8))
+                path.addQuadCurve(to: CGPoint(x: 13, y: 8), control: CGPoint(x: 10, y: 6))
+                path.addQuadCurve(to: CGPoint(x: 20, y: 13), control: CGPoint(x: 18, y: 7))
             case .place:
                 // Stepped architecture and the central stairway.
                 path.move(to: CGPoint(x: 2, y: 21))
@@ -936,39 +919,26 @@ struct CulturalCategoryIllustration: View {
             fill(ellipse(4, 27, 24, 3), ink.opacity(0.24))
             switch kind {
             case .recipe:
-                // A street taco on a soft corn tortilla, seen from above.
+                // A simple golden taco with warm brown filling.
+                let filling = Path { p in
+                    p.move(to: point(5, 18))
+                    p.addQuadCurve(to: point(10, 10), control: point(6, 9))
+                    p.addQuadCurve(to: point(17, 8), control: point(13, 6))
+                    p.addQuadCurve(to: point(27, 18), control: point(24, 8))
+                    p.closeSubpath()
+                }
+                shade(filling, clay, Color(red: 0.38, green: 0.20, blue: 0.14))
+                stroke(filling, ink.opacity(0.7), 0.9)
                 let tortilla = Path { p in
-                    p.move(to: point(3, 19))
-                    p.addCurve(to: point(15, 7), control1: point(3, 13), control2: point(9, 8))
-                    p.addCurve(to: point(29, 13), control1: point(22, 5), control2: point(28, 8))
-                    p.addCurve(to: point(18, 25), control1: point(31, 19), control2: point(24, 24))
-                    p.addCurve(to: point(3, 19), control1: point(10, 28), control2: point(3, 24))
+                    p.move(to: point(3, 18))
+                    p.addQuadCurve(to: point(29, 18), control: point(16, 11))
+                    p.addQuadCurve(to: point(3, 18), control: point(16, 35))
                     p.closeSubpath()
                 }
                 shade(tortilla, cream, gold)
                 stroke(tortilla, ink.opacity(0.7), 1)
-                let edge = Path { p in
-                    p.move(to: point(5, 23))
-                    p.addQuadCurve(to: point(26, 21), control: point(16, 31))
-                }
-                stroke(edge, clay.opacity(0.8), 0.9)
-                let meat = Path { p in
-                    p.move(to: point(7, 17))
-                    p.addQuadCurve(to: point(16, 11), control: point(11, 12))
-                    p.addQuadCurve(to: point(25, 14), control: point(22, 9))
-                    p.addQuadCurve(to: point(17, 22), control: point(24, 20))
-                    p.addQuadCurve(to: point(7, 17), control: point(11, 24))
-                    p.closeSubpath()
-                }
-                shade(meat, clay, Color(red: 0.38, green: 0.20, blue: 0.14))
-                for (x, y) in [(9.0, 16.0), (14, 14), (19, 16), (15, 19), (22, 13)] as [(CGFloat, CGFloat)] {
-                    fill(ellipse(x, y, 2.4, 1.8), gold)
-                }
-                for (x, y) in [(11.0, 15.0), (17, 13), (20, 18), (12, 19)] as [(CGFloat, CGFloat)] {
-                    fill(ellipse(x, y, 2.7, 1.7), jade)
-                }
-                for (x, y) in [(13.0, 16.0), (18, 18), (23, 15)] as [(CGFloat, CGFloat)] {
-                    fill(ellipse(x, y, 1.7, 1.7), cream)
+                for (x, y) in [(9.0, 20.0), (15, 23), (22, 20)] as [(CGFloat, CGFloat)] {
+                    fill(ellipse(x, y, 1.5, 1.1), clay.opacity(0.75))
                 }
             case .drink:
                 // Glazed clay cup, chocolate foam and rising steam.
