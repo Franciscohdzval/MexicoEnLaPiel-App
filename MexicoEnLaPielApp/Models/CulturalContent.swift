@@ -800,9 +800,6 @@ struct CulturalCategoryIcon: View {
                 path.addQuadCurve(to: CGPoint(x: 7, y: 7), control: CGPoint(x: 4, y: 8))
                 path.addQuadCurve(to: CGPoint(x: 13, y: 4), control: CGPoint(x: 10, y: 3))
                 path.addQuadCurve(to: CGPoint(x: 20, y: 11), control: CGPoint(x: 18, y: 4))
-                path.addEllipse(in: CGRect(x: 8, y: 13, width: 0.8, height: 0.8))
-                path.addEllipse(in: CGRect(x: 14, y: 11, width: 0.8, height: 0.8))
-                path.addEllipse(in: CGRect(x: 17, y: 16, width: 0.8, height: 0.8))
             case .place:
                 // Stepped architecture and the central stairway.
                 path.move(to: CGPoint(x: 2, y: 21))
@@ -935,11 +932,19 @@ struct CulturalCategoryIllustration: View {
                     p.addCurve(to: point(28, 25), control1: point(4, 3), control2: point(27, 3))
                     p.closeSubpath()
                 }
-                shade(shell, cream, gold)
-                stroke(shell, ink, 1.1)
-                for (x, y) in [(9.0, 19.0), (13, 14), (18, 12), (21, 19), (15, 21)] as [(CGFloat, CGFloat)] {
-                    fill(ellipse(x, y, 1.2, 1.2), ink.opacity(0.85))
+                canvas.fill(shell, with: .linearGradient(
+                    Gradient(colors: [
+                        Color(red: 1.00, green: 0.85, blue: 0.48),
+                        Color(red: 0.93, green: 0.68, blue: 0.25),
+                        Color(red: 0.72, green: 0.43, blue: 0.13)
+                    ]),
+                    startPoint: point(10, 7), endPoint: point(20, 27)))
+                stroke(shell, ink.opacity(0.85), 1)
+                let highlight = Path { p in
+                    p.move(to: point(5, 20))
+                    p.addQuadCurve(to: point(17, 10), control: point(8, 11))
                 }
+                stroke(highlight, cream.opacity(0.55), 0.8)
             case .drink:
                 // Glazed clay cup, chocolate foam and rising steam.
                 let handle = ellipse(21, 14, 8, 9)
