@@ -577,7 +577,7 @@ struct CultureMapView: View {
         } label: {
             HStack(spacing: 3) {
                 if let kind {
-                    CulturalCategoryIllustration(kind: kind, size: 22)
+                    CulturalCategoryIllustration(kind: kind, size: 22, selected: active)
                 } else {
                     Image(systemName: symbol).frame(width: 20, height: 22)
                 }
@@ -844,7 +844,7 @@ private struct MapPinBadge: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            CulturalCategoryIllustration(kind: kind, size: selected ? 30 : 25)
+            CulturalCategoryIllustration(kind: kind, size: selected ? 30 : 25, selected: selected)
                 .frame(width: selected ? 44 : 36, height: selected ? 44 : 36)
                 .background(kind.accentColor.gradient, in: RoundedRectangle(cornerRadius: selected ? 16 : 13, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: selected ? 16 : 13, style: .continuous).stroke(.white.opacity(0.75), lineWidth: 1.5))

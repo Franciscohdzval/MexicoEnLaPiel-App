@@ -845,7 +845,7 @@ struct FeedView: View {
             }
         } label: {
             HStack(spacing: 4) {
-                CulturalCategoryIllustration(kind: kind, size: 23)
+                CulturalCategoryIllustration(kind: kind, size: 23, selected: isSelected)
                 Text(title).font(.subheadline.weight(.semibold))
                     .lineLimit(1).minimumScaleFactor(0.75)
             }

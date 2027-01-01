@@ -782,6 +782,23 @@ struct PremiumPageBackground: View {
 }
 
 
+// Illustrated taco with a gentle selection animation.
+struct TacoCategoryImage: View {
+    var size: CGFloat
+    var selected: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Image("TacoCategory")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .scaleEffect(selected && !reduceMotion ? 1.08 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.68), value: selected)
+            .accessibilityHidden(true)
+    }
+}
+
 // Original line icons for the cultural categories.
 struct CulturalCategoryIcon: View {
     let kind: ContributionKind
@@ -847,14 +864,18 @@ struct CulturalCategoryIcon: View {
     }
 
     var body: some View {
-        Canvas { context, bounds in
-            let scale = min(bounds.width, bounds.height) / 24
-            let transform = CGAffineTransform(scaleX: scale, y: scale)
-            context.stroke(drawing.applying(transform), with: .foreground,
-                           style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round, lineJoin: .round))
+        if kind == .recipe {
+            TacoCategoryImage(size: size)
+        } else {
+            Canvas { context, bounds in
+                let scale = min(bounds.width, bounds.height) / 24
+                let transform = CGAffineTransform(scaleX: scale, y: scale)
+                context.stroke(drawing.applying(transform), with: .foreground,
+                               style: StrokeStyle(lineWidth: 1.5 * scale, lineCap: .round, lineJoin: .round))
+            }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
         }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
 }
 
@@ -878,6 +899,7 @@ struct CulturalKindSymbol: View {
 struct CulturalCategoryIllustration: View {
     let kind: ContributionKind
     var size: CGFloat = 28
+    var selected: Bool = false
 
     private let ink = Color(red: 0.20, green: 0.15, blue: 0.19)
     private let cream = Color(red: 0.99, green: 0.89, blue: 0.71)
@@ -887,126 +909,105 @@ struct CulturalCategoryIllustration: View {
     private let clay = Color(red: 0.65, green: 0.31, blue: 0.29)
 
     var body: some View {
-        Canvas { context, bounds in
-            var canvas = context
-            let scale = min(bounds.width, bounds.height) / 32
-            canvas.scaleBy(x: scale, y: scale)
+        if kind == .recipe {
+            TacoCategoryImage(size: size, selected: selected)
+        } else {
+            Canvas { context, bounds in
+                var canvas = context
+                let scale = min(bounds.width, bounds.height) / 32
+                canvas.scaleBy(x: scale, y: scale)
 
-            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-            func ellipse(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
-                Path(ellipseIn: CGRect(x: x, y: y, width: w, height: h))
-            }
-            func fill(_ path: Path, _ color: Color) {
-                canvas.fill(path, with: .color(color))
-            }
-            func shade(_ path: Path, _ light: Color, _ dark: Color) {
-                canvas.fill(path, with: .linearGradient(Gradient(colors: [light, dark]),
-                    startPoint: point(5, 3), endPoint: point(27, 29)))
-            }
-            func stroke(_ path: Path, _ color: Color, _ width: CGFloat = 1) {
-                canvas.stroke(path, with: .color(color),
-                    style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
-            }
-            func polygon(_ points: [CGPoint]) -> Path {
-                Path { p in
-                    guard let first = points.first else { return }
-                    p.move(to: first)
-                    for next in points.dropFirst() { p.addLine(to: next) }
-                    p.closeSubpath()
+                func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+                func ellipse(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
+                    Path(ellipseIn: CGRect(x: x, y: y, width: w, height: h))
                 }
-            }
-
-            fill(ellipse(4, 27, 24, 3), ink.opacity(0.24))
-            switch kind {
-            case .recipe:
-                // Golden half-moon shell with a warm brown filling rim.
-                let rim = Path { p in
-                    p.move(to: point(2, 25))
-                    p.addCurve(to: point(29, 25), control1: point(3, 0), control2: point(28, 0))
-                    p.closeSubpath()
+                func fill(_ path: Path, _ color: Color) {
+                    canvas.fill(path, with: .color(color))
                 }
-                shade(rim, clay, Color(red: 0.38, green: 0.20, blue: 0.14))
-                stroke(rim, ink, 1.2)
-                let shell = Path { p in
-                    p.move(to: point(3, 25))
-                    p.addCurve(to: point(28, 25), control1: point(4, 3), control2: point(27, 3))
-                    p.closeSubpath()
+                func shade(_ path: Path, _ light: Color, _ dark: Color) {
+                    canvas.fill(path, with: .linearGradient(Gradient(colors: [light, dark]),
+                        startPoint: point(5, 3), endPoint: point(27, 29)))
                 }
-                canvas.fill(shell, with: .linearGradient(
-                    Gradient(colors: [
-                        Color(red: 1.00, green: 0.85, blue: 0.48),
-                        Color(red: 0.93, green: 0.68, blue: 0.25),
-                        Color(red: 0.72, green: 0.43, blue: 0.13)
-                    ]),
-                    startPoint: point(10, 7), endPoint: point(20, 27)))
-                stroke(shell, ink.opacity(0.85), 1)
-                let highlight = Path { p in
-                    p.move(to: point(5, 20))
-                    p.addQuadCurve(to: point(17, 10), control: point(8, 11))
+                func stroke(_ path: Path, _ color: Color, _ width: CGFloat = 1) {
+                    canvas.stroke(path, with: .color(color),
+                        style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
                 }
-                stroke(highlight, cream.opacity(0.55), 0.8)
-            case .drink:
-                // Glazed clay cup, chocolate foam and rising steam.
-                let handle = ellipse(21, 14, 8, 9)
-                stroke(handle, ink.opacity(0.7), 3.2)
-                stroke(handle, gold, 1.7)
-                let cup = Path { p in
-                    p.move(to: point(5, 13))
-                    p.addLine(to: point(8, 23))
-                    p.addQuadCurve(to: point(22, 23), control: point(15, 30))
-                    p.addLine(to: point(25, 13))
-                    p.closeSubpath()
-                }
-                shade(cup, gold, clay)
-                stroke(cup, ink.opacity(0.65), 0.9)
-                let rim = ellipse(5, 10, 20, 6)
-                shade(rim, cream, gold)
-                stroke(rim, ink.opacity(0.7), 0.8)
-                fill(ellipse(7, 11, 16, 3.6), Color(red: 0.40, green: 0.19, blue: 0.13))
-                stroke(Path { p in
-                    p.move(to: point(8, 19))
-                    p.addQuadCurve(to: point(22, 19), control: point(15, 22))
-                }, cream, 1.2)
-                for x in [11.0, 15, 19] {
-                    fill(polygon([point(x, 21), point(x + 1.1, 22.2), point(x, 23.3), point(x - 1.1, 22.2)]), cream)
-                }
-                for x in [12.0, 18] {
-                    let steam = Path { p in
-                        p.move(to: point(x, 9))
-                        p.addCurve(to: point(x, 2), control1: point(x - 3, 6.5), control2: point(x + 3, 5))
+                func polygon(_ points: [CGPoint]) -> Path {
+                    Path { p in
+                        guard let first = points.first else { return }
+                        p.move(to: first)
+                        for next in points.dropFirst() { p.addLine(to: next) }
+                        p.closeSubpath()
                     }
-                    stroke(steam, cream, 1.25)
-                    stroke(steam, gold.opacity(0.85), 0.55)
                 }
-            case .place:
-                // A stepped stone pyramid, central stairway and sun.
-                shade(ellipse(22, 3, 6, 6), cream, gold)
-                let temple = polygon([
-                    point(3, 25), point(3, 22), point(6, 22), point(6, 18),
-                    point(9, 18), point(9, 14), point(12, 14), point(12, 9),
-                    point(19, 9), point(19, 14), point(22, 14), point(22, 18),
-                    point(25, 18), point(25, 22), point(28, 22), point(28, 25)
-                ])
-                shade(temple, cream, gold)
-                stroke(temple, ink.opacity(0.72), 0.95)
-                let stair = polygon([point(12, 25), point(14, 13), point(17, 13), point(20, 25)])
-                shade(stair, clay, Color(red: 0.49, green: 0.28, blue: 0.24))
-                stroke(stair, ink.opacity(0.5), 0.65)
-                for y in [16.0, 19, 22] {
+
+                fill(ellipse(4, 27, 24, 3), ink.opacity(0.24))
+                switch kind {
+                case .recipe:
+                    break
+                case .drink:
+                    // Glazed clay cup, chocolate foam and rising steam.
+                    let handle = ellipse(21, 14, 8, 9)
+                    stroke(handle, ink.opacity(0.7), 3.2)
+                    stroke(handle, gold, 1.7)
+                    let cup = Path { p in
+                        p.move(to: point(5, 13))
+                        p.addLine(to: point(8, 23))
+                        p.addQuadCurve(to: point(22, 23), control: point(15, 30))
+                        p.addLine(to: point(25, 13))
+                        p.closeSubpath()
+                    }
+                    shade(cup, gold, clay)
+                    stroke(cup, ink.opacity(0.65), 0.9)
+                    let rim = ellipse(5, 10, 20, 6)
+                    shade(rim, cream, gold)
+                    stroke(rim, ink.opacity(0.7), 0.8)
+                    fill(ellipse(7, 11, 16, 3.6), Color(red: 0.40, green: 0.19, blue: 0.13))
                     stroke(Path { p in
-                        p.move(to: point(13, y))
-                        p.addLine(to: point(18.5, y))
-                    }, cream.opacity(0.85), 0.75)
+                        p.move(to: point(8, 19))
+                        p.addQuadCurve(to: point(22, 19), control: point(15, 22))
+                    }, cream, 1.2)
+                    for x in [11.0, 15, 19] {
+                        fill(polygon([point(x, 21), point(x + 1.1, 22.2), point(x, 23.3), point(x - 1.1, 22.2)]), cream)
+                    }
+                    for x in [12.0, 18] {
+                        let steam = Path { p in
+                            p.move(to: point(x, 9))
+                            p.addCurve(to: point(x, 2), control1: point(x - 3, 6.5), control2: point(x + 3, 5))
+                        }
+                        stroke(steam, cream, 1.25)
+                        stroke(steam, gold.opacity(0.85), 0.55)
+                    }
+                case .place:
+                    // A stepped stone pyramid, central stairway and sun.
+                    shade(ellipse(22, 3, 6, 6), cream, gold)
+                    let temple = polygon([
+                        point(3, 25), point(3, 22), point(6, 22), point(6, 18),
+                        point(9, 18), point(9, 14), point(12, 14), point(12, 9),
+                        point(19, 9), point(19, 14), point(22, 14), point(22, 18),
+                        point(25, 18), point(25, 22), point(28, 22), point(28, 25)
+                    ])
+                    shade(temple, cream, gold)
+                    stroke(temple, ink.opacity(0.72), 0.95)
+                    let stair = polygon([point(12, 25), point(14, 13), point(17, 13), point(20, 25)])
+                    shade(stair, clay, Color(red: 0.49, green: 0.28, blue: 0.24))
+                    stroke(stair, ink.opacity(0.5), 0.65)
+                    for y in [16.0, 19, 22] {
+                        stroke(Path { p in
+                            p.move(to: point(13, y))
+                            p.addLine(to: point(18.5, y))
+                        }, cream.opacity(0.85), 0.75)
+                    }
+                    stroke(Path { p in
+                        p.move(to: point(6, 21)); p.addLine(to: point(11, 21))
+                        p.move(to: point(20, 17)); p.addLine(to: point(22, 17))
+                    }, clay.opacity(0.75), 0.8)
+                    fill(ellipse(2, 24, 5, 2.5), jade)
                 }
-                stroke(Path { p in
-                    p.move(to: point(6, 21)); p.addLine(to: point(11, 21))
-                    p.move(to: point(20, 17)); p.addLine(to: point(22, 17))
-                }, clay.opacity(0.75), 0.8)
-                fill(ellipse(2, 24, 5, 2.5), jade)
             }
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
         }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
 }
 
