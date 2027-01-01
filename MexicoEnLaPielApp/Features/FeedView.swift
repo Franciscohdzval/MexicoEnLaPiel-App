@@ -686,7 +686,7 @@ struct FeedView: View {
                 Text("MÉXICO EN LA PIEL")
                     .font(.system(size: 10, weight: .bold))
                     .tracking(1.5)
-                    .foregroundStyle(HomeHeritageBackdrop.rose)
+                    .foregroundStyle(HomeHeritageBackdrop.azul)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                 Spacer(minLength: 4)
@@ -735,7 +735,7 @@ struct FeedView: View {
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(LinearGradient(colors: [HomeHeritageBackdrop.rose.opacity(0.55), .white.opacity(0.06)],
+                .strokeBorder(LinearGradient(colors: [HomeHeritageBackdrop.azul.opacity(0.55), .white.opacity(0.06)],
                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
                 .allowsHitTesting(false)
         }
@@ -797,9 +797,9 @@ struct FeedView: View {
             .padding(17)
             .background {
                 ZStack(alignment: .trailing) {
-                    LinearGradient(colors: [Color(red: 0.22, green: 0.10, blue: 0.16),
-                                            Color(red: 0.39, green: 0.15, blue: 0.23),
-                                            Color(red: 0.17, green: 0.14, blue: 0.17)],
+                    LinearGradient(colors: [Color(red: 0.10, green: 0.16, blue: 0.27),
+                                            Color(red: 0.15, green: 0.27, blue: 0.49),
+                                            Color(red: 0.12, green: 0.15, blue: 0.21)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing)
                     MexicaGlyphPattern()
                         .opacity(0.55)
@@ -1291,18 +1291,18 @@ private struct FeedPostCard: View {
 
 // Fine geometric lines inspired by the stone fretwork at Mitla.
 private struct HomeHeritageBackdrop: View {
-    static let rose = AppColors.rosaMexicano
+    static let azul = AppColors.talavera
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
                 LinearGradient(
-                    colors: [Color(red: 0.066, green: 0.060, blue: 0.080),
-                             Color(red: 0.24, green: 0.10, blue: 0.18),
-                             Color(red: 0.09, green: 0.08, blue: 0.12)],
+                    colors: [Color(red: 0.075, green: 0.080, blue: 0.110),
+                             Color(red: 0.10, green: 0.19, blue: 0.34),
+                             Color(red: 0.09, green: 0.11, blue: 0.16)],
                     startPoint: .topLeading, endPoint: .bottomTrailing
                 )
-                RadialGradient(colors: [AppColors.bugambilia.opacity(0.36), .clear],
+                RadialGradient(colors: [AppColors.talaveraFondo.opacity(0.36), .clear],
                                center: .topTrailing, startRadius: 4, endRadius: 230)
 
                 Canvas { context, size in
@@ -1312,7 +1312,7 @@ private struct HomeHeritageBackdrop: View {
                         let d = radius * 2
                         let arc = Path(ellipseIn: CGRect(x: origin.x - radius, y: origin.y - radius,
                                                          width: d, height: d))
-                        context.stroke(arc, with: .color(Self.rose.opacity(0.16)), lineWidth: 0.8)
+                        context.stroke(arc, with: .color(Self.azul.opacity(0.16)), lineWidth: 0.8)
                     }
                     for row in 0..<5 {
                         let y = size.height - CGFloat(row * 12) - 5
@@ -1326,7 +1326,7 @@ private struct HomeHeritageBackdrop: View {
                             fret.addLine(to: CGPoint(x: x + 15, y: y))
                             fret.addLine(to: CGPoint(x: x + 22, y: y))
                         }
-                        context.stroke(fret, with: .color(Self.rose.opacity(0.20)), lineWidth: 1)
+                        context.stroke(fret, with: .color(Self.azul.opacity(0.20)), lineWidth: 1)
                     }
                 }
                 .mask {
@@ -1542,7 +1542,7 @@ struct FeedDiscoveryDetail: View {
                                     .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent)
-                            .tint(AppColors.bugambilia)
+                            .tint(AppColors.talaveraFondo)
                         }
                     }
                     if !post.sampleComments.isEmpty {

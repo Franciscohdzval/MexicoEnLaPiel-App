@@ -580,7 +580,7 @@ struct ProfileTabView: View {
                 .padding(.vertical, 8)
         }
         if #available(iOS 26.0, *) {
-            button.buttonStyle(.glassProminent).tint(AppColors.bugambilia)
+            button.buttonStyle(.glassProminent).tint(AppColors.talaveraFondo)
         } else {
             button.buttonStyle(.borderedProminent).tint(AppColors.verdeFondo)
         }
@@ -779,14 +779,14 @@ private struct ProfileFriendsHub: View {
 }
 
 struct ProfileBannerArtwork: View {
-    private let ink = Color(red: 0.79, green: 0.55, blue: 0.57)
+    private let ink = Color(red: 0.55, green: 0.68, blue: 0.88)
 
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .trailing) {
                 LinearGradient(colors: [Color(red: 0.09, green: 0.10, blue: 0.12),
-                                        Color(red: 0.29, green: 0.12, blue: 0.19),
-                                        Color(red: 0.18, green: 0.10, blue: 0.15)],
+                                        Color(red: 0.12, green: 0.22, blue: 0.40),
+                                        Color(red: 0.10, green: 0.14, blue: 0.22)],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                 Canvas { context, size in
                     let center = CGPoint(x: size.width - 54, y: size.height * 0.55)
@@ -831,9 +831,9 @@ struct ProfileBannerArtwork: View {
 private enum DiscoveryColors {
     static func color(_ kind: ContributionKind) -> Color {
         switch kind {
-        case .recipe: return Color(red: 0.82, green: 0.38, blue: 0.51)
+        case .recipe: return AppColors.barro
         case .place: return AppColors.jade
-        case .drink: return Color(red: 0.79, green: 0.64, blue: 0.40)
+        case .drink: return AppColors.maiz
         }
     }
 }

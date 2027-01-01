@@ -740,24 +740,24 @@ struct FeedPost: Identifiable {
 
 enum AppColors {
     // Mexican pigments, balanced for legibility in both appearances.
-    static let rosaMexicano = adaptive(light: (0.58, 0.10, 0.32), dark: (0.98, 0.47, 0.67))
-    static let bugambilia = adaptive(light: (0.46, 0.10, 0.26), dark: (0.52, 0.15, 0.30))
-    static let talavera = adaptive(light: (0.16, 0.32, 0.62), dark: (0.48, 0.66, 0.98))
+    static let talavera = adaptive(light: (40.0 / 255, 84.0 / 255, 161.0 / 255),
+                                   dark: (120.0 / 255, 157.0 / 255, 235.0 / 255))
+    static let talaveraFondo = adaptive(light: (0.14, 0.28, 0.50), dark: (0.16, 0.30, 0.55))
     static let agave = adaptive(light: (0.16, 0.41, 0.34), dark: (0.39, 0.73, 0.60))
     static let maiz = adaptive(light: (0.53, 0.33, 0.10), dark: (0.94, 0.70, 0.32))
     static let barro = adaptive(light: (0.60, 0.27, 0.19), dark: (0.88, 0.48, 0.34))
 
-    static let crema = adaptive(light: (0.966, 0.947, 0.923), dark: (0.066, 0.060, 0.080))
-    static let superficie = adaptive(light: (1.0, 0.992, 0.977), dark: (0.115, 0.105, 0.137))
-    static let superficieElevada = adaptive(light: (0.984, 0.963, 0.942), dark: (0.155, 0.137, 0.180))
-    static let tinta = adaptive(light: (0.12, 0.10, 0.15), dark: (0.97, 0.94, 0.91))
-    static let linea = adaptive(light: (0.85, 0.81, 0.79), dark: (0.25, 0.22, 0.29))
+    static let crema = adaptive(light: (0.957, 0.937, 0.906), dark: (0.075, 0.080, 0.110))
+    static let superficie = adaptive(light: (1.0, 0.992, 0.976), dark: (0.115, 0.125, 0.165))
+    static let superficieElevada = adaptive(light: (0.98, 0.957, 0.925), dark: (0.15, 0.17, 0.22))
+    static let tinta = adaptive(light: (0.10, 0.13, 0.19), dark: (0.96, 0.95, 0.93))
+    static let linea = adaptive(light: (0.84, 0.82, 0.79), dark: (0.23, 0.25, 0.32))
     static let oro = adaptive(light: (0.48, 0.34, 0.27), dark: (0.78, 0.64, 0.52))
-    static let halo = adaptive(light: (0.83, 0.57, 0.66), dark: (0.38, 0.12, 0.24))
+    static let halo = adaptive(light: (0.57, 0.68, 0.85), dark: (0.14, 0.25, 0.47))
 
     // Existing controls share these aliases throughout the app.
-    static let verde = rosaMexicano
-    static let verdeFondo = bugambilia
+    static let verde = talavera
+    static let verdeFondo = talaveraFondo
     static let jade = agave
     static let chile = barro
 
