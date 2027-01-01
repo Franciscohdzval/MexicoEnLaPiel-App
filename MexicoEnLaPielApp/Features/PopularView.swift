@@ -466,7 +466,7 @@ private struct PopularThumbnail: View {
             } else if let name = post.imageName {
                 Image(name).resizable().scaledToFill()
             } else {
-                Image(systemName: post.kind.symbol)
+                CulturalKindSymbol(kind: post.kind, size: 18)
                     .font(.system(size: 19, weight: .medium))
                     .foregroundStyle(PopularPalette.color(for: post.kind))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

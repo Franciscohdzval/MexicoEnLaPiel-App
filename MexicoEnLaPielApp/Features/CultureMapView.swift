@@ -607,7 +607,7 @@ struct CultureMapView: View {
                 ForEach(venues) { venue in
                     Annotation(venue.name, coordinate: venue.coordinate) {
                         Button { venueDetail = venue } label: {
-                            Image(systemName: venue.kind.symbol)
+                            CulturalKindSymbol(kind: venue.kind, size: 18)
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .frame(width: 31, height: 31)

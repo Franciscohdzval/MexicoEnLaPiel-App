@@ -139,7 +139,7 @@ struct ExperienceRatingSheet: View {
                     }
 
                     HStack(spacing: 13) {
-                        Image(systemName: post.kind.symbol)
+                        CulturalKindSymbol(kind: post.kind, size: 18)
                             .font(.system(size: 18, weight: .medium))
                             .foregroundStyle(post.kind.accentColor)
                             .frame(width: 48, height: 48)
@@ -518,7 +518,7 @@ struct CulturalDiaryView: View {
                     if let place = entry.location {
                         Annotation(entry.title, coordinate: place.coordinate, anchor: .bottom) {
                             Button { selectedMapID = entry.id } label: {
-                                Image(systemName: entry.kind.symbol)
+                                CulturalKindSymbol(kind: entry.kind, size: 18)
                                     .font(.system(size: 15, weight: .semibold))
                                     .foregroundStyle(.white)
                                     .frame(width: 36, height: 36)
@@ -636,7 +636,7 @@ struct CulturalDiaryView: View {
 
     private func discoveryRow(_ entry: DiscoveryRecord) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: entry.kind.symbol)
+            CulturalKindSymbol(kind: entry.kind, size: 18)
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(entry.kind.accentColor)
                 .frame(width: 44, height: 44)

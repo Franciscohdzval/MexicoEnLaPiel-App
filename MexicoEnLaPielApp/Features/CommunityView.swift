@@ -128,7 +128,10 @@ private struct ContributionCard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
             }
             HStack {
-                Label(contribution.kind.title, systemImage: contribution.kind.symbol).font(.caption.weight(.semibold)).foregroundStyle(contribution.kind.accentColor)
+                HStack(spacing: 5) {
+                    CulturalKindSymbol(kind: contribution.kind, size: 15)
+                    Text(contribution.kind.title)
+                }.font(.caption.weight(.semibold)).foregroundStyle(contribution.kind.accentColor)
                 Spacer()
                 Text(contribution.createdAt, style: .date).font(.caption2.weight(.medium)).foregroundStyle(AppColors.tinta.opacity(0.48))
             }

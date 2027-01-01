@@ -390,7 +390,7 @@ struct ProfileView: View {
                     Image(imageName).resizable().scaledToFill()
                 } else {
                     post.kind.accentColor.opacity(0.12)
-                        .overlay(Image(systemName: post.kind.symbol).foregroundStyle(post.kind.accentColor))
+                        .overlay(CulturalKindSymbol(kind: post.kind, size: 18).foregroundStyle(post.kind.accentColor))
                 }
             }
             .frame(width: 62, height: 62)
