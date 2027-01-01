@@ -791,18 +791,32 @@ struct CulturalCategoryIcon: View {
         Path { path in
             switch kind {
             case .recipe:
-                // A taco in profile with a folded tortilla and visible filling.
-                path.move(to: CGPoint(x: 2, y: 16))
-                path.addQuadCurve(to: CGPoint(x: 22, y: 16), control: CGPoint(x: 12, y: 27))
-                path.addQuadCurve(to: CGPoint(x: 2, y: 16), control: CGPoint(x: 15, y: 8))
+                // Street taco viewed from above, with a soft corn tortilla.
+                path.move(to: CGPoint(x: 2, y: 14))
+                path.addCurve(to: CGPoint(x: 11, y: 5.5),
+                              control1: CGPoint(x: 2, y: 10), control2: CGPoint(x: 6, y: 6.5))
+                path.addCurve(to: CGPoint(x: 22, y: 11),
+                              control1: CGPoint(x: 16, y: 4), control2: CGPoint(x: 21, y: 6.5))
+                path.addCurve(to: CGPoint(x: 13, y: 19.5),
+                              control1: CGPoint(x: 23, y: 15), control2: CGPoint(x: 18, y: 19))
+                path.addCurve(to: CGPoint(x: 2, y: 14),
+                              control1: CGPoint(x: 7, y: 21), control2: CGPoint(x: 2, y: 18))
                 path.closeSubpath()
-                path.move(to: CGPoint(x: 4, y: 13))
-                path.addQuadCurve(to: CGPoint(x: 7, y: 9), control: CGPoint(x: 4, y: 9))
-                path.addQuadCurve(to: CGPoint(x: 11, y: 7), control: CGPoint(x: 9, y: 10))
-                path.addQuadCurve(to: CGPoint(x: 15, y: 8), control: CGPoint(x: 13, y: 5))
-                path.addQuadCurve(to: CGPoint(x: 20, y: 13), control: CGPoint(x: 19, y: 8))
-                path.move(to: CGPoint(x: 7, y: 17))
-                path.addQuadCurve(to: CGPoint(x: 17, y: 18), control: CGPoint(x: 12, y: 21))
+                path.move(to: CGPoint(x: 3.5, y: 17))
+                path.addQuadCurve(to: CGPoint(x: 18.5, y: 18), control: CGPoint(x: 9, y: 23))
+                // Chopped carne, onion and cilantro in the center.
+                path.move(to: CGPoint(x: 6, y: 13))
+                path.addLine(to: CGPoint(x: 9, y: 10.5))
+                path.addLine(to: CGPoint(x: 12, y: 11.5))
+                path.addLine(to: CGPoint(x: 15, y: 9))
+                path.addLine(to: CGPoint(x: 18.5, y: 11.5))
+                path.addLine(to: CGPoint(x: 16, y: 15))
+                path.addLine(to: CGPoint(x: 11, y: 16.5))
+                path.addLine(to: CGPoint(x: 6, y: 13))
+                path.move(to: CGPoint(x: 10, y: 13))
+                path.addLine(to: CGPoint(x: 12, y: 14))
+                path.move(to: CGPoint(x: 14, y: 12))
+                path.addLine(to: CGPoint(x: 15.5, y: 12.5))
             case .place:
                 // Stepped architecture and the central stairway.
                 path.move(to: CGPoint(x: 2, y: 21))
@@ -922,36 +936,39 @@ struct CulturalCategoryIllustration: View {
             fill(ellipse(4, 27, 24, 3), ink.opacity(0.24))
             switch kind {
             case .recipe:
-                // Folded tortilla with a clearly visible layer of filling.
-                let plate = ellipse(2, 23, 28, 6)
-                shade(plate, cream, glaze)
-                stroke(plate, ink.opacity(0.7), 0.9)
-                let filling = Path { p in
-                    p.move(to: point(4, 19))
-                    p.addQuadCurve(to: point(9, 10), control: point(5, 11))
-                    p.addQuadCurve(to: point(15, 8), control: point(12, 11))
-                    p.addQuadCurve(to: point(22, 11), control: point(19, 7))
-                    p.addQuadCurve(to: point(28, 19), control: point(26, 12))
+                // A street taco on a soft corn tortilla, seen from above.
+                let tortilla = Path { p in
+                    p.move(to: point(3, 19))
+                    p.addCurve(to: point(15, 7), control1: point(3, 13), control2: point(9, 8))
+                    p.addCurve(to: point(29, 13), control1: point(22, 5), control2: point(28, 8))
+                    p.addCurve(to: point(18, 25), control1: point(31, 19), control2: point(24, 24))
+                    p.addCurve(to: point(3, 19), control1: point(10, 28), control2: point(3, 24))
                     p.closeSubpath()
                 }
-                shade(filling, jade, clay)
-                stroke(filling, ink.opacity(0.7), 0.9)
-                for (x, y) in [(8.0, 13.0), (12, 10), (16, 11), (20, 10.5), (24, 14)] as [(CGFloat, CGFloat)] {
-                    fill(ellipse(x, y, 2.8, 2.2), jade)
+                shade(tortilla, cream, gold)
+                stroke(tortilla, ink.opacity(0.7), 1)
+                let edge = Path { p in
+                    p.move(to: point(5, 23))
+                    p.addQuadCurve(to: point(26, 21), control: point(16, 31))
                 }
-                for (x, y) in [(11.0, 13.0), (18, 12), (23, 15)] as [(CGFloat, CGFloat)] {
-                    fill(ellipse(x, y, 2.2, 1.8), clay)
-                }
-                let shell = Path { p in
-                    p.move(to: point(4, 19))
-                    p.addQuadCurve(to: point(28, 19), control: point(17, 10))
-                    p.addQuadCurve(to: point(4, 19), control: point(16, 33))
+                stroke(edge, clay.opacity(0.8), 0.9)
+                let meat = Path { p in
+                    p.move(to: point(7, 17))
+                    p.addQuadCurve(to: point(16, 11), control: point(11, 12))
+                    p.addQuadCurve(to: point(25, 14), control: point(22, 9))
+                    p.addQuadCurve(to: point(17, 22), control: point(24, 20))
+                    p.addQuadCurve(to: point(7, 17), control: point(11, 24))
                     p.closeSubpath()
                 }
-                shade(shell, cream, gold)
-                stroke(shell, ink.opacity(0.7), 1)
-                for (x, y) in [(9.0, 20.0), (13.5, 22), (18, 20), (22, 22)] as [(CGFloat, CGFloat)] {
-                    fill(ellipse(x, y, 1.5, 1.1), clay.opacity(0.75))
+                shade(meat, clay, Color(red: 0.38, green: 0.20, blue: 0.14))
+                for (x, y) in [(9.0, 16.0), (14, 14), (19, 16), (15, 19), (22, 13)] as [(CGFloat, CGFloat)] {
+                    fill(ellipse(x, y, 2.4, 1.8), gold)
+                }
+                for (x, y) in [(11.0, 15.0), (17, 13), (20, 18), (12, 19)] as [(CGFloat, CGFloat)] {
+                    fill(ellipse(x, y, 2.7, 1.7), jade)
+                }
+                for (x, y) in [(13.0, 16.0), (18, 18), (23, 15)] as [(CGFloat, CGFloat)] {
+                    fill(ellipse(x, y, 1.7, 1.7), cream)
                 }
             case .drink:
                 // Glazed clay cup, chocolate foam and rising steam.
