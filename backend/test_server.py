@@ -47,13 +47,42 @@ class CommunityTests(unittest.TestCase):
     def post_body(self):
         image = io.BytesIO()
         Image.new("RGB", (30, 30), "red").save(image, "PNG")
-        return {"rights_confirmed": True, "kind": "place", "title": "Museo regional", "region": "Oaxaca",
+        return {"experience_confirmed": True, "rights_confirmed": True, "kind": "place", "title": "Museo regional", "region": "Oaxaca",
                 "municipality": "Oaxaca de Juárez", "details": "Un museo de historia local.",
                 "preparation": "", "tags": ["Cultural", "Museo", "Histórico"],
                 "locations": [{"id": "p1", "municipality": "Oaxaca de Juárez", "region": "Oaxaca",
                                "latitude": 17.07, "longitude": -96.72}],
                 "macroregions": [], "nationwide": False,
                 "photo": base64.b64encode(image.getvalue()).decode()}
+
+    def test_cultural_level_counts_only_confirmed_published_originals_and_unique_opinions(self):
+        admin, admin_id = self.register(1)
+        author, _ = self.register(2)
+        other, _ = self.register(3)
+        with closing(server.connect()) as db, db:
+            db.execute("INSERT INTO moderators(user_id) VALUES(?)", (admin_id,))
+        self.assertEqual(self.call("GET", "/v1/me/level")[0], 401)
+        self.assertEqual(self.call("POST", "/v1/posts", dict(self.post_body(), experience_confirmed=False), author)[0], 400)
+        status, response = self.call("POST", "/v1/posts", self.post_body(), author)
+        self.assertEqual(status, 201)
+        post_id = response["post"]["id"]
+        self.assertEqual(self.call("GET", "/v1/me/level", token=author)[1]["original_ids"], [])
+        self.assertEqual(self.call("POST", f"/v1/posts/{post_id}/confirm-experience", token=other)[0], 404)
+        self.assertEqual(self.call("POST", f"/v1/moderation/posts/{post_id}/decision", {"decision": "approve"}, admin)[0], 200)
+        for body in ({"rating": 4}, {"message": "Una tradición familiar"}):
+            status, result = self.call("POST", "/v1/posts/mole-poblano/experiences", body, author)
+            self.assertEqual(status, 201)
+            eid = result["experience"]["id"]
+            self.assertEqual(self.call("POST", f"/v1/moderation/experiences/{eid}/decision", {"decision": "approve"}, admin)[0], 200)
+        level = self.call("GET", "/v1/me/level", token=author)[1]
+        self.assertEqual(level["original_ids"], [post_id])
+        self.assertEqual(level["experience_ids"], ["mole-poblano"])
+        # Legacy contributions require the author's explicit confirmation.
+        with closing(server.connect()) as db, db:
+            db.execute("UPDATE posts SET payload=? WHERE id=?", (json.dumps({"kind": "place"}), post_id))
+        self.assertEqual(self.call("GET", "/v1/me/level", token=author)[1]["original_ids"], [])
+        self.assertEqual(self.call("POST", f"/v1/posts/{post_id}/confirm-experience", token=author)[0], 200)
+        self.assertEqual(self.call("GET", "/v1/me/level", token=author)[1]["original_ids"], [post_id])
 
     def test_public_rating_summary_uses_approved_unique_votes_and_locations(self):
         admin, admin_id = self.register(1)

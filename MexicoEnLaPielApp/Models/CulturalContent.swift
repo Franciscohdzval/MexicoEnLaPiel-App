@@ -507,6 +507,7 @@ final class CommunityContribution {
     var communityAttribution: String?
     var culturalReviewFlag: Bool?
     var rightsConfirmed: Bool?
+    var experienceConfirmed: Bool?
 
     var tags: [String] {
         (tagsRawValue ?? "").split(separator: "|").map(String.init)
@@ -622,6 +623,7 @@ struct FeedPost: Identifiable {
     var photoCredit: CatalogPhotoCredit? = nil
     var samplePhoto: CatalogSamplePhoto? = nil
     var isEditorialRegional: Bool = false
+    var experienceConfirmed: Bool = false
     var sources: [CatalogSource] = []
     var communityAttribution: String? = nil
     var sourceReference: String? = nil

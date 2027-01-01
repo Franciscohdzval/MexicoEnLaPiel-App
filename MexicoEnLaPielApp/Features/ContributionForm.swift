@@ -34,6 +34,7 @@ struct ContributionForm: View {
     @State private var communityAttribution = ""
     @State private var culturalReviewFlag = false
     @State private var rightsConfirmed = false
+    @State private var experienceConfirmed = false
     @State private var latitude: Double?
     @State private var longitude: Double?
     @State private var locationScope: ContributionLocationScope = .single
@@ -118,7 +119,7 @@ struct ContributionForm: View {
         (kind == .place || !preparation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) &&
         duplicateCheckedKey == duplicateSearchKey && !visibleDuplicates.contains(where: \.exact) &&
         photoData != nil && !isConvertingPhoto && selectedTags.count >= 3 &&
-        hasValidScope && rightsConfirmed && !isCheckingModeration &&
+        hasValidScope && rightsConfirmed && experienceConfirmed && !isCheckingModeration &&
         ContributionModeration.textIssue(in: [title, defaultAuthorName, region, municipality, details, kind == .place ? "" : preparation, sourceReference, communityAttribution]) == nil
     }
 
@@ -446,6 +447,9 @@ struct ContributionForm: View {
                         Toggle("Requiere revisión cultural especial", isOn: $culturalReviewFlag)
                         Text("Marca esta opción si intervienen conocimientos comunitarios o contenido sensible. Evita publicar conocimientos reservados.")
                             .font(.caption).foregroundStyle(.secondary)
+                        Toggle(kind == .place ? "He visitado este lugar" : "He probado este platillo o bebida", isOn: $experienceConfirmed)
+                        Text("Confirma tu experiencia personal para que un aporte original aprobado cuente en tu nivel cultural.")
+                            .font(.caption).foregroundStyle(.secondary)
                         Toggle("Tengo permiso para compartir la foto y el contenido", isOn: $rightsConfirmed)
                     }
 
@@ -572,6 +576,7 @@ struct ContributionForm: View {
         contribution.communityAttribution = communityAttribution.trimmingCharacters(in: .whitespacesAndNewlines)
         contribution.culturalReviewFlag = culturalReviewFlag
         contribution.rightsConfirmed = rightsConfirmed
+        contribution.experienceConfirmed = experienceConfirmed
         isCheckingModeration = true
         do {
             try await onSave(contribution)
@@ -801,6 +806,7 @@ struct ContributionForm: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
                 .onChange(of: kind) { _, newKind in
+                    experienceConfirmed = false
                     selectedTags.removeAll()
                     if newKind == .place {
                         locationScope = .single

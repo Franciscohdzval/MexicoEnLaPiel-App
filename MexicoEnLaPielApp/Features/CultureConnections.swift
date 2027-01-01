@@ -3,13 +3,14 @@ import UIKit
 import CoreTransferable
 import UniformTypeIdentifiers
 
-// Levels measure the share of the current catalog that the user has recorded.
+// Fixed milestones keep levels stable as the catalog grows.
 struct CulturalLevel: Identifiable {
     let id: Int
     let name: String
     let symbol: String
     let color: Color
-    var threshold: Double { Double(id - 1) / 10 }
+    var threshold: Int { Self.milestones[id - 1] }
+    static let milestones = [0, 5, 12, 22, 35, 52, 74, 102, 137, 180]
 
     static let all: [CulturalLevel] = [
         .init(id: 1, name: "Agave", symbol: "leaf.fill", color: Color(red: 0.39, green: 0.69, blue: 0.63)),
@@ -24,9 +25,8 @@ struct CulturalLevel: Identifiable {
         .init(id: 10, name: "Sol de México", symbol: "sun.max.fill", color: Color(red: 0.95, green: 0.72, blue: 0.34))
     ]
 
-    static func current(fraction: Double) -> CulturalLevel {
-        let safe = min(1, max(0, fraction))
-        return all[min(9, Int(safe * 10))]
+    static func current(points: Int) -> CulturalLevel {
+        all.last(where: { max(0, points) >= $0.threshold }) ?? all[0]
     }
 }
 
@@ -59,30 +59,47 @@ struct CulturalLevelBadge: View {
     }
 }
 
-struct CulturalLevelCard: View {
-    let fraction: Double
-    let completed: Int
-    let total: Int
-    private var level: CulturalLevel { .current(fraction: fraction) }
-    private var next: CulturalLevel? { level.id < 10 ? CulturalLevel.all[level.id] : nil }
-    private var stageProgress: Double {
-        guard let next else { return 1 }
-        return min(1, max(0, (fraction - level.threshold) / (next.threshold - level.threshold)))
+// Each distinct element counts once, even when it is tried in several places.
+// Original contributions receive a bonus only after publication and confirmation.
+struct CulturalAchievementProgress {
+    let experienceIDs: Set<String>
+    let originalIDs: Set<String>
+
+    init(memories: [CulturalMemory], activity: CulturalLevelResponse?) {
+        originalIDs = Set(activity?.original_ids ?? [])
+        let personal = memories.filter { (1...5).contains($0.rating) }.map(\.postID)
+        experienceIDs = Set(personal).union(activity?.experience_ids ?? []).union(originalIDs)
     }
+
+    var experiences: Int { experienceIDs.count }
+    var originals: Int { originalIDs.count }
+    var bonus: Int { originals * 4 }
+    var points: Int { experiences + bonus }
+    var level: CulturalLevel { .current(points: points) }
+    var next: CulturalLevel? { level.id < CulturalLevel.all.count ? CulturalLevel.all[level.id] : nil }
+    var stageProgress: Double {
+        guard let next else { return 1 }
+        return min(1, max(0, Double(points - level.threshold) / Double(next.threshold - level.threshold)))
+    }
+}
+
+struct CulturalLevelCard: View {
+    let progress: CulturalAchievementProgress
+    private var level: CulturalLevel { progress.level }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack(spacing: 15) {
                 CulturalLevelBadge(level: level, size: 74)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("NIVEL \(level.id) DE 10")
-                        .font(.system(size: 10, weight: .bold)).tracking(1.3)
+                    Text("NIVEL CULTURAL · \(level.id) DE 10")
+                        .font(.system(size: 10, weight: .bold)).tracking(1.1)
                         .foregroundStyle(level.color)
                     Text(level.name)
                         .font(.system(size: 25, weight: .semibold, design: .rounded))
                         .foregroundStyle(AppColors.tinta)
-                    Text("\(completed) de \(total) descubrimientos")
-                        .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.62))
+                    Text("\(progress.points) puntos culturales")
+                        .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.65))
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
@@ -93,17 +110,26 @@ struct CulturalLevelCard: View {
                     Capsule().fill(level.color.opacity(0.15))
                     Capsule().fill(LinearGradient(colors: [level.color.opacity(0.65), level.color],
                                                   startPoint: .leading, endPoint: .trailing))
-                        .frame(width: geo.size.width * stageProgress)
+                        .frame(width: geo.size.width * progress.stageProgress)
                 }
             }
             .frame(height: 7)
             HStack {
-                Text(next.map { "Siguiente · \($0.name)" } ?? "Nivel máximo")
+                Text(progress.next.map { "Siguiente · \($0.name)" } ?? "Nivel máximo")
                 Spacer()
-                Text("\(Int((fraction * 100).rounded()))% del catálogo")
+                if let next = progress.next {
+                    Text("\(progress.points) / \(next.threshold) puntos")
+                }
             }
             .font(.caption.weight(.medium))
-            .foregroundStyle(AppColors.tinta.opacity(0.58))
+            .foregroundStyle(AppColors.tinta.opacity(0.65))
+            HStack(alignment: .top, spacing: 12) {
+                Label("\(progress.experiences) experiencias", systemImage: "star")
+                Spacer(minLength: 0)
+                Label("\(progress.originals) aportes originales", systemImage: "sparkles")
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(AppColors.tinta.opacity(0.75))
         }
         .padding(18)
         .background {
@@ -121,23 +147,39 @@ struct CulturalLevelCard: View {
 }
 
 struct CulturalLevelsView: View {
-    let fraction: Double
+    let progress: CulturalAchievementProgress
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Tu colección cultural")
+                Text("Tu nivel cultural")
                     .font(.system(size: 30, weight: .semibold, design: .rounded))
                     .foregroundStyle(AppColors.tinta)
-                Text("Cada nivel se desbloquea al registrar otro 10% del catálogo disponible. Los niveles se recalculan si cambia el catálogo.")
-                    .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.65))
+                Text("Explora y comparte para avanzar. Cada elemento que registras o comentas cuenta una vez, aunque lo pruebes en varios lugares.")
+                    .font(.subheadline).foregroundStyle(AppColors.tinta.opacity(0.7))
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("Experiencia · +1 punto", systemImage: "star")
+                    Text("Registra una nota personal o comparte una opinión o valoración pública aprobada.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Divider()
+                    Label("Aporte original · +4 puntos extra", systemImage: "sparkles")
+                    Text("Un elemento nuevo aprobado cuenta si confirmaste que lo probaste o visitaste. Incluye también el punto de experiencia. Las fotos y los comentarios de elementos existentes no suman otro aporte.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Divider()
+                    Text("\(progress.experiences) experiencias + \(progress.bonus) puntos de aportes = \(progress.points) puntos")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .foregroundStyle(AppColors.tinta)
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
                 ForEach(CulturalLevel.all) { level in
-                    let unlocked = fraction >= level.threshold
+                    let unlocked = progress.points >= level.threshold
                     HStack(spacing: 15) {
                         CulturalLevelBadge(level: level, size: 52, locked: !unlocked)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("\(level.id) · \(level.name)")
                                 .font(.headline).foregroundStyle(AppColors.tinta)
-                            Text("\(Int(level.threshold * 100))% del catálogo")
+                            Text("\(level.threshold) puntos")
                                 .font(.caption).foregroundStyle(AppColors.tinta.opacity(0.6))
                         }
                         Spacer()

@@ -420,6 +420,25 @@ struct ProfileTabView: View {
     @AppStorage("profile.discovery.state") private var state = "Todo México"
     @State private var selectedPost: FeedPost?
     @State private var sharingProfile: SharedCultureProfile?
+    @ObservedObject private var community = RemoteCommunity.shared
+    @State private var levelActivity: CulturalLevelResponse?
+    @State private var levelActivityError = false
+
+    private var achievement: CulturalAchievementProgress {
+        CulturalAchievementProgress(memories: memories, activity: levelActivity)
+    }
+
+    private func loadLevelActivity() async {
+        guard let id = community.user?.id else { levelActivity = nil; return }
+        do {
+            let activity = try await community.culturalLevelActivity()
+            guard community.user?.id == id else { return }
+            levelActivity = activity
+            levelActivityError = false
+        } catch {
+            if community.user?.id == id { levelActivityError = true }
+        }
+    }
 
     private var memories: [CulturalMemory] { CulturalJournalStore.entries(from: journalData) }
     private var progress: DiscoveryProgress {
@@ -441,7 +460,7 @@ struct ProfileTabView: View {
         var profile = SharedCultureProfile(
             id: ownerID, name: name, handle: handle, bio: bio,
             posts: ownedPosts.map(SharedCulturePost.init),
-            level: CulturalLevel.current(fraction: overallProgress.fraction).id,
+            level: achievement.level.id,
             completion: overallProgress.fraction
         )
         profile.avatar = avatar.isEmpty ? nil : avatar
@@ -493,12 +512,15 @@ struct ProfileTabView: View {
                     .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
 
                     NavigationLink {
-                        CulturalLevelsView(fraction: overallProgress.fraction)
+                        CulturalLevelsView(progress: achievement)
                     } label: {
-                        CulturalLevelCard(fraction: overallProgress.fraction,
-                                          completed: overallProgress.completed, total: overallProgress.total)
+                        CulturalLevelCard(progress: achievement)
                     }
                     .buttonStyle(.plain)
+                    if levelActivityError {
+                        Button("Actualizar nivel cultural") { Task { await loadLevelActivity() } }
+                            .font(.footnote)
+                    }
 
                     if #available(iOS 26.0, *) {
                         GlassEffectContainer(spacing: 10) {
@@ -561,10 +583,18 @@ struct ProfileTabView: View {
                     .accessibilityLabel("Configuración")
                 }
             }
+            .task(id: community.user?.id) {
+                levelActivity = nil
+                levelActivityError = false
+                await loadLevelActivity()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .sharedExperienceSubmitted)) { _ in
+                Task { await loadLevelActivity() }
+            }
             .sheet(item: $sharingProfile) { profile in
                 ProfileShareSheet(profile: profile)
             }
-            .sheet(item: $selectedPost) { post in
+            .sheet(item: $selectedPost, onDismiss: { Task { await loadLevelActivity() } }) { post in
                 ProfilePublicationDetail(post: post, existing: memories.first { $0.postID == post.id },
                                          onRecordExperience: onRecordExperience)
             }
@@ -1137,6 +1167,9 @@ private struct ProfilePublicationDetail: View {
     @State private var recording = false
     @State private var deleting = false
     @State private var error: String?
+    @State private var confirmed = false
+    @State private var confirming = false
+    private var communityUserID: String? { RemoteCommunity.shared.user?.id }
 
     var body: some View {
         NavigationStack {
@@ -1163,6 +1196,22 @@ private struct ProfilePublicationDetail: View {
                     }
                     CulturalStorySections(kind: post.kind, history: post.details, preparation: post.preparation)
                     Text("Por \(post.author)").font(.footnote).foregroundStyle(AppColors.tinta.opacity(0.6))
+                    if post.ownerID == communityUserID && communityUserID != nil && post.publicationStatus == "published" && !post.experienceConfirmed && !confirmed {
+                        Button {
+                            confirming = true
+                            Task {
+                                do {
+                                    try await RemoteCommunity.shared.confirmExperience(post.id)
+                                    confirmed = true
+                                } catch { self.error = error.localizedDescription }
+                                confirming = false
+                            }
+                        } label: {
+                            Label(post.kind == .place ? "Confirmar que lo visité" : "Confirmar que lo probé", systemImage: "checkmark.seal")
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(confirming)
+                    }
                     HStack {
                         Button { recording = true } label: {
                             Label(existing == nil ? "Registrar experiencia" : "Actualizar experiencia", systemImage: "star")
@@ -1200,7 +1249,7 @@ private struct ProfilePublicationDetail: View {
                 }
                 Button("Cancelar", role: .cancel) {}
             }
-            .alert("No se pudo eliminar", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            .alert("No se pudo completar la acción", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("Aceptar", role: .cancel) { error = nil }
             } message: { Text(error ?? "") }
             .sheet(isPresented: $recording) {

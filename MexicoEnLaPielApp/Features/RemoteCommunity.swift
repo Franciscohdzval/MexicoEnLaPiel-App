@@ -40,6 +40,11 @@ struct RemoteUser: Codable {
     let avatar_pending: Bool?
 }
 
+struct CulturalLevelResponse: Decodable {
+    let original_ids: [String]
+    let experience_ids: [String]
+}
+
 struct RemotePost: Decodable {
     let id: String
     let kind: String
@@ -64,6 +69,7 @@ struct RemotePost: Decodable {
     let community_attribution: String?
     let cultural_review: Bool?
     let rights_confirmed: Bool?
+    let experience_confirmed: Bool?
 }
 
 extension FeedPost {
@@ -103,6 +109,7 @@ extension FeedPost {
             mapLocations = remote.locations
         }
         publicationStatus = remote.status
+        experienceConfirmed = remote.experience_confirmed == true
         sponsored = remote.sponsored
         sponsorURL = remote.sponsor_url
         authorAvatarPreset = remote.author_avatar
@@ -613,11 +620,21 @@ final class RemoteCommunity: ObservableObject {
             "photo": photo.base64EncodedString(), "source_reference": contribution.sourceReference ?? "",
             "community_attribution": contribution.communityAttribution ?? "",
             "cultural_review": contribution.culturalReviewFlag ?? false,
-            "rights_confirmed": contribution.rightsConfirmed ?? false]
+            "rights_confirmed": contribution.rightsConfirmed ?? false,
+            "experience_confirmed": contribution.experienceConfirmed ?? false]
         let response = try await json(PostResponse.self, "/v1/posts", method: "POST", body: body)
         images[response.post.id] = photo
         posts.removeAll { $0.id == response.post.id }
         posts.insert(FeedPost(remote: response.post, image: photo), at: 0)
+        await refresh()
+    }
+
+    func culturalLevelActivity() async throws -> CulturalLevelResponse {
+        try await json(CulturalLevelResponse.self, "/v1/me/level")
+    }
+
+    func confirmExperience(_ id: String) async throws {
+        _ = try await request("/v1/posts/\(id)/confirm-experience", method: "POST")
         await refresh()
     }
 

@@ -220,6 +220,8 @@ def image_bytes(value):
 
 
 def validate_post(body):
+    if body.get("experience_confirmed") is not True:
+        raise APIError(400, "Confirma que probaste el platillo o bebida o visitaste el lugar.")
     if body.get("rights_confirmed") is not True:
         raise APIError(400, "Confirma que tienes permiso para compartir la foto y el contenido.")
     kind = body.get("kind")
@@ -261,7 +263,8 @@ def validate_post(body):
                "nationwide": nationwide,
                "source_reference": require_text(body.get("source_reference", ""), 500, False),
                "community_attribution": require_text(body.get("community_attribution", ""), 200, False),
-               "cultural_review": body.get("cultural_review") is True, "rights_confirmed": True}
+               "cultural_review": body.get("cultural_review") is True, "rights_confirmed": True,
+               "experience_confirmed": True}
     return payload
 
 
@@ -345,6 +348,14 @@ def experience_location(value):
 
 
 def shared_experience_routes(db, env, method, path, body, viewer):
+    if path == "/v1/me/level" and method == "GET":
+        user = authenticated(db, env)
+        rows = db.execute("SELECT id,payload FROM posts WHERE user_id=? AND builtin=0 AND status='published'", (user["id"],)).fetchall()
+        originals = [row["id"] for row in rows if json.loads(row["payload"]).get("experience_confirmed") is True]
+        ratings = db.execute("SELECT DISTINCT e.post_id FROM shared_experiences e JOIN posts p ON p.id=e.post_id "
+                             "WHERE e.user_id=? AND e.status='published' AND (e.rating BETWEEN 1 AND 5 OR TRIM(e.message)<>'') AND p.status='published'",
+                             (user["id"],)).fetchall()
+        return 200, {"original_ids": originals, "experience_ids": [row["post_id"] for row in ratings]}
     if path == "/v1/me/experiences" and method == "GET":
         user = authenticated(db, env)
         try:
@@ -746,6 +757,16 @@ def route(env, db):
                           "AND COALESCE(user_id,'') NOT IN (SELECT blocked_id FROM blocks WHERE user_id=?) "
                           "ORDER BY created DESC LIMIT 300", (viewer["id"] if viewer else "", viewer["id"] if viewer else "")).fetchall()
         return 200, {"posts": [post_json(db, r, viewer) for r in rows]}
+    match = re.fullmatch(r"/v1/posts/([^/]+)/confirm-experience", path)
+    if match and method == "POST":
+        user = authenticated(db, env)
+        row = db.execute("SELECT payload FROM posts WHERE id=? AND user_id=? AND builtin=0 AND status IN ('published','pending')", (match.group(1), user["id"])).fetchone()
+        if not row:
+            raise APIError(404, "Publicación no disponible.")
+        payload = json.loads(row["payload"])
+        payload["experience_confirmed"] = True
+        db.execute("UPDATE posts SET payload=? WHERE id=? AND user_id=?", (json.dumps(payload), match.group(1), user["id"]))
+        return 200, {"ok": True}
     if path == "/v1/posts" and method == "POST":
         user = authenticated(db, env)
         limit(db, "post:" + user["id"], 20, 3600)

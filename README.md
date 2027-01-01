@@ -55,6 +55,14 @@ python -m unittest backend.test_server -v
 xcodebuild -project MexicoEnLaPielApp.xcodeproj -scheme MexicoEnLaPielApp -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ~~~
 
+## Nivel cultural del perfil
+
+El perfil usa un nivel cultural de diez etapas y muestra dos componentes. Una experiencia personal con nota, una opinión pública aprobada o un aporte original confirmado cuenta una sola vez por elemento. Probarlo en varias ubicaciones no multiplica los puntos.
+
+Cada experiencia suma 1 punto. Un elemento original aprobado y confirmado por su autor suma 4 puntos adicionales, para un total de 5 si aún no se había registrado. Las fotos y comentarios adicionales sobre elementos existentes no reciben el bono. Las publicaciones pendientes o rechazadas no reciben el bono. Los autores pueden confirmar su experiencia en el detalle de publicaciones antiguas.
+
+Los umbrales de los niveles son 0, 5, 12, 22, 35, 52, 74, 102, 137 y 180 puntos. El porcentaje de exploración del catálogo se mantiene separado y puede cambiar al crecer el catálogo. Las notas privadas se guardan en el diario de la cuenta y se incluyen en el nivel del dispositivo; las contribuciones y opiniones públicas se consultan mediante `/v1/me/level` con sesión iniciada. El backend debe actualizarse junto con la app para que funcionen la confirmación y el cálculo de aportes.
+
 ## Antes de publicar
 
 Consulta [la guía de lanzamiento y monetización](docs/production-readiness.md). Incluye despliegue, moderación, patrocinios, privacidad y límites conocidos. La beta de Alwaysdata está alojada por separado de la app.
