@@ -179,7 +179,7 @@ struct ContentView: View {
                 isLocallyLocked = true
             }
         }
-        .tint(AppColors.verde)
+        .tint(AppColors.rosaMexicano)
         .preferredColorScheme(appearance.colorScheme)
     }
 
@@ -206,7 +206,7 @@ struct ContentView: View {
 
     private var unlockedContent: some View {
         navigation
-        .tint(AppColors.verde)
+        .tint(AppColors.rosaMexicano)
         .preferredColorScheme(appearance.colorScheme)
         .onAppear {
             if let storedIDs = try? JSONDecoder().decode(Set<String>.self, from: savedPostsData) {
@@ -291,9 +291,9 @@ struct ContentView: View {
                             VStack(spacing: 4) {
                                 Image(systemName: "plus")
                                     .font(.system(size: 17, weight: .semibold))
-                                    .foregroundStyle(AppColors.crema)
+                                    .foregroundStyle(.white)
                                     .frame(width: 46, height: 36)
-                                    .background(LinearGradient(colors: [AppColors.verde, AppColors.verde.opacity(0.78)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    .background(LinearGradient(colors: [AppColors.bugambilia, AppColors.bugambilia.opacity(0.90)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                     .shadow(color: AppColors.verde.opacity(0.24), radius: 12, y: 5)
                                 Text("Aportar")
                                     .font(.system(size: 10, weight: .semibold))

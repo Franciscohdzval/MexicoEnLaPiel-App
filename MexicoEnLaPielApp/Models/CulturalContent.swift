@@ -40,7 +40,7 @@ enum ContributionKind: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .recipe: return AppColors.chile
         case .place: return AppColors.jade
-        case .drink: return Color(red: 0.68, green: 0.42, blue: 0.16)
+        case .drink: return AppColors.maiz
         }
     }
 
@@ -739,18 +739,27 @@ struct FeedPost: Identifiable {
 }
 
 enum AppColors {
-    static let chile = adaptive(light: (0.65, 0.32, 0.23), dark: (0.82, 0.43, 0.32))
-    static let crema = adaptive(light: (0.961, 0.953, 0.937), dark: (0.063, 0.067, 0.078))
-    static let superficie = adaptive(light: (1.0, 0.996, 0.984), dark: (0.110, 0.114, 0.133))
-    static let superficieElevada = adaptive(light: (0.98, 0.972, 0.953), dark: (0.145, 0.149, 0.173))
-    // Shared accent colors retain the existing names used throughout the views.
-    static let verde = adaptive(light: (0.46, 0.16, 0.26), dark: (0.86, 0.52, 0.63))
-    static let verdeFondo = adaptive(light: (0.43, 0.14, 0.24), dark: (0.43, 0.17, 0.27))
-    static let jade = adaptive(light: (0.20, 0.46, 0.37), dark: (0.36, 0.65, 0.54))
-    static let tinta = adaptive(light: (0.10, 0.11, 0.13), dark: (0.96, 0.95, 0.93))
-    static let linea = adaptive(light: (0.85, 0.84, 0.82), dark: (0.22, 0.23, 0.26))
-    static let oro = adaptive(light: (0.49, 0.37, 0.33), dark: (0.75, 0.64, 0.60))
-    static let halo = adaptive(light: (0.79, 0.61, 0.65), dark: (0.34, 0.13, 0.21))
+    // Mexican pigments, balanced for legibility in both appearances.
+    static let rosaMexicano = adaptive(light: (0.58, 0.10, 0.32), dark: (0.98, 0.47, 0.67))
+    static let bugambilia = adaptive(light: (0.46, 0.10, 0.26), dark: (0.52, 0.15, 0.30))
+    static let talavera = adaptive(light: (0.16, 0.32, 0.62), dark: (0.48, 0.66, 0.98))
+    static let agave = adaptive(light: (0.16, 0.41, 0.34), dark: (0.39, 0.73, 0.60))
+    static let maiz = adaptive(light: (0.53, 0.33, 0.10), dark: (0.94, 0.70, 0.32))
+    static let barro = adaptive(light: (0.60, 0.27, 0.19), dark: (0.88, 0.48, 0.34))
+
+    static let crema = adaptive(light: (0.966, 0.947, 0.923), dark: (0.066, 0.060, 0.080))
+    static let superficie = adaptive(light: (1.0, 0.992, 0.977), dark: (0.115, 0.105, 0.137))
+    static let superficieElevada = adaptive(light: (0.984, 0.963, 0.942), dark: (0.155, 0.137, 0.180))
+    static let tinta = adaptive(light: (0.12, 0.10, 0.15), dark: (0.97, 0.94, 0.91))
+    static let linea = adaptive(light: (0.85, 0.81, 0.79), dark: (0.25, 0.22, 0.29))
+    static let oro = adaptive(light: (0.48, 0.34, 0.27), dark: (0.78, 0.64, 0.52))
+    static let halo = adaptive(light: (0.83, 0.57, 0.66), dark: (0.38, 0.12, 0.24))
+
+    // Existing controls share these aliases throughout the app.
+    static let verde = rosaMexicano
+    static let verdeFondo = bugambilia
+    static let jade = agave
+    static let chile = barro
 
     private static func adaptive(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
         Color(uiColor: UIColor { traits in

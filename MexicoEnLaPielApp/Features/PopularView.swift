@@ -10,9 +10,9 @@ private struct RankedPost: Identifiable {
 private enum PopularPalette {
     static func color(for kind: ContributionKind) -> Color {
         switch kind {
-        case .recipe: return Color(red: 0.96, green: 0.48, blue: 0.37)
-        case .place: return AppColors.jade
-        case .drink: return Color(red: 0.91, green: 0.65, blue: 0.25)
+        case .recipe: return AppColors.barro
+        case .place: return AppColors.agave
+        case .drink: return AppColors.maiz
         }
     }
 }

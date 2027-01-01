@@ -389,7 +389,7 @@ struct LocalUnlockView: View {
                     .padding(15).background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 15))
                     .onSubmit { if !waiting { unlock() } }
                 Button("Desbloquear", action: unlock)
-                    .buttonStyle(.borderedProminent).tint(AppColors.verde)
+                    .buttonStyle(.borderedProminent).tint(AppColors.bugambilia)
                     .disabled(password.isEmpty || waiting)
                 if waiting {
                     Text("Inténtalo de nuevo en \(max(1, Int(retryAfter.timeIntervalSince(timeline.date).rounded(.up)))) s.")

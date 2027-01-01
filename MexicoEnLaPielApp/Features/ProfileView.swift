@@ -580,7 +580,7 @@ struct ProfileTabView: View {
                 .padding(.vertical, 8)
         }
         if #available(iOS 26.0, *) {
-            button.buttonStyle(.glassProminent).tint(AppColors.verde)
+            button.buttonStyle(.glassProminent).tint(AppColors.bugambilia)
         } else {
             button.buttonStyle(.borderedProminent).tint(AppColors.verdeFondo)
         }

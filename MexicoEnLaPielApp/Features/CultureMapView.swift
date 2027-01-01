@@ -598,8 +598,8 @@ struct CultureMapView: View {
             if nearbyEnabled, let location = locationService.location {
                 Annotation("Tu ubicación", coordinate: location.coordinate) {
                     ZStack {
-                        Circle().fill(AppColors.verde.opacity(0.22)).frame(width: 34, height: 34)
-                        Circle().fill(AppColors.verde).frame(width: 15, height: 15)
+                        Circle().fill(AppColors.talavera.opacity(0.22)).frame(width: 34, height: 34)
+                        Circle().fill(AppColors.talavera).frame(width: 15, height: 15)
                             .overlay(Circle().stroke(.white, lineWidth: 3))
                     }
                     .accessibilityLabel("Tu ubicación")

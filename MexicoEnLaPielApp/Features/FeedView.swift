@@ -1291,18 +1291,18 @@ private struct FeedPostCard: View {
 
 // Fine geometric lines inspired by the stone fretwork at Mitla.
 private struct HomeHeritageBackdrop: View {
-    static let rose = Color(red: 0.86, green: 0.56, blue: 0.65)
+    static let rose = AppColors.rosaMexicano
 
     var body: some View {
         GeometryReader { geometry in
             ZStack {
                 LinearGradient(
-                    colors: [Color(red: 0.063, green: 0.067, blue: 0.078),
-                             Color(red: 0.22, green: 0.12, blue: 0.17),
-                             Color(red: 0.08, green: 0.09, blue: 0.11)],
+                    colors: [Color(red: 0.066, green: 0.060, blue: 0.080),
+                             Color(red: 0.24, green: 0.10, blue: 0.18),
+                             Color(red: 0.09, green: 0.08, blue: 0.12)],
                     startPoint: .topLeading, endPoint: .bottomTrailing
                 )
-                RadialGradient(colors: [Color(red: 0.49, green: 0.18, blue: 0.29).opacity(0.36), .clear],
+                RadialGradient(colors: [AppColors.bugambilia.opacity(0.36), .clear],
                                center: .topTrailing, startRadius: 4, endRadius: 230)
 
                 Canvas { context, size in
@@ -1542,7 +1542,7 @@ struct FeedDiscoveryDetail: View {
                                     .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.borderedProminent)
-                            .tint(AppColors.verde)
+                            .tint(AppColors.bugambilia)
                         }
                     }
                     if !post.sampleComments.isEmpty {
