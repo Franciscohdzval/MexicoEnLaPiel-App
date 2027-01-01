@@ -791,15 +791,18 @@ struct CulturalCategoryIcon: View {
         Path { path in
             switch kind {
             case .recipe:
-                // Simple taco silhouette with a rounded tortilla and filling.
-                path.move(to: CGPoint(x: 2, y: 15))
-                path.addQuadCurve(to: CGPoint(x: 22, y: 15), control: CGPoint(x: 12, y: 10))
-                path.addQuadCurve(to: CGPoint(x: 2, y: 15), control: CGPoint(x: 12, y: 27))
+                // Half-moon taco shell, flat base and a narrow filling rim.
+                path.move(to: CGPoint(x: 2, y: 19))
+                path.addCurve(to: CGPoint(x: 22, y: 19),
+                              control1: CGPoint(x: 3, y: 1), control2: CGPoint(x: 21, y: 1))
                 path.closeSubpath()
-                path.move(to: CGPoint(x: 4, y: 13))
-                path.addQuadCurve(to: CGPoint(x: 8, y: 9), control: CGPoint(x: 5, y: 8))
-                path.addQuadCurve(to: CGPoint(x: 13, y: 8), control: CGPoint(x: 10, y: 6))
-                path.addQuadCurve(to: CGPoint(x: 20, y: 13), control: CGPoint(x: 18, y: 7))
+                path.move(to: CGPoint(x: 3, y: 13))
+                path.addQuadCurve(to: CGPoint(x: 7, y: 7), control: CGPoint(x: 4, y: 8))
+                path.addQuadCurve(to: CGPoint(x: 13, y: 4), control: CGPoint(x: 10, y: 3))
+                path.addQuadCurve(to: CGPoint(x: 20, y: 11), control: CGPoint(x: 18, y: 4))
+                path.addEllipse(in: CGRect(x: 8, y: 13, width: 0.8, height: 0.8))
+                path.addEllipse(in: CGRect(x: 14, y: 11, width: 0.8, height: 0.8))
+                path.addEllipse(in: CGRect(x: 17, y: 16, width: 0.8, height: 0.8))
             case .place:
                 // Stepped architecture and the central stairway.
                 path.move(to: CGPoint(x: 2, y: 21))
@@ -919,26 +922,23 @@ struct CulturalCategoryIllustration: View {
             fill(ellipse(4, 27, 24, 3), ink.opacity(0.24))
             switch kind {
             case .recipe:
-                // A simple golden taco with warm brown filling.
-                let filling = Path { p in
-                    p.move(to: point(5, 18))
-                    p.addQuadCurve(to: point(10, 10), control: point(6, 9))
-                    p.addQuadCurve(to: point(17, 8), control: point(13, 6))
-                    p.addQuadCurve(to: point(27, 18), control: point(24, 8))
+                // Golden half-moon shell with a warm brown filling rim.
+                let rim = Path { p in
+                    p.move(to: point(2, 25))
+                    p.addCurve(to: point(29, 25), control1: point(3, 0), control2: point(28, 0))
                     p.closeSubpath()
                 }
-                shade(filling, clay, Color(red: 0.38, green: 0.20, blue: 0.14))
-                stroke(filling, ink.opacity(0.7), 0.9)
-                let tortilla = Path { p in
-                    p.move(to: point(3, 18))
-                    p.addQuadCurve(to: point(29, 18), control: point(16, 11))
-                    p.addQuadCurve(to: point(3, 18), control: point(16, 35))
+                shade(rim, clay, Color(red: 0.38, green: 0.20, blue: 0.14))
+                stroke(rim, ink, 1.2)
+                let shell = Path { p in
+                    p.move(to: point(3, 25))
+                    p.addCurve(to: point(28, 25), control1: point(4, 3), control2: point(27, 3))
                     p.closeSubpath()
                 }
-                shade(tortilla, cream, gold)
-                stroke(tortilla, ink.opacity(0.7), 1)
-                for (x, y) in [(9.0, 20.0), (15, 23), (22, 20)] as [(CGFloat, CGFloat)] {
-                    fill(ellipse(x, y, 1.5, 1.1), clay.opacity(0.75))
+                shade(shell, cream, gold)
+                stroke(shell, ink, 1.1)
+                for (x, y) in [(9.0, 19.0), (13, 14), (18, 12), (21, 19), (15, 21)] as [(CGFloat, CGFloat)] {
+                    fill(ellipse(x, y, 1.2, 1.2), ink.opacity(0.85))
                 }
             case .drink:
                 // Glazed clay cup, chocolate foam and rising steam.
