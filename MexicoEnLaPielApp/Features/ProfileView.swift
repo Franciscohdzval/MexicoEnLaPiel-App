@@ -618,7 +618,9 @@ struct ProfileTabView: View {
                         NavigationLink {
                             CulturalDiaryView(posts: posts)
                         } label: {
-                            Label("Mi diario", systemImage: "book.closed")
+                            Label("Mis descubrimientos", systemImage: "map")
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
                                 .frame(maxWidth: .infinity)
                         }
                         Button(action: prepareProfileShare) {

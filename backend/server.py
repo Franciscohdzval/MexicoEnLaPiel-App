@@ -340,6 +340,18 @@ def experience_location(value):
 
 
 def shared_experience_routes(db, env, method, path, body, viewer):
+    if path == "/v1/me/experiences" and method == "GET":
+        user = authenticated(db, env)
+        try:
+            offset = int(parse_qs(env.get("QUERY_STRING", "")).get("offset", ["0"])[0])
+            if not 0 <= offset <= 2**31 - 1:
+                raise ValueError()
+        except (ValueError, IndexError):
+            raise APIError(400, "Página inválida.")
+        rows = db.execute("SELECT * FROM shared_experiences WHERE user_id=? "
+                          "ORDER BY created DESC,id DESC LIMIT 101 OFFSET ?", (user["id"], offset)).fetchall()
+        return 200, {"experiences": [experience_json(db, row) for row in rows[:100]],
+                     "next_offset": offset + 100 if len(rows) > 100 else None}
     if path == "/v1/experiences/locations" and method == "GET":
         rows = db.execute("SELECT e.post_id,e.location FROM shared_experiences e JOIN posts p ON p.id=e.post_id "
                           "WHERE e.status='published' AND e.location IS NOT NULL AND p.status='published' "

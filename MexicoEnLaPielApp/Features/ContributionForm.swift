@@ -1320,7 +1320,7 @@ struct AdditionalLocationEditor: View {
 }
 
 // Approximate state reference points from the bundled regional catalog.
-private enum StateReferencePoints {
+enum StateReferencePoints {
     private static let points: [String: (Double, Double)] = [
         "Aguascalientes": (21.8818, -102.2916),
         "Baja California": (32.6245, -115.4523),

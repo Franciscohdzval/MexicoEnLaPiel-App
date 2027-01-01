@@ -136,6 +136,10 @@ struct CommunityLocationRating: Decodable {
 }
 private struct RatingSummariesResponse: Decodable { let ratings: [CommunityRatingSummary] }
 private struct ExperiencesResponse: Decodable { let experiences: [SharedExperience] }
+private struct PersonalExperiencesPage: Decodable {
+    let experiences: [SharedExperience]
+    let next_offset: Int?
+}
 private struct SharedLocationsResponse: Decodable { let locations: [SharedLocation] }
 private struct ExperienceResponse: Decodable { let experience: SharedExperience }
 
@@ -524,14 +528,27 @@ final class RemoteCommunity: ObservableObject {
         try await json(ExperiencesResponse.self, "/v1/posts/\(id)/experiences").experiences
     }
 
-    func addExperience(_ id: String, message: String, rating: Int?, location: CulturalPlace?, photo: Data?) async throws {
+    @discardableResult
+    func addExperience(_ id: String, message: String, rating: Int?, location: CulturalPlace?, photo: Data?) async throws -> SharedExperience {
         var body: [String: Any] = ["message": message]
         if let rating { body["rating"] = rating }
         if let location {
             body["location"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(location))
         }
         if let photo { body["photo"] = photo.base64EncodedString() }
-        _ = try await json(ExperienceResponse.self, "/v1/posts/\(id)/experiences", method: "POST", body: body)
+        return try await json(ExperienceResponse.self, "/v1/posts/\(id)/experiences", method: "POST", body: body).experience
+    }
+
+    func personalExperiences() async throws -> [SharedExperience] {
+        var entries: [SharedExperience] = []
+        var offset = 0
+        while true {
+            let data = try await request("/v1/me/experiences", query: [URLQueryItem(name: "offset", value: String(offset))])
+            let page = try JSONDecoder().decode(PersonalExperiencesPage.self, from: data)
+            entries.append(contentsOf: page.experiences)
+            guard let next = page.next_offset, next > offset else { return entries }
+            offset = next
+        }
     }
 
     func proposeOrigin(_ id: String, location: CulturalPlace, message: String) async throws {

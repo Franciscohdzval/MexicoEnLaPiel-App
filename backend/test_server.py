@@ -297,6 +297,30 @@ class CommunityTests(unittest.TestCase):
         self.assertEqual(self.call("GET", "/v1/experiences/locations", token=reader)[1]["locations"][0]["post_id"],
                          "caldo-tlalpeno")
 
+    def test_personal_experiences_are_private_and_paginated(self):
+        first, first_id = self.register(1)
+        second, _ = self.register(2)
+        path = "/v1/posts/mole-poblano/experiences"
+        self.assertEqual(self.call("POST", path, {"rating": 4}, first)[0], 201)
+        self.assertEqual(self.call("POST", path, {"rating": 2}, second)[0], 201)
+        self.assertEqual(self.call("GET", "/v1/me/experiences")[0], 401)
+        status, page = self.call("GET", "/v1/me/experiences", token=first)
+        self.assertEqual(status, 200)
+        self.assertEqual([item["rating"] for item in page["experiences"]], [4])
+        self.assertIsNone(page["next_offset"])
+        self.assertEqual(self.call("GET", "/v1/me/experiences?offset=-1", token=first)[0], 400)
+        with closing(server.connect()) as db, db:
+            for i in range(101):
+                db.execute("INSERT INTO shared_experiences(id,post_id,user_id,message,status,created) "
+                           "VALUES(?,?,?,?,'pending',?)",
+                           (f"test-{i}", "mole-poblano", first_id, "", i))
+        page = self.call("GET", "/v1/me/experiences", token=first)[1]
+        self.assertEqual(len(page["experiences"]), 100)
+        self.assertEqual(page["next_offset"], 100)
+        last = self.call("GET", "/v1/me/experiences?offset=100", token=first)[1]
+        self.assertEqual(len(last["experiences"]), 2)
+        self.assertIsNone(last["next_offset"])
+
     def test_community_reads_require_a_session(self):
         token, _ = self.register(1)
         for path in ("/v1/posts", "/v1/engagement", "/v1/experiences/locations",

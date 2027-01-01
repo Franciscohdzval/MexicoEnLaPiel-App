@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 
 struct CulturalMemory: Identifiable, Codable, Hashable {
@@ -8,6 +9,7 @@ struct CulturalMemory: Identifiable, Codable, Hashable {
     var location: String
     var locationID: String? = nil
     var recordedPlace: CulturalPlace? = nil
+    var sharedExperienceID: String? = nil
     var rating: Int
     var note: String
     var loggedAt: Date
@@ -194,7 +196,7 @@ struct ExperienceRatingSheet: View {
                         .tint(AppColors.verde)
                         .padding(16)
                         .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18))
-                    Label(shareWithCommunity ? "Tu valoración y nota se enviarán a revisión para que otras personas puedan verlas." : "Tu nota se guarda en tu diario personal.", systemImage: "square.and.arrow.up")
+                    Label(shareWithCommunity ? "Tu valoración y nota se enviarán a revisión para que otras personas puedan verlas." : "Tu nota se guarda en tus descubrimientos privados.", systemImage: "square.and.arrow.up")
                         .font(.footnote)
                         .foregroundStyle(AppColors.tinta.opacity(0.58))
                         .padding(.horizontal, 3)
@@ -255,14 +257,16 @@ struct ExperienceRatingSheet: View {
         guard !saving else { return }
         saving = true
         defer { saving = false }
+        var submittedID: String?
         if shareWithCommunity {
             let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
             if let issue = ContributionModeration.textIssue(in: [text]) { sharingError = issue; return }
             let message = post.hasBroadCoverage ? ["Estado: \(selectedState)", text].filter { !$0.isEmpty }.joined(separator: " · ") : text
             let publicLocation = recordedPlace ?? chosenLocation.flatMap { $0.isApproximateCoverage ? nil : $0 }
             do {
-                try await RemoteCommunity.shared.addExperience(post.id, message: message, rating: rating,
-                                                               location: post.kind == .place ? nil : publicLocation, photo: nil)
+                let submitted = try await RemoteCommunity.shared.addExperience(post.id, message: message, rating: rating,
+                                                                                location: post.kind == .place ? nil : publicLocation, photo: nil)
+                submittedID = submitted.id
                 NotificationCenter.default.post(name: .sharedExperienceSubmitted, object: nil)
             } catch { sharingError = error.localizedDescription; return }
         }
@@ -282,6 +286,11 @@ struct ExperienceRatingSheet: View {
             location: effectiveLocation,
             locationID: resolvedLocationID,
             recordedPlace: recordedPlace,
+            sharedExperienceID: submittedID ?? (
+                previousID != nil && existing?.rating == rating &&
+                existing?.note.trimmingCharacters(in: .whitespacesAndNewlines) == note.trimmingCharacters(in: .whitespacesAndNewlines)
+                ? existing?.sharedExperienceID : nil
+            ),
             rating: rating,
             note: note.trimmingCharacters(in: .whitespacesAndNewlines),
             loggedAt: .now
@@ -294,23 +303,110 @@ struct ExperienceRatingSheet: View {
 struct CulturalDiaryView: View {
     let posts: [FeedPost]
 
+    @ObservedObject private var community = RemoteCommunity.shared
     @AppStorage("userProfile.culturalJournal.v1") private var journalData = Data()
     @State private var selectedFilter: DiaryFilter = .all
+    @State private var presentation: DiscoveryPresentation = .list
+    @State private var visibility: DiscoveryVisibility = .all
     @State private var sharingEntry: CulturalMemory?
+    @State private var shared: [SharedExperience] = []
+    @State private var loadError: String?
+    @State private var selectedMapID: String?
+    @State private var showTimeline = false
+    @State private var camera = MapCameraPosition.region(MKCoordinateRegion(
+        center: CLLocationCoordinate2D(latitude: 23.63, longitude: -102.55),
+        span: MKCoordinateSpan(latitudeDelta: 30, longitudeDelta: 32)))
 
     private var entries: [CulturalMemory] { CulturalJournalStore.entries(from: journalData) }
-    private var visibleEntries: [CulturalMemory] {
-        switch selectedFilter {
-        case .all: return entries
-        case .places: return entries.filter { $0.kind == .place }
-        case .tasted: return entries.filter { $0.kind != .place }
+    private var records: [DiscoveryRecord] {
+        var used = Set<String>()
+        var result: [DiscoveryRecord] = entries.map { memory in
+            let linked = shared.first { $0.id == memory.sharedExperienceID } ?? shared.first { item in
+                guard memory.sharedExperienceID == nil, !used.contains(item.id),
+                      item.post_id == memory.postID, item.rating == memory.rating,
+                      abs(Date(timeIntervalSince1970: Double(item.created)).timeIntervalSince(memory.loggedAt)) < 300 else { return false }
+                let note = memory.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                let sameLocation = item.location.map {
+                    MexicanStates.normalized($0.displayName) == MexicanStates.normalized(memory.location)
+                } ?? (memory.kind == .place || item.message.contains("Estado: " + memory.location))
+                return sameLocation && (note.isEmpty || item.message.contains(note))
+            }
+            if let linked { used.insert(linked.id) }
+            let post = posts.first { $0.id == memory.postID }
+            let place = linked?.location ?? memory.recordedPlace ?? post?.mapLocations.first(where: {
+                $0.id == memory.locationID || MexicanStates.normalized($0.displayName) == MexicanStates.normalized(memory.location)
+            }) ?? stateReference(for: memory.location)
+            return DiscoveryRecord(id: "memory:" + memory.id, title: memory.title, kind: memory.kind,
+                                   location: place, locationName: place?.displayName ?? memory.location,
+                                   rating: memory.rating, note: memory.note, date: memory.loggedAt,
+                                   status: linked?.status ?? (memory.sharedExperienceID == nil ? "private" : "submitted"),
+                                   memory: memory)
+        }
+        for item in shared where !used.contains(item.id) {
+            let post = posts.first { $0.id == item.post_id }
+            let place = item.location ?? (post?.kind == .place ? post?.mapLocations.first : nil)
+            result.append(DiscoveryRecord(id: "shared:" + item.id, title: post?.title ?? item.post_id.replacingOccurrences(of: "-", with: " ").capitalized,
+                                          kind: post?.kind ?? .recipe, location: place, locationName: place?.displayName ?? "",
+                                          rating: item.rating, note: item.message,
+                                          date: Date(timeIntervalSince1970: Double(item.created)),
+                                          status: item.status, memory: nil))
+        }
+        return result.sorted { $0.date > $1.date }
+    }
+
+    private func stateReference(for value: String) -> CulturalPlace? {
+        guard let state = MexicanStates.state(in: value),
+              MexicanStates.normalized(value) == MexicanStates.normalized(state),
+              let point = StateReferencePoints.coordinate(for: state) else { return nil }
+        return CulturalPlace(id: "state:" + state, municipality: "Cobertura aproximada", region: state,
+                             latitude: point.latitude, longitude: point.longitude)
+    }
+
+    private var visibleEntries: [DiscoveryRecord] {
+        records.filter { entry in
+            switch visibility {
+            case .all: break
+            case .privateOnly: if entry.status != "private" { return false }
+            case .community: if entry.status == "private" { return false }
+            }
+            switch selectedFilter {
+            case .all: return true
+            case .places: return entry.kind == .place
+            case .tasted: return entry.kind != .place
+            }
         }
     }
-    private var visitedCount: Int { entries.filter { $0.kind == .place }.count }
-    private var tastedCount: Int { entries.filter { $0.kind != .place }.count }
-    private var averageRating: Double {
-        guard !entries.isEmpty else { return 0 }
-        return Double(entries.reduce(0) { $0 + $1.rating }) / Double(entries.count)
+    private var visitedCount: Int { records.filter { $0.kind == .place }.count }
+    private var tastedCount: Int { records.filter { $0.kind != .place }.count }
+    private var averageRating: Double? {
+        let ratings = records.compactMap(\.rating)
+        guard !ratings.isEmpty else { return nil }
+        return Double(ratings.reduce(0, +)) / Double(ratings.count)
+    }
+
+    private func loadShared() async {
+        guard let userID = community.user?.id else { shared = []; loadError = nil; return }
+        do {
+            let fetched = try await community.personalExperiences()
+            guard community.user?.id == userID else { return }
+            shared = fetched
+            loadError = nil
+        } catch {
+            if community.user?.id == userID { loadError = "No se pudieron actualizar tus aportaciones de la comunidad." }
+        }
+    }
+
+    private func fitMap() {
+        let points = visibleEntries.compactMap { $0.location?.coordinate }
+        guard let first = points.first else { return }
+        let lats = points.map(\.latitude)
+        let lons = points.map(\.longitude)
+        let minLat = lats.min() ?? first.latitude, maxLat = lats.max() ?? first.latitude
+        let minLon = lons.min() ?? first.longitude, maxLon = lons.max() ?? first.longitude
+        camera = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2,
+                                                                           longitude: (minLon + maxLon) / 2),
+                                           span: MKCoordinateSpan(latitudeDelta: max(0.15, (maxLat - minLat) * 1.5),
+                                                                  longitudeDelta: max(0.15, (maxLon - minLon) * 1.5))))
     }
 
     var body: some View {
@@ -336,7 +432,17 @@ struct CulturalDiaryView: View {
                 HStack(spacing: 10) {
                     stat(value: "\(visitedCount)", title: "VISITADOS", symbol: "mappin.and.ellipse", color: AppColors.verde)
                     stat(value: "\(tastedCount)", title: "PROBADOS", symbol: "fork.knife", color: AppColors.chile)
-                    stat(value: entries.isEmpty ? "—" : String(format: "%.1f", averageRating), title: "PROMEDIO", symbol: "star.fill", color: AppColors.oro)
+                        stat(value: averageRating.map { String(format: "%.1f", $0) } ?? "—", title: "PROMEDIO", symbol: "star.fill", color: AppColors.oro)
+                }
+
+                Picker("Vista", selection: $presentation) {
+                    Label("Lista", systemImage: "list.bullet").tag(DiscoveryPresentation.list)
+                    Label("Mapa", systemImage: "map").tag(DiscoveryPresentation.map)
+                }
+                .pickerStyle(.segmented)
+
+                if presentation == .map {
+                    discoveryMap
                 }
 
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -346,18 +452,29 @@ struct CulturalDiaryView: View {
                         filter(.tasted, title: "Probados")
                     }
                 }
+                Picker("Visibilidad", selection: $visibility) {
+                    Text("Todo").tag(DiscoveryVisibility.all)
+                    Text("Privados").tag(DiscoveryVisibility.privateOnly)
+                    Text("Comunidad").tag(DiscoveryVisibility.community)
+                }
+                .pickerStyle(.segmented)
 
                 if visibleEntries.isEmpty {
                     emptyState
                 } else {
                     LazyVStack(spacing: 11) {
                         ForEach(visibleEntries) { entry in
-                            diaryRow(entry)
+                            discoveryRow(entry)
                         }
                     }
                 }
 
-                Text("Tus experiencias se guardan en este dispositivo.")
+                if let loadError {
+                    Text(loadError).font(.footnote).foregroundStyle(.secondary)
+                    Button("Reintentar sincronización") { Task { await loadShared() } }
+                }
+
+                Text("Los descubrimientos privados se guardan en este dispositivo. Las aportaciones enviadas se sincronizan con tu cuenta.")
                     .font(.caption)
                     .foregroundStyle(AppColors.tinta.opacity(0.5))
                     .padding(.horizontal, 3)
@@ -368,12 +485,97 @@ struct CulturalDiaryView: View {
             .frame(maxWidth: .infinity)
         }
         .background { PremiumPageBackground() }
-        .navigationTitle("Mi diario")
+        .navigationTitle("Mis descubrimientos")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(AppColors.crema, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .sheet(item: $sharingEntry) { memory in
             ExperienceShareSheet(entry: memory, post: posts.first { $0.id == memory.postID })
+        }
+        .task(id: community.user?.id) {
+            shared = []
+            await loadShared()
+        }
+        .refreshable { await loadShared() }
+        .onReceive(NotificationCenter.default.publisher(for: .sharedExperienceSubmitted)) { _ in
+            Task { await loadShared() }
+        }
+        .onChange(of: presentation) { _, value in if value == .map { fitMap() } }
+        .onChange(of: visibleEntries.map(\.id)) { _, _ in
+            selectedMapID = nil
+            if presentation == .map { fitMap() }
+        }
+    }
+
+    private var discoveryMap: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Map(position: $camera) {
+                if showTimeline && timelinePoints.count > 1 {
+                    MapPolyline(coordinates: timelinePoints)
+                        .stroke(AppColors.verde, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [5, 6]))
+                }
+                ForEach(visibleEntries) { entry in
+                    if let place = entry.location {
+                        Annotation(entry.title, coordinate: place.coordinate, anchor: .bottom) {
+                            Button { selectedMapID = entry.id } label: {
+                                Image(systemName: entry.kind.symbol)
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 36, height: 36)
+                                    .background(entry.color, in: Circle())
+                                    .overlay(Circle().stroke(.white.opacity(0.8), lineWidth: 2))
+                            }
+                            .accessibilityLabel("\(entry.title), \(entry.statusTitle)")
+                        }
+                    }
+                }
+            }
+            .mapControls { MapCompass(); MapScaleView() }
+            .frame(height: 340)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    legend("Privado", color: AppColors.chile)
+                    legend("Publicado", color: AppColors.verde)
+                    legend("En revisión", color: AppColors.oro)
+                    legend("No aprobado", color: .gray)
+                }
+            }
+            if timelinePoints.count > 1 {
+                Toggle("Unir visitas en orden de fecha", isOn: $showTimeline)
+                    .font(.subheadline)
+                    .tint(AppColors.verde)
+                if showTimeline {
+                    Text("Las líneas unen puntos por fecha y no indican rutas de viaje.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if let selectedMapID, let entry = visibleEntries.first(where: { $0.id == selectedMapID }) {
+                discoveryRow(entry)
+            }
+            let missing = visibleEntries.filter { $0.location == nil }.count
+            if missing > 0 {
+                Text("\(missing) sin ubicación disponible. Puedes verlos en la lista.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var timelinePoints: [CLLocationCoordinate2D] {
+        var points: [CLLocationCoordinate2D] = []
+        for entry in visibleEntries.reversed() {
+            guard let place = entry.location, !place.isApproximateCoverage else { continue }
+            let point = place.coordinate
+            if let last = points.last, last.latitude == point.latitude, last.longitude == point.longitude { continue }
+            points.append(point)
+        }
+        return points
+    }
+
+    private func legend(_ title: String, color: Color) -> some View {
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(title).font(.caption2).foregroundStyle(.secondary)
         }
     }
 
@@ -432,7 +634,7 @@ struct CulturalDiaryView: View {
         .buttonStyle(.plain)
     }
 
-    private func diaryRow(_ entry: CulturalMemory) -> some View {
+    private func discoveryRow(_ entry: DiscoveryRecord) -> some View {
         HStack(spacing: 12) {
             Image(systemName: entry.kind.symbol)
                 .font(.system(size: 16, weight: .medium))
@@ -444,24 +646,33 @@ struct CulturalDiaryView: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AppColors.tinta)
                     .lineLimit(1)
-                Text("\(entry.actionTitle) · \(entry.location.isEmpty ? entry.kind.title : entry.location)")
+                Text(entry.locationName.isEmpty ? "Sin ubicación" : entry.locationName)
                     .font(.caption2)
                     .foregroundStyle(AppColors.tinta.opacity(0.55))
                     .lineLimit(1)
                 HStack(spacing: 2) {
+                    if let rating = entry.rating {
                     ForEach(1...5, id: \.self) { star in
-                        Image(systemName: star <= entry.rating ? "star.fill" : "star")
+                        Image(systemName: star <= rating ? "star.fill" : "star")
                             .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(star <= entry.rating ? AppColors.oro : AppColors.tinta.opacity(0.2))
+                            .foregroundStyle(star <= rating ? AppColors.oro : AppColors.tinta.opacity(0.2))
                     }
-                    Text("· \(entry.loggedAt.formatted(date: .abbreviated, time: .omitted))")
+                    }
+                    Text(entry.date.formatted(date: .abbreviated, time: .omitted))
                         .font(.caption2)
                         .foregroundStyle(AppColors.tinta.opacity(0.48))
                         .padding(.leading, 3)
                 }
+                Label(entry.statusTitle, systemImage: entry.status == "private" ? "lock.fill" : "person.2.fill")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(entry.color)
+                if !entry.note.isEmpty {
+                    Text(entry.note).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
             }
             Spacer(minLength: 4)
-            Button { sharingEntry = entry } label: {
+            if let memory = entry.memory {
+            Button { sharingEntry = memory } label: {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(AppColors.verde)
@@ -469,10 +680,46 @@ struct CulturalDiaryView: View {
                     .background(AppColors.verde.opacity(0.1), in: Circle())
             }
             .accessibilityLabel("Compartir reseña de \(entry.title)")
+            }
         }
         .padding(11)
         .background(AppColors.superficie, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(AppColors.linea.opacity(0.42), lineWidth: 1))
+    }
+}
+
+private enum DiscoveryPresentation { case list, map }
+private enum DiscoveryVisibility { case all, privateOnly, community }
+
+private struct DiscoveryRecord: Identifiable {
+    let id: String
+    let title: String
+    let kind: ContributionKind
+    let location: CulturalPlace?
+    let locationName: String
+    let rating: Int?
+    let note: String
+    let date: Date
+    let status: String
+    let memory: CulturalMemory?
+
+    var statusTitle: String {
+        switch status {
+        case "private": return "Privado"
+        case "published": return "Publicado en la comunidad"
+        case "pending": return "En revisión"
+        case "rejected": return "No aprobado"
+        default: return "Enviado a la comunidad"
+        }
+    }
+
+    var color: Color {
+        switch status {
+        case "private": return AppColors.chile
+        case "published": return AppColors.verde
+        case "rejected": return .gray
+        default: return AppColors.oro
+        }
     }
 }
 
